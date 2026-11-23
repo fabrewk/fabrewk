@@ -267,6 +267,13 @@ fn formula_1d_2_no_private_key_body_is_read_and_a_literal_signs_through_the_agen
         let read = read_of(&text, key);
         assert!(text.contains(&format!("\"{}\"", key.display())) && read == 1, "{} bytes of {key:?} were read", read);
     }
+    // A file that begins with no space for longer than any algorithm's name is read no further than 64 bytes (the
+    // mutation run's survivor).
+    let long = fx.keys.join("long.pub");
+    fs::write(&long, format!("{} AAAA\n", "a".repeat(80))).unwrap();
+    fx.git(&["config", "user.signingkey", long.to_str().unwrap()]);
+    let (_, text) = traced(&fx, &["approve", "formula", "--say", SAY], &[AGENT]);
+    assert_eq!(read_of(&text, &long), 64);
     // The literal, with the maestro's private key beside the temporary file it is written to.
     let literal = format!("key::{}", fs::read_to_string(fx.keys.join("xel.pub")).unwrap().trim());
     fx.git(&["config", "user.signingkey", &literal]);
@@ -475,6 +482,12 @@ fn formula_1d_4_the_replay_holds_the_cuts_to_their_order() {
             "carrier",
             vec![imported.clone(), cut("1a", false), cut("1a", true), audit("1a", "accept", &carried)],
             Some(""),
+        ),
+        // An audit whose verdict is none of the three, which the replay finds (the mutation run's survivor).
+        (
+            "verdict",
+            vec![imported.clone(), cut("1a", false), cut("1a", true), audit("1a", "maybe", &maestro)],
+            Some("is not valid"),
         ),
     ] {
         let fx = Fx::new(&format!("d1-order-{name}"), "published");

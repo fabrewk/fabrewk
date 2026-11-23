@@ -203,12 +203,15 @@ pub fn key_named(root: &Path, named: String) -> Option<GitKey> {
         let mut head = Vec::new();
         while head.last() != Some(&b' ') {
             let mut byte = [0u8; 1];
-            let named = |b: u8| b.is_ascii_alphanumeric() || b"@.-".contains(&b);
-            match (file.read(&mut byte).ok()?, byte[0]) {
-                (1, b) if head.is_empty() && b.is_ascii_alphabetic() => head.push(b),
-                (1, b) if !head.is_empty() && head.len() < 64 && (named(b) || b == b' ') => head.push(b),
-                _ => return None,
+            if head.len() == 64 || file.read(&mut byte).ok()? != 1 {
+                return None;
             }
+            let b = byte[0];
+            let named = b.is_ascii_alphabetic() || !head.is_empty() && (b.is_ascii_digit() || b" @.-".contains(&b));
+            if !named {
+                return None;
+            }
+            head.push(b);
         }
         file.read_to_end(&mut head).ok()?;
         String::from_utf8(head).ok().filter(|t| key_blob(t.trim()).is_some())
