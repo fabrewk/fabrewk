@@ -315,7 +315,11 @@ fn refusal_role_forbidden() {
     let f = Fixture::new("role-forbidden", false);
     let text = policy_text(&f, Some("contributor"), "");
     let policy = settings::parse(&f.domain.join("settings.toml"), &text, Level::Project).unwrap();
-    for kind in KINDS.iter().map(|k| k.0).filter(|k| class_of(k) == Some(fabrewk_core::record::Class::Person)) {
+    // A person's moves, and the moves the formula delegates, which a person makes as before (formula 1b, F1B-15).
+    let person = |k: &&str| {
+        matches!(class_of(k), Some(fabrewk_core::record::Class::Person | fabrewk_core::record::Class::Delegated))
+    };
+    for kind in KINDS.iter().map(|k| k.0).filter(person) {
         let actor = identity::actor(&policy, "xel", &f.signer(), kind).unwrap();
         assert_eq!(actor, json!({"kind": "person", "alias": "xel", "role": "maestro"}), "{kind}");
         // A contributor makes no move; a key with no role makes none either.

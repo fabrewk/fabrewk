@@ -3,8 +3,7 @@
 #![allow(dead_code)]
 
 use fabrewk_core::record::{
-    Class, Code, Draft, Error, KeySigner, Publication, Replay, Repo, Say, Session, Verify, class_of, encode, nonce,
-    sha256_hex,
+    Code, Draft, Error, KeySigner, Publication, Replay, Repo, Say, Session, Verify, encode, nonce, sha256_hex,
 };
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -184,7 +183,8 @@ pub struct FixedVerifier(pub Vec<(String, Vec<u8>)>);
 impl Verify for FixedVerifier {
     fn verify(&self, record: &Replay) -> Result<(), Vec<Error>> {
         let mut errors = Vec::new();
-        for e in record.streams.values().flatten().filter(|e| class_of(&e.kind) == Some(Class::Person)) {
+        // A person's event by its actor: a delegated kind is a person's when a person made it (formula 1b, F1B-15).
+        for e in record.streams.values().flatten().filter(|e| e.value["actor"]["kind"] == "person") {
             let alias = e.value["actor"]["alias"].as_str().unwrap_or("");
             let key = self.0.iter().find(|k| k.0 == alias).map(|k| k.1.clone()).unwrap_or_default();
             let bytes = std::fs::read(&e.path).unwrap();
