@@ -484,6 +484,23 @@ fn f1c_4_an_answer_that_would_break_the_parts_with_an_old_proposal_is_refused_be
         let before = fx.snapshot();
         refused(&fx, &["sweep", "xel", "--answer", "bad.json"], "ANSWER_INVALID", 1, "es");
         assert!(fx.snapshot() == before);
+        // F1C-5: a fence mark that follows words on its line opens nothing, as the answer writes point and
+        // destination; on a line of its own in either, it does.
+        let mut inline = doc.clone();
+        inline["points"][0]["recommendation"]["point"] = json!("~~~ fences in examples");
+        inline["points"][1]["recommendation"]["destination"] = json!("``` the alambique");
+        fs::write(fx.root.join("bad.json"), serde_json::to_vec(&inline).unwrap()).unwrap();
+        ok(&fx.run(&["sweep", "xel", "--answer", "bad.json"]));
+        assert!(text(&fx).contains("**1. ~~~ fences in examples**"), "{}", text(&fx));
+        ok(&fx.run(&["check"]));
+        for field in ["point", "destination"] {
+            let mut open = doc.clone();
+            open["points"][0]["recommendation"][field] = json!("Words\n```");
+            fs::write(fx.root.join("bad.json"), serde_json::to_vec(&open).unwrap()).unwrap();
+            let before = fx.snapshot();
+            refused(&fx, &["sweep", "xel", "--answer", "bad.json"], "ANSWER_INVALID", 1, "es");
+            assert!(fx.snapshot() == before, "{field}");
+        }
         // A fence the recommendation closes is its own text.
         bad["points"][1]["recommendation"]["clarify"] = json!("For example:\n\n```\nMAESTRO: here\n```");
         fs::write(fx.root.join("bad.json"), serde_json::to_vec(&bad).unwrap()).unwrap();

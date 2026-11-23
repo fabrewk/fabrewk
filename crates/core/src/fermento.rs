@@ -379,10 +379,14 @@ pub fn check_answer(v: &Value) -> Result<(), Error> {
     if texts.iter().any(|t| opens_a_part(t)) {
         return Err(invalid("answer: a text holds a line that opens a part of the fermento, or the old marker"));
     }
-    // A recommendation, written as it is, closes every fence it opens (F1C-4).
+    // A recommendation, as the answer writes it, closes every fence it opens (F1C-4): `clarify` starts a paragraph,
+    // while `point` and `destination` follow words on their first line, which therefore opens no fence (F1C-5).
     let recommendations = v["points"].as_array().into_iter().flatten().map(|p| &p["recommendation"]);
-    if recommendations.flat_map(|r| ["point", "clarify", "destination"].map(|k| r[k].as_str())).flatten().any(unclosed)
-    {
+    let written = |r: &Value| {
+        [("", "clarify"), ("x", "point"), ("x", "destination")]
+            .map(|(at, k)| format!("{at}{}", r[k].as_str().unwrap_or_default()))
+    };
+    if recommendations.flat_map(written).any(|t| unclosed(&t)) {
         return Err(invalid("answer: a recommendation leaves a fenced code block open"));
     }
     v["points"].as_array().into_iter().flatten().filter_map(|p| p.get("edit")).try_for_each(edit)
