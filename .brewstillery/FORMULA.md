@@ -14,9 +14,11 @@ each piece is known to be done. A change to it is the integrator's proposal, app
 - **Approval.** The maestro's signature on this file authorizes every phase in it. Inside a phase, the agents build,
   review, verify and integrate without another signature or command from the maestro. What changes scope, risk,
   resources or providers comes back as an edit of this file or of the alambique, signed again.
-- **Cuts.** Each subphase ends at a cut. At a cut the integrator reports in chat what was done, its evidence and its
-  measures; the maestro audits and accepts, rejects or asks for changes, in chat or in their fermento. Work past a cut
-  waits for that audit.
+- **Cuts.** Each subphase ends at a cut. At a cut the integrator gives the maestro, in chat, a summary in prose of
+  what was done, its evidence and its measures, understandable without opening a file or reading an internal key; the
+  maestro audits it and accepts it, rejects it or asks for changes, in chat or in their fermento. Their answer is
+  their recorded move, and no cut opens while the previous one is not accepted. Until 1d records it, the maestro's
+  answer in chat is its evidence.
 - **Acceptance.** A piece is accepted by verification against its criteria: its tests in a clean clone (the skill
   `verify-part`), the past-defect cases, and an independent review by an agent of another provider. An agent never
   changes a criterion to make it pass. A cut that does not pass is corrected and retried; it never ends the project.
@@ -37,11 +39,11 @@ signature.
 
 ## Phase 1: the authority model in Fabrewk
 
-The model the alambique now holds (section 2, 6.7, 6.8, 6.12, 6.16, 6.24, 6.53) is built into Fabrewk. Fabrewk cannot
+The model the alambique now holds (section 2, 6.7, 6.8, 6.12, 6.16, 6.24, 6.45, 6.53) is built into Fabrewk. Fabrewk cannot
 build it with its own tools, since their guards are what changes, so, as 6.53 builds a toolchain, the integrator
 builds it by hand in this repository, in commits of its own outside the domain, and each cut is measured as the
 pilot measures (the manual arm, D-111 point 2). Its release, 0.3.0, needs an extraordinary authorization: the maestro
-signs its tag; the integrator prepares everything else.
+gives it from the chat and confirms the signature of its tag as 1d builds it; the integrator prepares everything else.
 
 ### 1a. The formula in the record
 
@@ -93,17 +95,71 @@ agent.
 Criterion: sweep tests on both forms, the conversion included; this repository's fermento converted with its input
 unchanged.
 
-### 1d. Commands for agents and people
+### 1d. The maestro's moves from the chat
+
+1. A maestro makes every move of theirs from the chat or the fermento, in their own words: approving the alambique and
+   the formula, adopting the policy, the extraordinary authorizations, discarding a proposal, and accepting, rejecting
+   or asking for changes at a cut. The agent carries the move to Fabrewk with those words as given, and does not stop
+   to ask the maestro for a command or a terminal.
+2. The move is signed with the maestro's key, whose every use the maestro confirms outside the chat and the terminal:
+   the SSH agent asks in a window of their system (a click, or the key's passphrase), or a hardware key asks for a
+   touch. The passphrase and the private key never pass through the chat, the fermento or the agent; Fabrewk never
+   asks for, reads or passes either. A move whose signature was not confirmed is refused with nothing written, saying
+   what to set up.
+3. Fabrewk knows a move is legitimate by its signature, verified against the maestro's key in the policy in force, as
+   today: the words are the decision, the signature is who made it.
+4. A cut's acceptance, rejection or request for changes is the maestro's recorded move; a cut opens only once the
+   previous one is accepted.
+5. Base rule 7 says that an agent carries a person's move with their words and never signs it.
+6. This machine (Fedora 45, fish) is set up for it: the confirmation window installed and the maestro's key held by
+   the SSH agent with a confirmation on each use. The integrator prepares it; what the maestro must do themself is said
+   in prose and is at most a confirmation.
+
+Supersedes 1b point 5's refusal of a person's move inside an agent, for a move made this way. Criterion: in a fixture,
+each of those moves carried by an agent with the maestro's words and a key whose use needs a confirmation the test
+gives or denies: recorded when confirmed, refused with nothing written when denied or absent; a cut refused while the
+previous one is not accepted; on this machine, the next approval made from the chat.
+
+### 1e. The fermento, an extension of the chat
+
+1. The fermento's two parts are two headings, the maintainer's `## Maestro [input]` and the agent's
+   `## Agente [output]`, as the catalogue renders them in the maintainer's language (`## Agent [output]` in English),
+   each once outside code blocks; a fermento of the form 1c wrote is converted once by its first sweep, the
+   maintainer's input kept byte for byte. Since the alambique (6.7) names the lines `MAESTRO:` and `AGENTE:`, 1e opens
+   with the integrator's proposal of that edit, which the maestro approves from the chat (1d), and builds it after.
+2. The fermento reaches the remotes with nothing of the maintainer's or the agent's in it. A sweep reads it as it
+   stands, with no commit asked of the maintainer, and the record keeps what it answered; what is decided lives in the
+   alambique and the formula.
+3. The agent understands the maintainer's ideas whether they are numbered or not; its answer orders them, and a
+   proposal is tied to the idea it answers by that idea's text, not by a number.
+4. Approving a proposal does not depend on the maintainer's text still standing in the fermento.
+5. The agent's part holds only its answer to the maintainer's input. The skills the tools load from outside the
+   project are a check of the machine, not of the plan: `check` and `status` show them to the agent, and the agent
+   tells the maestro in chat only when one bears the name of a skill the project approved.
+
+Supersedes 1c point 1's lines, REQ-FER-2's numbered points as the only points, REQ-FER-3's committed input, REQ-FER-5's
+check of the point and REQ-FER-10's place of the skills. Criterion: the 6.7 edit approved; sweep tests on both forms,
+the conversion from 1c's included, with numbered and unnumbered ideas; a published fixture whose remote never
+receives a fermento's text; a proposal approved after its idea was cleared from the fermento; this repository's
+fermento converted with its input unchanged.
+
+### 1f. Commands for agents and people
 
 1. Every command a person is shown pastes as it is in their declared shell, fish included: no placeholders between
    angle brackets, nothing to copy from another output (the import's frictions, fermento point 1).
 2. Each reading command gives agents a compact form with stable fields; its size is measured and reported against
    the current `--json`.
 3. Help says, for each person's move, what it does and what the words are for.
+4. The README, in both languages, is the maintainer's entry (alambique 6.45): the analogy and the cycle in a few lines,
+   the installation, and a one-line prompt that asks an agent to take over the project; no other command. What the
+   agent follows while onboarding (the questions, the publication warning, what it never runs) Fabrewk prints to the
+   agent, versioned and tested with it.
 
-Criterion: a test renders every printed command and parses it in sh and fish; the sizes measured.
+Criterion: a test renders every printed command and parses it in sh and fish; the sizes measured; the README shows no
+Fabrewk command but the installation's, and the onboarding instructions Fabrewk prints name only commands that exist and
+leave every person's move to the maestro.
 
-### 1e. Checks that build Rust, and the profiles
+### 1g. Checks that build Rust, and the profiles
 
 1. A confined check can build and test this workspace with no network, its dependencies available read-only.
 2. The project file declares the build and review profiles the phases name; the maestro adopts it (a signed move).
@@ -111,7 +167,7 @@ Criterion: a test renders every printed command and parses it in sh and fish; th
 Criterion: `cargo test` of this workspace passes as a confined check on this machine; `fabrewk config` shows both
 profiles from the adopted policy.
 
-At 1e's cut, 0.3.0 is released and installed in this repository, as 0.2.0 was.
+At 1g's cut, 0.3.0 is released and installed in this repository, as 0.2.0 was.
 
 ## Phase 2: the pilot, Fabrewk builds itself
 
