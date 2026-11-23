@@ -258,14 +258,44 @@ fn formula_1b_1_3_a_task_move_holds_its_stage_and_the_grants_in_force() {
     let max = u64::MAX.to_string();
     approve(&fx, &BOUNDS.replace("12", &max).replace("240", "9999"));
     let budget = |d: &str| json!({"budget": {"dispatches": d.parse::<u64>().unwrap(), "minutes": 1}});
-    // The F1B-7 stage, which an agent authorized, takes twelve: this one takes the rest of the largest count.
-    let (whole, _) = proposed(&fx, budget(&(u64::MAX - 12).to_string()), json!({}));
+    // The F1B-7 stage, which an agent authorized, and the F1B-8 one, whose task an agent ran, take twelve each (F1B-12):
+    // this one takes the rest of the largest count.
+    let (whole, _) = proposed(&fx, budget(&(u64::MAX - 24).to_string()), json!({}));
     agent(&fx, &["authorize", &whole, "--seen", &shown(&fx, &whole)]);
     let (one, _) = proposed(&fx, budget("1"), json!({}));
     exceeds(
         &fx,
         &["authorize", &one, "--seen", &shown(&fx, &one)],
         "dispatches: the stages agents authorized in the phase take",
+    );
+}
+
+/// F1B-12: the phase's budget counts each stage agents work on in it once, whether an agent authorized the stage or
+/// only moved its tasks: two stages a maestro authorized, each of twelve dispatches, take twenty-four of a phase's
+/// twenty once the agent authorizes a task added to each.
+#[test]
+fn formula_1b_1_3_the_phase_counts_every_stage_its_agents_work_on() {
+    let fx = inside("f1b-reservations", &BOUNDS.replace("12", "99").replace("240", "9999"));
+    let mut added = Vec::new();
+    for _ in 0..2 {
+        let (stage, _) = proposed(&fx, json!({}), json!({}));
+        ok(&fx.run(&["authorize", &stage, "--seen", &shown(&fx, &stage), "--say", "Que corra.", "--json"]));
+        let head = fx.git(&["rev-parse", "HEAD"]);
+        let task = json!({
+            "lang": "en", "goal": "More.", "requirements": [{"text": "It builds.", "criterion": "it builds"}],
+            "base": head, "dependencies": [], "allowed": ["src/**"], "profiles": {"build": "build", "review": "review"},
+            "checks": [], "limits": {"rounds": 3, "dispatches": 6, "minutes": 120}, "delegationLanguage": "en",
+            "settings": {},
+        });
+        let doc = agent(&fx, &["propose", &outside(&fx, "more.json", &json!({"stage": stage, "tasks": [task]}))]);
+        added.push(doc["tasks"][0]["id"].as_str().unwrap().to_owned());
+    }
+    approve(&fx, &BOUNDS.replace("12", "20").replace("240", "480"));
+    agent(&fx, &["authorize", &added[0], "--seen", &shown(&fx, &added[0])]);
+    exceeds(
+        &fx,
+        &["authorize", &added[1], "--seen", &shown(&fx, &added[1])],
+        "dispatches: the stages agents authorized in the phase take 12; 12 more pass 20",
     );
 }
 
@@ -355,7 +385,10 @@ fn formula_1b_5_a_persons_move_asks_for_the_words_on_a_terminal() {
     let bound = fx.run(&["status", &stage, "--json"]).doc()["shown"].clone();
     let (status, out) = typed(&["authorize", &stage], "Que siga.");
     assert_eq!(status, Some(0), "{out}");
-    assert!(out.contains(bound["text"].as_str().unwrap().lines().next().unwrap()), "{out}");
+    // The whole binding, before the words are asked (F1B-13).
+    let whole = fabrewk_core::cli::printable(bound["text"].as_str().unwrap());
+    let asked = fabrewk_core::cli::say("es", "words.ask", &[("kind", &format!("authorize {stage}"))]);
+    assert!(out.find(&whole).is_some_and(|at| out.find(&asked).is_some_and(|ask| at < ask)), "{out}");
     let authorized = fx.events(&format!("stage-{stage}")).pop().unwrap();
     assert_eq!((&authorized["payload"]["shown"], &authorized["say"]["text"]), (&bound["digest"], &json!("Que siga.")));
     // Given its words but not `--seen`, the terminal still shows what it binds, and the move binds it (F1B-5).
@@ -364,6 +397,7 @@ fn formula_1b_5_a_persons_move_asks_for_the_words_on_a_terminal() {
     let bound = fx.run(&["status", &other, "--json"]).doc()["shown"].clone();
     let (status, out) = typed(&["authorize", &other, "--say", "Que siga."], "");
     assert_eq!(status, Some(0), "{out}");
+    assert!(out.contains(&fabrewk_core::cli::printable(bound["text"].as_str().unwrap())), "{out}");
     assert_eq!(fx.events(&format!("stage-{other}")).pop().unwrap()["payload"]["shown"], bound["digest"]);
     // A binding the terminal could not show is not taken as seen (F1B-10): the move refuses, with nothing written.
     let doc3 = fx.run(&["propose", &plan(&fx), "--json"]).doc();

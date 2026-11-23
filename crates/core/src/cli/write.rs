@@ -231,13 +231,23 @@ impl Mover {
         if !spend {
             return Ok(());
         }
-        // The budgets of the other stages an agent authorized in this phase, by the cut each authorization cites.
-        let same = |cut: &Value| i.cuts.iter().any(|c| cut == c.id.as_str() && c.phase == i.phase);
-        let other = record.streams.iter().filter(|(n, _)| n.starts_with("stage-") && n.as_str() != stage);
-        let authorized =
-            |e: &crate::record::Event| e.kind == "stage-authorized" && same(&e.value["payload"]["formula"]["cut"]);
-        let theirs: Vec<&Value> =
-            other.filter(|(_, e)| e.iter().any(authorized)).map(|(_, e)| &e[0].value["payload"]["budget"]).collect();
+        // The budgets of the other stages agents worked on in this phase, each once: every stage one of whose agent's
+        // moves, or one of its tasks', cites a cut of the phase (F1B-12).
+        let same = |e: &crate::record::Event| {
+            let cut = &e.value["payload"]["formula"]["cut"];
+            i.cuts.iter().any(|c| cut == c.id.as_str() && c.phase == i.phase)
+        };
+        let of = |n: &String, e: &[crate::record::Event]| match n.strip_prefix("task-") {
+            Some(_) => format!("stage-{}", e[0].value["payload"]["stage"].as_str().unwrap_or_default()),
+            None => n.clone(),
+        };
+        let drawn: std::collections::BTreeSet<String> =
+            record.streams.iter().filter(|(_, e)| e.iter().any(same)).map(|(n, e)| of(n, e)).collect();
+        let theirs: Vec<&Value> = drawn
+            .iter()
+            .filter(|n| n.as_str() != stage)
+            .filter_map(|n| Some(&record.streams.get(n)?[0].value["payload"]["budget"]))
+            .collect();
         for k in ["dispatches", "minutes", "tokens"] {
             let limit = list(k).first().and_then(|n| n.parse::<u64>().ok());
             let spent = theirs.iter().try_fold(0u64, |sum, b| sum.checked_add(b[k].as_u64().unwrap_or(0)));
