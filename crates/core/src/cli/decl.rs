@@ -41,20 +41,24 @@ pub const VALUES: &[(&str, &str)] = &[
     ("purpose", "text"),
     ("audience", "text"),
     ("excluded", "text"),
+    ("verdict", "verdict"),
 ];
 
 /// The values an option takes when they are a closed list (D-097 point 2).
-const CHOICES: [(&str, &[&str]); 2] =
-    [("mode", &["adopt", "review"]), ("publication", &["published", "own-repository", "unpublished"])];
+const CHOICES: [(&str, &[&str]); 3] = [
+    ("mode", &["adopt", "review"]),
+    ("publication", &["published", "own-repository", "unpublished"]),
+    ("verdict", &["accept", "reject", "changes"]),
+];
 
 /// The installation's answers, as `assess` and `apply` take them (D-097 point 2).
 const ANSWERS: &[&str] = &["mode", "publication", "alias", "key", "tool", "lang", "purpose", "audience", "excluded"];
 
 /// Whether `c` needs the option `f`: `--answer` wherever it is taken, and `apply`'s publication, alias and key (D-097
-/// point 2); a missing `--say` is the command's refusal instead (REQ-TASK-4), and so is a missing `--seen`, which a
+/// point 2), and `audit`'s verdict (formula 1d point 4); a missing `--say` is the command's refusal instead (REQ-TASK-4), and so is a missing `--seen`, which a
 /// terminal shows instead (formula 1b point 5; D-062 and D-068 had it a usage error).
 fn needed(c: &Command, f: &str) -> bool {
-    f == "answer" || (c.name == "apply" && matches!(f, "publication" | "alias" | "key"))
+    matches!(f, "answer" | "verdict") || (c.name == "apply" && matches!(f, "publication" | "alias" | "key"))
 }
 
 /// The refusals every write command may give before its own (part 7d3a): the record's, the lock's, the repository's,
@@ -217,6 +221,7 @@ pub const COMMANDS: &[Command] = &[
             RoleNotEnforced,
             PolicyUncommitted,
             WideningUnnamed,
+            SignatureUnconfirmed,
         ],
         schemas: &["fabrewk.adopted/2"],
     },
@@ -264,6 +269,7 @@ pub const COMMANDS: &[Command] = &[
             LockHeld,
             AlambiqueUnapproved,
             FormulaUnapproved,
+            SignatureUnconfirmed,
         ],
         schemas: &["fabrewk.authorized/3"],
     },
@@ -289,6 +295,7 @@ pub const COMMANDS: &[Command] = &[
             LaneViolation,
             BaseMoved,
             WorktreeDirty,
+            SignatureUnconfirmed,
         ],
         schemas: &["fabrewk.accepted/1"],
     },
@@ -306,6 +313,7 @@ pub const COMMANDS: &[Command] = &[
             WordsCopied,
             BoundExceeded,
             MergeInProgress,
+            SignatureUnconfirmed,
         ],
         schemas: &["fabrewk.rejected/2"],
     },
@@ -343,6 +351,7 @@ pub const COMMANDS: &[Command] = &[
             BudgetExhausted,
             ProviderMissing,
             CheckDuplicate,
+            SignatureUnconfirmed,
         ],
         schemas: &["fabrewk.run/2", "fabrewk.accepted/1"],
     },
@@ -385,12 +394,37 @@ pub const COMMANDS: &[Command] = &[
         schemas: &["fabrewk.cut/1"],
     },
     Command {
+        name: "audit",
+        arg: Some("cut"),
+        required: true,
+        flags: &["verdict", "say", "say-lang", "json", "help"],
+        moves: &["cut-audited"],
+        refusals: &[
+            AgentEnvironment,
+            FormulaUnapproved,
+            MoveNotAllowed,
+            RoleForbidden,
+            WordsMissing,
+            WordsCopied,
+            SignatureUnconfirmed,
+        ],
+        schemas: &["fabrewk.audited/1"],
+    },
+    Command {
         name: "discard",
         arg: Some("proposal"),
         required: true,
         flags: &["say", "say-lang", "json", "help"],
         moves: &["proposal-discarded"],
-        refusals: &[AgentEnvironment, ProposalUnknown, MoveNotAllowed, RoleForbidden, WordsMissing, WordsCopied],
+        refusals: &[
+            AgentEnvironment,
+            ProposalUnknown,
+            MoveNotAllowed,
+            RoleForbidden,
+            WordsMissing,
+            WordsCopied,
+            SignatureUnconfirmed,
+        ],
         schemas: &["fabrewk.discarded/2"],
     },
     Command {
@@ -414,6 +448,7 @@ pub const COMMANDS: &[Command] = &[
             FormulaUnapproved,
             FormulaMissing,
             UnitAmbiguous,
+            SignatureUnconfirmed,
         ],
         schemas: &["fabrewk.approved/2"],
     },
@@ -435,6 +470,7 @@ pub const COMMANDS: &[Command] = &[
             AlambiqueUnapproved,
             FormulaUnapproved,
             RecordUncommitted,
+            SignatureUnconfirmed,
         ],
         schemas: &["fabrewk.closed/2"],
     },
@@ -493,6 +529,8 @@ pub struct Options {
     pub report: bool,
     /// The file of the integrator's answer (`sweep --answer`, REQ-FER-3).
     pub answer: Option<String>,
+    /// `audit --verdict`: the maestro accepts a cut reported, rejects it or asks for changes (formula 1d point 4).
+    pub verdict: Option<String>,
     /// The installation's answers (`assess`, `apply`; D-097 point 2), as given: each value by its option's name, and
     /// every `--tool` in the order given.
     pub answers: std::collections::BTreeMap<&'static str, String>,
@@ -584,6 +622,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Parsed, Usage> 
                     }
                     "seen" => &mut options.seen,
                     "answer" => &mut options.answer,
+                    "verdict" => &mut options.verdict,
                     _ if !crate::settings::is_tag(&value) => return Err(usage("usage.tag", value, command)),
                     _ => &mut options.say_lang,
                 };
@@ -639,6 +678,7 @@ fn missing(c: &Command, options: &Options) -> Option<&'static str> {
     let given = |f: &str| match f {
         "seen" => options.seen.is_some(),
         "answer" => options.answer.is_some(),
+        "verdict" => options.verdict.is_some(),
         f => options.answers.contains_key(f),
     };
     c.flags.iter().copied().find(|f| needed(c, f) && !given(f))

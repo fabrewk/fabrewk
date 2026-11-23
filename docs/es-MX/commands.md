@@ -24,7 +24,9 @@ uno con sus opciones, los movimientos del registro que puede causar, sus documen
 ## Las decisiones de un maestro
 
 Cada una lleva `--say '<palabras>'`, tus propias palabras, registradas tal como las escribes y firmadas con tu llave,
-y opcionalmente `--say-lang <etiqueta>`, su idioma; cada una se niega dentro de un agente.
+y opcionalmente `--say-lang <etiqueta>`, su idioma. Dentro de un agente, el agente lleva el movimiento con las
+palabras que dijiste en el chat o en el fermento, y solo el agente SSH lo firma, una vez que confirmas el uso de tu
+llave ([Trabajar con Fabrewk](working.md), "Movimientos desde el chat").
 
 | Comando | Qué hace |
 | --- | --- |
@@ -35,6 +37,7 @@ y opcionalmente `--say-lang <etiqueta>`, su idioma; cada una se niega dentro de 
 | `fabrewk reject <tarea> --say <palabras>` | Rechaza una tarea, diciendo por qué. |
 | `fabrewk approve <propuesta> --say <palabras>` | Aprueba una propuesta y aplica su edición al alambique o a la fórmula; `approve alambique` y `approve formula` aprueban ese archivo tal como está. |
 | `fabrewk discard <propuesta> --say <palabras>` | Descarta una propuesta pendiente, diciendo por qué. |
+| `fabrewk audit <corte> --verdict <veredicto> --say <palabras>` | Acepta el corte que el integrador reportó terminado (`accept`), lo rechaza (`reject`) o pide cambios (`changes`); un corte se abre solo cuando el anterior está aceptado. |
 | `fabrewk close <etapa> --say <palabras>` | Cierra una etapa cuyo trabajo terminó. |
 
 ## Registrar, sin conceder nada

@@ -168,19 +168,26 @@ fn refusal_role_forbidden() {
 fn refusal_agent_environment() {
     let fx = published("agent");
     // Each adapter's markers, as its module declares them (D-062, part 9d), and the core's own.
+    // Inside an agent, the adoption is the one it carries, which the SSH agent alone signs, none here (formula 1d point 2).
     let markers = ["CLAUDECODE", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_THREAD_ID"];
-    for marker in markers.into_iter().chain([cli::EXTENSION_MARKER]) {
+    for marker in markers {
         let before = fx.snapshot();
-        let ran = fx.run_env(&["adopt", "--say", SAY], &[(marker, "1")]);
-        assert_eq!(fx.snapshot(), before, "{marker}");
-        assert_eq!(ran.status, 1, "{marker}: {ran:?}");
-        let reason = cli::say("es", "code.AGENT_ENVIRONMENT.reason", &[]);
-        assert!(ran.stderr.contains(&format!("AGENT_ENVIRONMENT: {reason}")), "{ran:?}");
-        assert!(reason.contains("cooperativo"), "the message says the control is cooperative");
-        assert!(ran.stderr.contains(marker), "{ran:?}");
-        let json = fx.run_env(&["adopt", "--say", SAY, "--json"], &[(marker, "1")]);
-        assert_eq!(json.doc()["refusals"][0]["code"], "AGENT_ENVIRONMENT");
+        let ran = fx.run_env(&["adopt", "--say", SAY, "--json"], &[(marker, "1")]);
+        assert_eq!((fx.snapshot() == before, ran.status), (true, 1), "{marker}: {ran:?}");
+        assert_eq!(ran.doc()["refusals"][0]["code"], "SIGNATURE_UNCONFIRMED", "{marker}");
     }
+    // Inside an extension, which carries none, it is refused.
+    let marker = cli::EXTENSION_MARKER;
+    let before = fx.snapshot();
+    let ran = fx.run_env(&["adopt", "--say", SAY], &[(marker, "1")]);
+    assert_eq!(fx.snapshot(), before, "{marker}");
+    assert_eq!(ran.status, 1, "{marker}: {ran:?}");
+    let reason = cli::say("es", "code.AGENT_ENVIRONMENT.reason", &[]);
+    assert!(ran.stderr.contains(&format!("AGENT_ENVIRONMENT: {reason}")), "{ran:?}");
+    assert!(reason.contains("cooperativo"), "the message says the control is cooperative");
+    assert!(ran.stderr.contains(marker), "{ran:?}");
+    let json = fx.run_env(&["adopt", "--say", SAY, "--json"], &[(marker, "1")]);
+    assert_eq!(json.doc()["refusals"][0]["code"], "AGENT_ENVIRONMENT");
     // Proposing grants nothing, so an agent may.
     let name = proposal(&fx, "plan.json", &file(json!({})));
     ok(&fx.run_env(&["propose", &name], &[("CLAUDECODE", "1")]));

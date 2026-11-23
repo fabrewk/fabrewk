@@ -47,11 +47,13 @@ pub const KINDS: &[(&str, StreamKind, Class)] = &[
     ("proposal-incorporated", Alambique, Person),
     ("proposal-incorporated", Rules, Person),
     ("direct-edit-approved", Alambique, Person),
-    // The formula (FORMULA.md, formula 1a): its approvals, its first imported from a signed commit, and its cuts.
+    // The formula (FORMULA.md, formula 1a): its approvals, its first imported from a signed commit, its cuts, and the
+    // maestro's audit of each one reported (formula 1d point 4).
     ("formula-imported", Formula, Fabrewk),
     ("formula-approved", Formula, Person),
     ("proposal-incorporated", Formula, Person),
     ("cut-recorded", Formula, Fabrewk),
+    ("cut-audited", Formula, Person),
     ("sweep-recorded", Fermento, Agent),
     ("proposal-recorded", Fermento, Agent),
     ("proposal-withdrawn", Fermento, Fabrewk),
@@ -361,8 +363,16 @@ fn actor_class(a: &Value) -> Option<Class> {
         _ => return None,
     };
     let ok = match class {
+        // A person's move an agent carried names it (formula 1d point 1): its tool and provider.
         Person => {
-            has(&["kind", "alias", "role"])
+            (has(&["kind", "alias", "role"])
+                || has(&["kind", "alias", "role", "carrier"])
+                    && o["carrier"].as_object().is_some_and(|c| {
+                        c.len() == 2
+                            && ["tool", "provider"]
+                                .iter()
+                                .all(|f| c.get(*f).and_then(Value::as_str).is_some_and(|s| !s.is_empty()))
+                    }))
                 && o["alias"].as_str().is_some_and(is_name)
                 && matches!(o["role"].as_str(), Some("maestro" | "supervisor" | "contributor"))
         }

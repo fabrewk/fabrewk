@@ -285,6 +285,42 @@ pub fn cut(record: &Replay) -> Option<&Event> {
     record.streams.get(FORMULA.stream)?.iter().rev().find(|e| e.kind == "cut-recorded")
 }
 
+/// Whether a kind of the formula's stream is a cut's, which approves no text.
+pub fn is_cut(kind: &str) -> bool {
+    kind.starts_with("cut-")
+}
+
+/// Where the last cut stands (formula 1d point 4): `open`, `reported`, or the verdict of the maestro's audit of its
+/// report, `accept`, `reject` or `changes`; with the cut's last `cut-recorded` and the audit, if there is one.
+pub fn cut_state(record: &Replay) -> Option<(&Event, &str, Option<&Event>)> {
+    let events = record.streams.get(FORMULA.stream)?;
+    let i = events.iter().rposition(|e| e.kind == "cut-recorded")?;
+    let audit = events[i..].iter().rfind(|e| e.kind == "cut-audited");
+    let state = match audit {
+        Some(a) => a.value["payload"]["verdict"].as_str().unwrap_or_default(),
+        None if events[i].value["payload"]["reported"] == true => "reported",
+        None => "open",
+    };
+    Some((&events[i], state, audit))
+}
+
+/// Whether a cut's event of `kind` may follow where the last cut stands (`last`, its identifier and state), the stream
+/// holding an audit before it or not (`audited`): a cut opens when none stood, once the last is accepted, or again once
+/// its audit rejected it or asked for changes; before the first audit, a cut opened after another reported, as the
+/// record held before 1d (the maestro's answer in the chat its evidence); it is reported while open, and audited once
+/// reported.
+pub fn cut_follows(kind: &str, p: &Value, last: Option<(&str, &str)>, audited: bool) -> bool {
+    let same = |id: &str| p["cut"].as_str() == Some(id);
+    match (kind, p["reported"].as_bool(), last) {
+        ("cut-recorded", Some(false), None) => true,
+        ("cut-recorded", Some(false), Some((_, "accept"))) => true,
+        ("cut-recorded", Some(false), Some((id, "reject" | "changes"))) => same(id),
+        ("cut-recorded", Some(false), Some((_, "reported"))) => !audited,
+        ("cut-recorded", Some(true), Some((id, "open"))) | ("cut-audited", _, Some((id, "reported"))) => same(id),
+        _ => false,
+    }
+}
+
 /// What a direct edit changed, as one hunk: the first line that differs (from 1), the lines of the old text removed
 /// and those of the new put, the equal lines at the start and the end left out.
 pub fn difference(old: &str, new: &str) -> Value {
@@ -340,6 +376,7 @@ pub fn validate(record: &Replay, proposals: &BTreeMap<String, Proposal>) -> Vec<
     // The formula's stream: an import only as its first event; each approval from the digest last approved, and to
     // another; each incorporated proposal for the formula from it, with its result; a cut only of the formula approved.
     let mut approved: Option<String> = None;
+    let (mut last, mut audited): (Option<(String, String)>, bool) = (None, false);
     for (i, e) in record.streams.get(FORMULA.stream).into_iter().flatten().enumerate() {
         let (p, field) = (&e.value["payload"], |k: &str| e.value["payload"][k].as_str().map(str::to_owned));
         // Each payload's content first, as the alambique's: a shape that holds no valid value is no transition.
@@ -349,7 +386,10 @@ pub fn validate(record: &Replay, proposals: &BTreeMap<String, Proposal>) -> Vec<
         let ok = match e.kind.as_str() {
             "formula-imported" => i == 0,
             "formula-approved" => field("old") == approved && field("digest") != approved,
-            "cut-recorded" => approved.is_some() && field("formula") == approved,
+            "cut-recorded" | "cut-audited" => {
+                let at = last.as_ref().map(|(id, state)| (id.as_str(), state.as_str()));
+                approved.is_some() && field("formula") == approved && cut_follows(&e.kind, p, at, audited)
+            }
             _ => proposals.get(p["id"].as_str().unwrap_or_default()).is_some_and(|q| {
                 q.payload["target"] == "formula"
                     && q.payload["base"].as_str() == approved.as_deref()
@@ -358,8 +398,17 @@ pub fn validate(record: &Replay, proposals: &BTreeMap<String, Proposal>) -> Vec<
         };
         if !ok {
             let why = "the import comes first, an approval or a proposal starts from the text last approved, a cut \
-                       cites it";
+                       cites it, opens after the last one's acceptance, and is reported and audited in turn";
             errors.push(invalid(e, why));
+        }
+        if is_cut(&e.kind) {
+            let state = match (e.kind.as_str(), p["reported"] == true) {
+                ("cut-audited", _) => p["verdict"].as_str().unwrap_or_default(),
+                (_, true) => "reported",
+                _ => "open",
+            };
+            last = Some((field("cut").unwrap_or_default(), state.to_owned()));
+            audited |= e.kind == "cut-audited";
         }
         approved = field("digest").or(field("result")).or(approved);
     }

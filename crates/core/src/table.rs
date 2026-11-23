@@ -200,7 +200,7 @@ fn walk(record: &Replay, subject: &str, state: Option<&str>, e: &Event, digest: 
     let c = &e.value["payload"]["formula"];
     let formula = record.streams.get(crate::alambique::FORMULA.stream).map(Vec::as_slice).unwrap_or_default();
     let approval = c["seq"].as_u64().and_then(|s| formula.get(usize::try_from(s).ok()?.checked_sub(1)?));
-    let approval = approval.filter(|a| c["digest"] == a.digest.as_str() && a.kind != "cut-recorded");
+    let approval = approval.filter(|a| c["digest"] == a.digest.as_str() && !crate::alambique::is_cut(&a.kind));
     let opened = |x: &Event| {
         let p = &x.value["payload"];
         x.kind == "cut-recorded" && p["cut"] == c["cut"] && p["reported"] == false

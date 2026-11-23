@@ -28,7 +28,7 @@ pub struct KeySigner(pub PathBuf);
 
 impl Sign for KeySigner {
     fn sign(&self, bytes: &[u8]) -> Result<Vec<u8>, Error> {
-        sign_with(&self.0, bytes)
+        sign_with(&self.0, bytes, false)
     }
 
     fn public(&self) -> Result<String, Error> {
@@ -40,14 +40,21 @@ impl Sign for KeySigner {
 }
 
 /// The detached signature of `bytes` made with `ssh-keygen -Y sign -n fabrewk -f <key>`, a private key file, or a public
-/// one whose private key is beside it or in the SSH agent; `TOOL_FAILED` if it fails, never its own text.
-pub(crate) fn sign_with(key: &Path, bytes: &[u8]) -> Result<Vec<u8>, Error> {
-    let args = ["-Y".as_ref(), "sign".as_ref(), "-n".as_ref(), "fabrewk".as_ref(), "-f".as_ref(), key.as_os_str()];
-    let out = ssh_keygen(&args, bytes)?;
-    if !out.status.success() {
-        return Err(refuse(Code::ToolFailed, Some(key), "ssh-keygen -Y sign failed"));
+/// one whose private key is beside it or in the SSH agent; `TOOL_FAILED` if it fails, never its own text. With `agent`,
+/// `-U` and a public key file with no private key beside it: only the SSH agent signs (formula 1d point 2), and a
+/// signature it does not give (no agent, the key not held, its use denied) is `SIGNATURE_UNCONFIRMED`.
+pub(crate) fn sign_with(key: &Path, bytes: &[u8], agent: bool) -> Result<Vec<u8>, Error> {
+    let mut args =
+        vec!["-Y".as_ref(), "sign".as_ref(), "-n".as_ref(), "fabrewk".as_ref(), "-f".as_ref(), key.as_os_str()];
+    if agent {
+        args.push("-U".as_ref());
     }
-    Ok(out.stdout)
+    let out = ssh_keygen(&args, bytes)?;
+    match (out.status.success(), agent) {
+        (true, _) => Ok(out.stdout),
+        (false, true) => Err(refuse(Code::SignatureUnconfirmed, None, "the SSH agent gave no signature")),
+        (false, false) => Err(refuse(Code::ToolFailed, Some(key), "ssh-keygen -Y sign failed")),
+    }
 }
 
 /// The public key blob an armored SSH signature carries, if it is one made in the namespace `fabrewk`.

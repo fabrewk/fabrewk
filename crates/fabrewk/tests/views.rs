@@ -510,7 +510,10 @@ fn refusal_close_of_a_proposed_stage_a_task_an_unknown_id_a_stranger_and_an_agen
         let before = fx.snapshot();
         let ran = fx.run_env(&["close", &stage, "--say", SAY], &[(marker, "1")]);
         assert_eq!((ran.status, fx.snapshot() == before), (1, true), "{marker}: {ran:?}");
-        assert!(ran.stderr.contains("AGENT_ENVIRONMENT"), "{marker}: {ran:?}");
+        // Carried by an agent, the move is signed by the SSH agent only, none here (formula 1d point 2).
+        let code =
+            if marker == fabrewk_core::cli::EXTENSION_MARKER { "AGENT_ENVIRONMENT" } else { "SIGNATURE_UNCONFIRMED" };
+        assert!(ran.stderr.contains(code), "{marker}: {ran:?}");
     }
     let stranger = fx.keys.join("stranger.pub");
     fx.git(&["config", "user.signingkey", stranger.to_str().unwrap()]);

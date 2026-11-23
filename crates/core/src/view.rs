@@ -80,7 +80,7 @@ pub(crate) fn tasks_of<'a>(record: &'a Replay, id: &str) -> Vec<(&'a String, &'a
 /// The decisions that wait, in the order of the streams: the stage to authorize or close, the tasks to authorize, run,
 /// retry or accept, the proposals to approve, the sweeps a stage needs before it closes (REQ-VIEW-1, PD-33), and the
 /// audit of a cut of the formula the integrator reported (formula 1a point 5), which the maestro makes in the chat or
-/// in their fermento. While a cut is in progress the integrator makes the stages' and the tasks' moves (formula 1b
+/// in their fermento, or the cut the audit returned (formula 1d point 4). While a cut is in progress the integrator makes the stages' and the tasks' moves (formula 1b
 /// point 2), but for a task halted with no progress, whose alternatives are the maestro's.
 pub fn waits(record: &Replay) -> Vec<Wait> {
     let states = table::current(record).unwrap_or_default();
@@ -168,27 +168,42 @@ pub fn waits(record: &Replay) -> Vec<Wait> {
         let since = recorded.map(at).unwrap_or_default();
         wait(Who::Maestro, "proposal", &p.id, since, p.alias.clone(), &[cmd("approve", &p.id), cmd("discard", &p.id)]);
     }
-    if let Some(e) = alambique::cut(record).filter(|e| e.value["payload"]["reported"] == true) {
-        wait(Who::Maestro, "cut-audit", text(e, "cut"), at(e), text(e, "title").to_owned(), &[]);
+    // A cut reported waits for the maestro's audit; one the audit returned, for the integrator, who opens it again and
+    // corrects it (formula 1d point 4).
+    match alambique::cut_state(record) {
+        Some((e, "reported", _)) => {
+            wait(Who::Maestro, "cut-audit", text(e, "cut"), at(e), text(e, "title").to_owned(), &[]);
+        }
+        Some((e, "reject" | "changes", Some(a))) => {
+            wait(Who::Integrator, "cut-returned", text(e, "cut"), at(a), text(e, "title").to_owned(), &[]);
+        }
+        _ => {}
     }
     out
 }
 
-/// The formula's lines, in `lang` (formula 1a point 5): its last approval, the cut in progress or reported, and that an
-/// agent reads it next; or that the project has none.
+/// The formula's lines, in `lang` (formula 1a point 5): its last approval, the last cut, in progress, reported, or
+/// accepted or returned by the maestro's audit (formula 1d point 4), and that an agent reads it next; or that the
+/// project has none.
 pub fn formula(record: &Replay, lang: &str) -> Vec<String> {
     let t = |key: &str, params: &[(&str, &str)]| say(lang, &format!("view.formula-{key}"), params);
     let events = record.streams.get(alambique::FORMULA.stream).map(Vec::as_slice).unwrap_or_default();
-    let Some(last) = events.iter().rev().find(|e| e.kind != "cut-recorded") else { return vec![t("none", &[])] };
+    let Some(last) = events.iter().rev().find(|e| !alambique::is_cut(&e.kind)) else { return vec![t("none", &[])] };
     let digest = alambique::approved(record, &alambique::FORMULA).unwrap_or_default();
     let (commit, alias) = (text(last, "commit"), last.value["actor"]["alias"].as_str().unwrap_or(text(last, "alias")));
     let (short, at_) = (commit.get(..12).unwrap_or_default(), at(last));
     let params = [("digest", digest.get(..12).unwrap_or_default()), ("alias", alias), ("at", &at_), ("commit", short)];
     let mut out = vec![t(if last.kind == "formula-imported" { "imported" } else { "approved" }, &params)];
-    out.push(match alambique::cut(record) {
-        Some(c) => {
-            let key = if c.value["payload"]["reported"] == true { "reported" } else { "open" };
-            t(key, &[("id", text(c, "cut")), ("title", text(c, "title")), ("phase", text(c, "phase")), ("at", &at(c))])
+    out.push(match alambique::cut_state(record) {
+        Some((c, state, audit)) => {
+            let key = match state {
+                "open" | "reported" => state,
+                "accept" => "accepted",
+                _ => "returned",
+            };
+            let (when, by) = (audit.map_or_else(|| at(c), at), audit.and_then(|a| a.value["actor"]["alias"].as_str()));
+            let params = [("id", text(c, "cut")), ("title", text(c, "title")), ("phase", text(c, "phase"))];
+            t(key, &[&params[..], &[("at", &when), ("alias", by.unwrap_or_default())]].concat())
         }
         None => t("no-cut", &[]),
     });

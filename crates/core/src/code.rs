@@ -88,6 +88,7 @@ pub enum Code {
     SeparatorMissing,
     SettingsInvalid,
     SettingsKeyNotPersonal,
+    SignatureUnconfirmed,
     StageClosed,
     StageOpenTasks,
     SweepMissing,

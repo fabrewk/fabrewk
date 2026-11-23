@@ -1,10 +1,12 @@
-//! The formula's commands that take no person's move (formula 1a points 3 and 5): `fabrewk import <commit>` records the
-//! formula's first approval, which a maestro made before Fabrewk could record one by signing a commit of `FORMULA.md`
-//! alone (the bridge); `fabrewk cut <id> [--report]` records the cut of the approved formula the integrator opens, or
-//! reports done for the maestro's audit. Neither grants anything: anyone may run them, they take no words, and Fabrewk
-//! is their events' actor. The import's guards: the formula has no approval yet (`MOVE_NOT_ALLOWED`), and the commit
-//! is in the record branch's history, changes `FORMULA.md` alone, and Git verifies its signature against a maestro's
-//! key in the policy in force, given as the only allowed signers (`FORMULA_BRIDGE_INVALID`).
+//! The formula's commands: `fabrewk import <commit>` records the formula's first approval, which a maestro made before
+//! Fabrewk could record one by signing a commit of `FORMULA.md` alone (the bridge); `fabrewk cut <id> [--report]`
+//! records the cut of the approved formula the integrator opens, or reports done for the maestro's audit (formula 1a
+//! points 3 and 5). Neither grants anything: anyone may run them, they take no words, and Fabrewk is their events'
+//! actor. A cut opens only once the last one is accepted, or again once its audit returned it; `fabrewk audit <cut>`
+//! is that audit, the maestro's move (formula 1d point 4). The import's guards: the formula has no approval yet
+//! (`MOVE_NOT_ALLOWED`), and the commit is in the record branch's history, changes `FORMULA.md` alone, and Git
+//! verifies its signature against a maestro's key in the policy in force, given as the only allowed signers
+//! (`FORMULA_BRIDGE_INVALID`).
 
 use super::adopt::written_lines;
 use super::write::{self, Plan};
@@ -125,18 +127,65 @@ fn recorded(cx: &Cx, id: &str, report: bool, record: &Replay) -> Result<Plan<Val
     let c = cuts(&text.unwrap_or_default()).into_iter().find(|c| c.id == id);
     let c =
         c.ok_or_else(|| refuse(Code::CutUnknown, Some(&path), format!("{id} is no cut of the approved formula")))?;
-    let last = alambique::cut(record).map(|e| &e.value["payload"]);
-    let open = last.filter(|p| p["reported"] == false).map(|p| p["cut"].as_str().unwrap_or_default());
-    if report != (open == Some(id)) {
-        let why = match (open, report) {
-            (Some(o), true) => format!("the cut in progress is {o}, not {id}"),
-            (None, true) => "no cut is in progress".to_owned(),
-            _ => format!("{id} is in progress already"),
+    let payload = json!({"cut": c.id, "phase": c.phase, "title": c.title, "reported": report, "formula": digest});
+    // A cut opens only once the last one is accepted, or again once its audit returned it (formula 1d point 4).
+    let last = standing(record);
+    if !alambique::cut_follows("cut-recorded", &payload, last, true) {
+        let why = match (last, report) {
+            (Some((o, "open")), true) => format!("the cut in progress is {o}, not {id}"),
+            (_, true) => "no cut is in progress".to_owned(),
+            (Some((o, "open")), _) => format!("{o} is in progress already"),
+            (Some((o, "reported")), _) => format!("{o} waits for the maestro's audit: a cut opens once it is accepted"),
+            (Some((o, _)), _) => format!("the maestro's audit returned {o}: it opens again, corrected, before another"),
+            (None, _) => format!("{id} cannot open"),
         };
         return Err(refuse(Code::MoveNotAllowed, None, why).into());
     }
-    let payload = json!({"cut": c.id, "phase": c.phase, "title": c.title, "reported": report, "formula": digest});
     Ok(plan(vec![(FORMULA.stream.into(), draft(&st.policy.digest, "cut-recorded", payload.clone()))], payload))
+}
+
+/// The last cut's identifier and where it stands ([`alambique::cut_state`]).
+fn standing(record: &Replay) -> Option<(&str, &str)> {
+    alambique::cut_state(record).map(|(e, state, _)| (e.value["payload"]["cut"].as_str().unwrap_or_default(), state))
+}
+
+/// The audit's plan (formula 1d point 4): the maestro's verdict on the cut reported, signed, with their words.
+fn audited(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Plan<Value>, Failed> {
+    let st = write::state(cx, record)?;
+    alambique::check(record, &cx.domain, &FORMULA)?;
+    let digest = alambique::approved(record, &FORMULA).unwrap_or_default();
+    let payload = json!({"cut": id, "verdict": options.verdict, "formula": digest});
+    let last = standing(record);
+    if !alambique::cut_follows("cut-audited", &payload, last, true) {
+        let why = match last {
+            Some((o, "reported")) => format!("the cut that waits for the maestro's audit is {o}, not {id}"),
+            _ => "no cut waits for the maestro's audit: it is audited once the integrator reports it done".to_owned(),
+        };
+        return Err(refuse(Code::MoveNotAllowed, None, why).into());
+    }
+    let (alias, actor, signer) = write::person(cx, &st.policy, "cut-audited")?;
+    let say = Some(write::words(cx, &st.policy, &alias, options)?);
+    let draft = Draft {
+        kind: "cut-audited".into(),
+        actor,
+        policy: st.policy.digest.clone(),
+        instance: String::new(),
+        say,
+        payload: payload.clone(),
+    };
+    Ok(Plan { signer: Some(signer), ..plan(vec![(FORMULA.stream.into(), draft)], payload) })
+}
+
+/// `fabrewk audit <cut> --verdict <accept|reject|changes> --say <words>`.
+pub(super) fn audit(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed> {
+    write::no_extension(cx)?;
+    let (p, written) = write::run(cx, |record| audited(cx, id, options, record))?;
+    let verdict = p["verdict"].as_str().unwrap_or_default();
+    let mut text = cx.t(&format!("audit.{verdict}"), &[("id", id)]) + "\n";
+    let mut doc = json!({"schema": "fabrewk.audited/1", "cut": p["cut"], "verdict": p["verdict"]});
+    text += &written_lines(cx, &written, &mut doc);
+    text += &cx.next(&["fabrewk status"]);
+    Ok(Out::new(doc, text))
 }
 
 /// `fabrewk cut <id> [--report]`.

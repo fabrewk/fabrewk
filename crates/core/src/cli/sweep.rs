@@ -208,7 +208,7 @@ pub(super) fn sweep(cx: &Cx, alias: &str, options: &Options) -> Result<Out, Fail
 
 /// `fabrewk discard <proposal> --say <words>`.
 pub(super) fn discard(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed> {
-    write::not_an_agent(cx)?;
+    write::no_extension(cx)?;
     let plan = |record: &Replay| -> Result<Plan<String>, Failed> {
         let policy = write::state(cx, record)?.policy;
         let all = fermento::proposals(record)?;

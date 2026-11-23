@@ -186,7 +186,8 @@ fn req_reg_2_order_comes_from_prev_not_time() {
 fn pd_03_schema_1_is_pinned() {
     // Any change to an event's fields must raise `schema` (REQ-REG-9); this pin fails first. A new kind is no change of
     // fields: the formula's four (formula 1a) are schema 1's, as the bootstrap's two were (D-113). Six of a person's moves
-    // are delegated by the formula (1b point 2): a person's as before, or an agent's, whose payload gains `formula`.
+    // are delegated by the formula (1b point 2): a person's as before, or an agent's, whose payload gains `formula`. The
+    // maestro's audit of a cut is a kind of its own (formula 1d point 4).
     assert_eq!(
         FIELDS,
         ["actor", "at", "fabrewk", "instance", "kind", "payload", "policy", "prev", "schema", "seq", "stream"]
@@ -198,7 +199,7 @@ fn pd_03_schema_1_is_pinned() {
          installed Project Fabrewk\nalambique-baseline Alambique Person\nproposal-incorporated Alambique Person\n\
          proposal-incorporated Rules Person\ndirect-edit-approved Alambique Person\n\
          formula-imported Formula Fabrewk\nformula-approved Formula Person\nproposal-incorporated Formula Person\n\
-         cut-recorded Formula Fabrewk\nsweep-recorded Fermento Agent\n\
+         cut-recorded Formula Fabrewk\ncut-audited Formula Person\nsweep-recorded Fermento Agent\n\
          proposal-recorded Fermento Agent\nproposal-withdrawn Fermento Fabrewk\nproposal-discarded Fermento Person\n\
          stage-proposed Stage NotPerson\nstage-authorized Stage Delegated\nstage-closed Stage Delegated\n\
          task-proposed Task NotPerson\ntask-authorized Task Delegated\nrun-started Task Delegated\n\

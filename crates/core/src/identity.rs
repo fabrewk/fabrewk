@@ -233,26 +233,30 @@ pub fn holder(policy: &Settings, public: &str) -> Option<String> {
 }
 
 /// Signs as Git signs with its signing key (D-055 point 1, D-062): `ssh-keygen -Y sign -n fabrewk -f <file>`; for a
-/// `key::` literal the public key is written to `tmp` first, in the domain's unversioned area, and removed after.
+/// `key::` literal the public key is written to `tmp` first, in the domain's unversioned area, and removed after. A
+/// move an agent carries (`agent`, formula 1d point 2) is signed by the SSH agent alone, from the public key written to
+/// `tmp`, whatever file Git names: no key file is opened, so the maestro's confirmation of each use is the agent's.
 pub struct GitSigner {
     pub key: GitKey,
     pub tmp: std::path::PathBuf,
+    pub agent: bool,
 }
 
 impl Sign for GitSigner {
     fn sign(&self, bytes: &[u8]) -> Result<Vec<u8>, Error> {
-        let made = self.key.file.is_none() && self.tmp.parent().is_some_and(|d| !d.exists());
+        let written = self.key.file.is_none() || self.agent;
+        let made = written && self.tmp.parent().is_some_and(|d| !d.exists());
         let file = match &self.key.file {
-            Some(f) => f.clone(),
-            None => {
+            Some(f) if !written => f.clone(),
+            _ => {
                 let dir = self.tmp.parent().unwrap_or(&self.tmp);
                 std::fs::create_dir_all(dir).map_err(crate::code::io_at(dir))?;
                 record::write_atomic(&self.tmp, format!("{}\n", self.key.public).as_bytes())?;
                 self.tmp.clone()
             }
         };
-        let signed = record::sign_with(&file, bytes);
-        if self.key.file.is_none() {
+        let signed = record::sign_with(&file, bytes, self.agent);
+        if written {
             let _ = std::fs::remove_file(&self.tmp);
             // The directory too, when this made it: a refused command leaves the domain as it was (P7D3A-1).
             if made {

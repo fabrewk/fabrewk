@@ -11,7 +11,7 @@ use crate::settings::{self, Adoption, Effect};
 use serde_json::{Value, json};
 
 pub(super) fn run(cx: &Cx, options: &Options) -> Result<Out, Failed> {
-    write::not_an_agent(cx)?;
+    write::no_extension(cx)?;
     let plan = |record: &crate::record::Replay| -> Result<Plan<Adoption>, Failed> {
         let st = write::state(cx, record)?;
         let (alias, actor, signer) = write::person(cx, &st.policy, "policy-adopted")?;

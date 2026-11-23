@@ -202,14 +202,15 @@ fn formula_1b_1_3_each_bound_exceeded_is_refused_naming_it() {
     exceeds(&fx, &["run", &task], "paths: src/**");
     // And is rejected only within them too (F1B-3).
     exceeds(&fx, &["reject", &task], "paths: src/**");
-    // The person's own words and widenings are refused inside an agent, which moves without them.
+    // The person's own words and widenings inside an agent make the move the person's, which the agent carries and only
+    // the SSH agent signs (formula 1d): with none here, it is refused, nothing written; without words, it has none.
     approve(&fx, &BOUNDS.replace("12", "20").replace("240", "480"));
     let mut said = authorize(&second);
     said.extend(["--say".into(), "Que siga.".into()]);
-    refused_env(&fx, &strs(&said), &AGENT, "AGENT_ENVIRONMENT", 1, "es");
+    refused_env(&fx, &strs(&said), &AGENT, "SIGNATURE_UNCONFIRMED", 1, "es");
     let mut widened = authorize(&second);
     widened.extend(["--widen".into(), "review.differentProvider".into()]);
-    refused_env(&fx, &strs(&widened), &AGENT, "AGENT_ENVIRONMENT", 1, "es");
+    refused_env(&fx, &strs(&widened), &AGENT, "WORDS_MISSING", 1, "es");
     // A formula changed since its approval stops every agent's move, as it stops every run.
     fs::write(fx.domain.join("FORMULA.md"), formula(BOUNDS) + "\nChanged.\n").unwrap();
     refused_env(&fx, &["run", &task], &AGENT, "FORMULA_UNAPPROVED", 1, "es");
@@ -331,20 +332,24 @@ fn formula_1b_3_4_a_halt_with_no_progress_and_an_acceptance_unverified_wait_for_
 
 // ---- Point 5: the person's moves that remain -------------------------------------------------------------------------
 
+/// Formula 1d supersedes the refusal inside an agent for a move it carries with the person's words: refused when the
+/// SSH agent does not sign it, as here, where none is reachable; an extension carries none.
 #[test]
 fn formula_1b_5_the_persons_moves_that_remain_are_refused_inside_an_agent() {
     let fx = inside("f1b-persons", BOUNDS);
     fs::write(fx.domain.join("FORMULA.md"), formula(BOUNDS) + "\nChanged.\n").unwrap();
-    let markers = [("CLAUDECODE", "1"), ("CODEX_SANDBOX", "seatbelt"), ("FABREWK_EXTENSION", "x")];
-    for env in markers {
-        for args in [
-            vec!["approve", "formula"],
-            vec!["approve", "formula", "--say", "La apruebo."],
-            vec!["adopt", "--say", "La adopto."],
-            vec!["discard", "p-00000000", "--say", "No."],
-        ] {
-            let e = refused_env(&fx, &args, &[env], "AGENT_ENVIRONMENT", 1, "es");
-            assert!(e["detail"].as_str().unwrap().contains(env.0), "{args:?}: {e}");
+    for args in [
+        vec!["approve", "formula"],
+        vec!["approve", "formula", "--say", "La apruebo."],
+        vec!["adopt", "--say", "La adopto."],
+        vec!["discard", "p-00000000", "--say", "No."],
+    ] {
+        let e = refused_env(&fx, &args, &[("FABREWK_EXTENSION", "x")], "AGENT_ENVIRONMENT", 1, "es");
+        assert!(e["detail"].as_str().unwrap().contains("FABREWK_EXTENSION"), "{args:?}: {e}");
+        for env in [("CLAUDECODE", "1"), ("CODEX_SANDBOX", "seatbelt")] {
+            let code = if args.contains(&"--say") { "SIGNATURE_UNCONFIRMED" } else { "WORDS_MISSING" };
+            let code = if args[0] == "discard" { "PROPOSAL_UNKNOWN" } else { code };
+            refused_env(&fx, &args, &[env], code, 1, "es");
         }
     }
     // An extension makes no move an agent may make either.
@@ -529,7 +534,7 @@ fn formula_1b_6_rules_1_and_7_name_the_formula_and_the_persons_moves_that_remain
     assert!(rule(1).contains("The approved formula is what the agents follow"), "{}", rule(1));
     assert!(!rule(1).contains("An agent makes no change that is not signed"), "{}", rule(1));
     let seven = rule(7);
-    assert!(seven.contains("Approving the alambique and the formula, adopting the policy, and the extraordinary authorizations (a widening, a release)"), "{seven}");
+    assert!(seven.contains("Approving the alambique and the formula, adopting the policy, discarding a proposal, auditing a cut, and the extraordinary authorizations (a widening, a release)"), "{seven}");
     for gone in ["Authorizing", "accepting", "rejecting", "closing"] {
         assert!(!seven.contains(gone), "{seven}");
     }

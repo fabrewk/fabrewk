@@ -35,9 +35,10 @@ opciones y sus rechazos, en la [referencia de comandos](../../crates/fabrewk/doc
   firmadas con su llave.
 - Un **contribuidor** propone, y no concede nada.
 - Un **agente** trabaja solo dentro de una copia aislada, en una tarea que un maestro autorizó o que la fórmula
-  aprobada deja autorizar al integrador (ver "Dentro de la fórmula aprobada"). El movimiento de una persona se niega a
-  correr dentro de un agente (`AGENT_ENVIRONMENT`): una verificación cooperativa, porque un proceso puede limpiar su
-  entorno; la firma es lo que vincula el movimiento con el maestro.
+  aprobada deja autorizar al integrador (ver "Dentro de la fórmula aprobada"). Lleva el movimiento de una persona con
+  sus palabras y nunca lo firma (ver "Movimientos desde el chat"). Una extensión no lleva ninguno, y una instalación
+  corre en la propia terminal de la persona (`AGENT_ENVIRONMENT`): una verificación cooperativa, porque un proceso
+  puede limpiar su entorno; la firma es lo que vincula el movimiento con el maestro.
 
 El movimiento de una persona dado sin sus palabras en una terminal las pide; `authorize` y `accept` sin `--seen`
 muestran primero lo que vinculan, tal como lo muestra `status`. Sin terminal, las palabras y el digest se dan como
@@ -87,8 +88,11 @@ control, marcado como efectivo o cooperativo.
    no se cierra ninguna etapa (`FORMULA_UNAPPROVED`); `fabrewk check` lo informa.
 5. El integrador registra el corte en el que trabaja, `fabrewk cut <corte>` (el identificador de su título, como
    `1a`), y lo reporta terminado para la auditoría del maestro con `fabrewk cut <corte> --report`; el maestro lo
-   audita en el chat o en su fermento. `fabrewk status` y `STATUS.md` muestran la aprobación de la fórmula, el corte
-   en curso o la auditoría que espera, y nombran `FORMULA.md` como lo siguiente que lee un agente.
+   audita en el chat o en su fermento, y el agente registra su veredicto con sus palabras: `fabrewk audit <corte>
+   --verdict accept`, `reject` o `changes`, con `--say`. Un corte se abre solo cuando el anterior está aceptado; uno
+   rechazado, o con cambios pedidos, se abre de nuevo, se corrige y se reporta. `fabrewk status` y `STATUS.md`
+   muestran la aprobación de la fórmula, el último corte y dónde está, y la auditoría que espera, y nombran
+   `FORMULA.md` como lo siguiente que lee un agente.
 
 ## Dentro de la fórmula aprobada
 
@@ -117,8 +121,29 @@ control, marcado como efectivo o cooperativo.
    propias, un presupuesto que, con las etapas que los agentes autorizaron en la fase, pasa el de la fase, una tarea
    detenida sin progreso, o ningún corte en curso. El movimiento espera una edición aprobada de la fórmula, o el
    movimiento propio de un maestro.
-4. Los movimientos de una persona que quedan son aprobar el alambique y la fórmula, adoptar la configuración y las
-   autorizaciones extraordinarias: una ampliación (`--widen`, solo de un maestro) y una publicación.
+4. Los movimientos de una persona que quedan son aprobar el alambique y la fórmula, adoptar la configuración,
+   descartar una propuesta, auditar un corte y las autorizaciones extraordinarias: una ampliación (`--widen`, solo de
+   un maestro) y una publicación.
+
+## Movimientos desde el chat
+
+1. Un maestro hace cada movimiento suyo en el chat o en su fermento, con sus propias palabras. El agente lo lleva a
+   Fabrewk con esas palabras tal cual (`--say`), sin pedirle un comando ni una terminal; el registro nombra al maestro
+   como el actor y al agente como quien lo llevó.
+2. Dentro de un agente, solo el agente SSH firma el movimiento (`ssh-keygen -Y sign -U`), con la llave con que firma
+   Git: Fabrewk no abre ningún archivo de llave, y nunca pide, lee ni pasa una frase de paso. El maestro confirma cada
+   uso de la llave fuera del chat y de la terminal: el agente SSH pregunta en una ventana de su sistema, o una llave
+   física pide un toque. Un movimiento que el agente SSH no firma se rechaza sin escribir nada
+   (`SIGNATURE_UNCONFIRMED`): no se alcanza ningún agente SSH, no tiene la llave, o se negó el uso.
+3. Fabrewk sabe que el movimiento es legítimo por su firma, verificada contra la llave del maestro en la política
+   vigente: las palabras son la decisión, la firma es quién la tomó.
+4. Se prepara una vez: un agente SSH que pregunta con un programa de confirmación (`SSH_ASKPASS`), `SSH_AUTH_SOCK`
+   que lo nombra en el entorno desde el que arrancan las herramientas de los agentes, y la llave añadida con una
+   confirmación en cada uso (`ssh-add -c`).
+5. Los límites, tal como son. Ningún protocolo muestra si el agente SSH guarda la llave con confirmación, así que
+   Fabrewk no puede verlo: una llave guardada sin ella firma sin preguntar. La ventana nombra la llave, no lo que se
+   firma, así que confirma solo un movimiento que acabas de pedir. Un proceso del mismo usuario puede cambiar la
+   configuración del agente SSH; el toque de una llave física, no.
 
 ## El ciclo de una tarea
 

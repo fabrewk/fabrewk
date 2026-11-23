@@ -24,7 +24,9 @@ summary, its options, its file's format where it takes one, and its refusals. Co
 ## A maestro's decisions
 
 Each takes `--say '<words>'`, your own words, recorded as written and signed with your key, and optionally
-`--say-lang <tag>`, their language; each refuses inside an agent.
+`--say-lang <tag>`, their language. Inside an agent, the agent carries the move with the words you said in the chat or
+the fermento, and only the SSH agent signs it, once you confirm the use of your key ([Working with Fabrewk](working.md),
+"Moves from the chat").
 
 | Command | What it does |
 | --- | --- |
@@ -35,6 +37,7 @@ Each takes `--say '<words>'`, your own words, recorded as written and signed wit
 | `fabrewk reject <task> --say <words>` | Rejects a task, saying why. |
 | `fabrewk approve <proposal> --say <words>` | Approves a proposal, applying its edit to the alambique or the formula; `approve alambique` and `approve formula` approve that file as it stands. |
 | `fabrewk discard <proposal> --say <words>` | Discards a pending proposal, saying why. |
+| `fabrewk audit <cut> --verdict <verdict> --say <words>` | Accepts the cut the integrator reported done (`accept`), rejects it (`reject`) or asks for changes (`changes`); a cut opens only once the previous one is accepted. |
 | `fabrewk close <stage> --say <words>` | Closes a stage whose work has ended. |
 
 ## Recording, granting nothing

@@ -121,6 +121,7 @@ fn req_cli_1_the_completions_run_in_their_shells() {
         "sweep",
         "import",
         "cut",
+        "audit",
         "discard",
         "approve",
         "close",
@@ -149,6 +150,9 @@ fn req_cli_1_the_parser_accepts_exactly_the_declaration() {
         }
         if c.flags.contains(&"answer") {
             base.extend(["--answer", "a.json"]);
+        }
+        if c.flags.contains(&"verdict") {
+            base.extend(["--verdict", "accept"]);
         }
         // `apply` needs the publication, the alias and the key (D-097 point 2).
         let installing = ["--publication", "published", "--alias", "a", "--key", "k"];
@@ -490,6 +494,7 @@ fn printed() -> Vec<String> {
         let arg = if c.required { " x" } else { "" };
         let seen = if c.flags.contains(&"seen") { " --seen d" } else { "" };
         let answer = if c.flags.contains(&"answer") { " --answer a.json" } else { "" };
+        let answer = if c.flags.contains(&"verdict") { " --verdict accept" } else { answer };
         let installing = if c.name == "apply" { " --publication published --alias a --key k" } else { "" };
         out.push(format!("fabrewk {}{arg}{seen}{answer}{installing}", c.name));
         out.push(format!("fabrewk {} --help", c.name));

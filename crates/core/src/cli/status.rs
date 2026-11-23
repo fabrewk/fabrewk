@@ -84,10 +84,10 @@ fn formula(cx: &Cx, record: &Replay, doc: &mut Value, text: &mut String) -> Opti
     if file.is_some() {
         *text += &format!("  {}\n", cx.t("status.formula-unapproved", &[]));
     }
-    let cut = crate::alambique::cut(record).map(|e| {
-        let p = &e.value["payload"];
-        let at = &e.value["at"];
-        json!({"id": p["cut"], "phase": p["phase"], "title": p["title"], "reported": p["reported"], "at": at})
+    let cut = crate::alambique::cut_state(record).map(|(e, _, audit)| {
+        let (p, at) = (&e.value["payload"], &e.value["at"]);
+        let audit = audit.map(|a| json!({"verdict": a.value["payload"]["verdict"], "alias": a.value["actor"]["alias"], "at": a.value["at"]}));
+        json!({"id": p["cut"], "phase": p["phase"], "title": p["title"], "reported": p["reported"], "at": at, "audit": audit})
     });
     let approved = crate::alambique::approved(record, f);
     doc["formula"] = json!({"approved": approved, "unapproved": file, "cut": cut});
@@ -226,10 +226,13 @@ fn actor(cx: &Cx, e: &Event) -> (String, String) {
     let kind = a["kind"].as_str().unwrap_or_default();
     let s = |k: &str| a[k].as_str().unwrap_or_default();
     let role = cx.t(&format!("role.{}", s("role")), &[]);
-    let words = cx.t(
-        &format!("actor.{kind}"),
-        &[("alias", s("alias")), ("role", &role), ("tool", s("tool")), ("name", s("name"))],
-    );
+    // A person's move an agent carried names the agent (formula 1d point 1).
+    let (key, tool) = match a["carrier"]["tool"].as_str() {
+        Some(tool) => ("person-carried", tool),
+        None => (kind, s("tool")),
+    };
+    let words =
+        cx.t(&format!("actor.{key}"), &[("alias", s("alias")), ("role", &role), ("tool", tool), ("name", s("name"))]);
     (kind.to_owned(), words)
 }
 

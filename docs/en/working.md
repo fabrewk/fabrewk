@@ -34,9 +34,10 @@ in the [command reference](../../crates/fabrewk/doc/reference.en.md).
   of these moves takes the maestro's own words (`--say`), recorded as written and signed with their key.
 - A **contributor** proposes, and grants nothing.
 - An **agent** works only inside a confined copy, on a task a maestro authorized or that the approved formula lets
-  the integrator authorize (see "Inside the approved formula"). A person's move refuses to run inside an agent
-  (`AGENT_ENVIRONMENT`): a cooperative check, since a process can clear its environment; the signature is what binds
-  the move to the maestro.
+  the integrator authorize (see "Inside the approved formula"). It carries a person's move with the person's words
+  and never signs it (see "Moves from the chat"). An extension carries none, and an installation runs in the person's
+  own terminal (`AGENT_ENVIRONMENT`): a cooperative check, since a process can clear its environment; the signature is
+  what binds the move to the maestro.
 
 A person's move given without its words on a terminal asks for them; `authorize` and `accept` without `--seen` show
 first what they bind, as `status` shows it. With no terminal, the words and the digest are given as options.
@@ -83,8 +84,10 @@ as effective or cooperative.
    (`FORMULA_UNAPPROVED`); `fabrewk check` reports it.
 5. The integrator records the cut it works on, `fabrewk cut <cut>` (its heading's identifier, as `1a`), and reports
    it done for the maestro's audit with `fabrewk cut <cut> --report`; the maestro audits it in the chat or in their
-   fermento. `fabrewk status` and `STATUS.md` show the formula's approval, the cut in progress or the audit that
-   waits, and name `FORMULA.md` as what an agent reads next.
+   fermento, and the agent records their verdict with their words: `fabrewk audit <cut> --verdict accept`, `reject`
+   or `changes`, with `--say`. A cut opens only once the previous one is accepted; one rejected, or with changes asked
+   for, is opened again, corrected and reported. `fabrewk status` and `STATUS.md` show the formula's approval, the
+   last cut and where it stands, and the audit that waits, and name `FORMULA.md` as what an agent reads next.
 
 ## Inside the approved formula
 
@@ -111,8 +114,28 @@ as effective or cooperative.
    outside its paths, a profile, provider or check that is not its own, a stage that defines its own checks, a budget
    that, with the stages agents authorized in the phase, passes the phase's, a task halted with no progress, or no cut
    in progress. The move waits for an approved edit of the formula, or for a maestro's own move.
-4. A person's moves that remain are approving the alambique and the formula, adopting the settings, and the
-   extraordinary authorizations: a widening (`--widen`, a maestro's alone) and a release.
+4. A person's moves that remain are approving the alambique and the formula, adopting the settings, discarding a
+   proposal, auditing a cut, and the extraordinary authorizations: a widening (`--widen`, a maestro's alone) and a
+   release.
+
+## Moves from the chat
+
+1. A maestro makes every move of theirs in the chat or in their fermento, in their own words. The agent carries it
+   to Fabrewk with those words as given (`--say`), without asking for a command or a terminal; the record names the
+   maestro as the actor and the agent as its carrier.
+2. Inside an agent, only the SSH agent signs the move (`ssh-keygen -Y sign -U`), with the key Git signs with: Fabrewk
+   opens no key file, and never asks for, reads or passes a passphrase. The maestro confirms each use of the key
+   outside the chat and the terminal: the SSH agent asks in a window of their system, or a hardware key asks for a
+   touch. A move the SSH agent does not sign is refused with nothing written (`SIGNATURE_UNCONFIRMED`): no SSH agent
+   is reachable, it does not hold the key, or the use was denied.
+3. Fabrewk knows the move is legitimate by its signature, verified against the maestro's key in the policy in force:
+   the words are the decision, the signature is who made it.
+4. Set up once: an SSH agent that asks through a confirmation program (`SSH_ASKPASS`), `SSH_AUTH_SOCK` naming it in
+   the environment the agents' tools start from, and the key added with a confirmation on each use (`ssh-add -c`).
+5. The limits, as they are. No protocol shows whether the SSH agent holds the key with a confirmation, so Fabrewk
+   cannot see it: a key held without one signs without asking. The window names the key, not what is signed, so
+   confirm only a move you just asked for. A process of the same user can change the SSH agent's settings; a hardware
+   key's touch it cannot.
 
 ## The cycle of a task
 

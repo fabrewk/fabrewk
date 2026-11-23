@@ -275,6 +275,9 @@ const IMPORTED: T = T::Obj(&[("commit", T::Commit), ("digest", T::Hex(64)), ("al
 const APPROVED: T = T::Obj(&[("old", T::Nullable(&T::Hex(64))), ("digest", T::Hex(64))]);
 const CUT: T =
     T::Obj(&[("cut", T::Text), ("phase", T::Text), ("title", T::Text), ("reported", T::Bool), ("formula", T::Hex(64))]);
+/// The maestro's audit of a cut reported (formula 1d point 4): it accepts it, rejects it or asks for changes.
+const AUDITED: T =
+    T::Obj(&[("cut", T::Text), ("verdict", T::One(&["accept", "reject", "changes"])), ("formula", T::Hex(64))]);
 const INCORPORATED: T = T::Obj(&[("id", T::Id('p')), ("result", T::Hex(64)), ("?rules", T::Map(&T::Text))]);
 const WITHDRAWN: T = T::Obj(&[("id", T::Id('p')), ("why", T::One(&["point-gone"]))]);
 const DISCARDED: T = T::Obj(&[("id", T::Id('p'))]);
@@ -345,6 +348,7 @@ pub fn check(kind: &str, p: &Value) -> Result<(), Error> {
         "formula-imported" => &IMPORTED,
         "formula-approved" => &APPROVED,
         "cut-recorded" => &CUT,
+        "cut-audited" => &AUDITED,
         _ => return Ok(()),
     };
     content(schema, kind, p)?;

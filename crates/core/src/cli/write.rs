@@ -2,9 +2,9 @@
 //! the command read it without the lock, so that a refusal writes nothing; then the mode's checks (REQ-DOM-7), the
 //! session (REQ-REG-5, REQ-REG-8, REQ-REG-11), the same guards again on the record replayed under the lock, the record
 //! commit of what an earlier command left uncommitted (REQ-REG-10), the machine key (REQ-REG-12), the events, each
-//! appended by compare-and-swap after the head its plan saw, and the command's record commit. A person's move is
-//! refused inside an agent (`AGENT_ENVIRONMENT`), is signed with Git's signing key and carries the person's words
-//! (REQ-TASK-4).
+//! appended by compare-and-swap after the head its plan saw, and the command's record commit. A person's move carries
+//! the person's words and is signed with Git's signing key (REQ-TASK-4); inside an agent, which carries it, only the
+//! SSH agent signs it (formula 1d); inside an extension it is refused (`AGENT_ENVIRONMENT`).
 
 use super::{Cx, Failed, Options, get};
 use crate::code::{Code, Error, refuse};
@@ -83,9 +83,17 @@ pub(super) fn not_an_agent(cx: &Cx) -> Result<(), Error> {
     }
 }
 
+/// Refuses a person's move inside an extension (`AGENT_ENVIRONMENT`), which never carries one (formula 1d point 1).
+pub(super) fn no_extension(cx: &Cx) -> Result<(), Error> {
+    if std::env::var_os(EXTENSION_MARKER).is_some() { not_an_agent(cx) } else { Ok(()) }
+}
+
 /// The person who makes a move of `kind` (D-055): the maintainer whose key Git signs with, their actor and a signer;
 /// `ROLE_FORBIDDEN` when Git names no key, the key is no maintainer's, or the role may not make the move (REQ-ID-3).
+/// An extension makes none (`AGENT_ENVIRONMENT`); an agent carries it with the person's words (formula 1d point 1): the
+/// actor names it as the carrier, and only the SSH agent signs, with the person's confirmation (point 2).
 pub(super) fn person(cx: &Cx, policy: &Policy, kind: &str) -> Result<(String, serde_json::Value, GitSigner), Error> {
+    no_extension(cx)?;
     let forbidden = |why: &str| refuse(Code::RoleForbidden, None, why.to_owned());
     // A Git that cannot say which key it signs with is its failure, never a key unset (D-083); read once (P9G-15).
     let named = crate::record::signing_key_read(&cx.root)?;
@@ -95,8 +103,13 @@ pub(super) fn person(cx: &Cx, policy: &Policy, kind: &str) -> Result<(String, se
     let alias = identity::holder(&policy.settings, &key.public).ok_or_else(|| {
         forbidden("the key Git signs with (user.signingkey) is no maintainer's in the policy in force")
     })?;
-    let signer = GitSigner { key, tmp: cx.domain.join("local/tmp/signing-key.pub") };
-    let actor = identity::actor(&policy.settings, &alias, &signer, kind)?;
+    let carrier = cx.adapters.iter().find(|a| a.markers.iter().any(|m| std::env::var_os(m).is_some()));
+    let tmp = cx.domain.join("local/tmp/signing-key.pub");
+    let signer = GitSigner { key, tmp, agent: carrier.is_some() };
+    let mut actor = identity::actor(&policy.settings, &alias, &signer, kind)?;
+    if let Some(a) = carrier {
+        actor["carrier"] = json!({"tool": a.program.adapter.unwrap_or(a.program.executable), "provider": a.provider});
+    }
     Ok((alias, actor, signer))
 }
 
@@ -119,18 +132,12 @@ pub(super) struct Inside {
 }
 
 /// Who may make a move the formula delegates, before the command reads anything (formula 1b point 2): no extension
-/// (`AGENT_ENVIRONMENT`), and an agent, whose marker gives its tool, without `--say` or `--widen`, which are a person's
-/// (`AGENT_ENVIRONMENT`); `None` for a person.
+/// (`AGENT_ENVIRONMENT`), and an agent, whose marker gives its tool, without `--say` or `--widen`; with either, the
+/// move is the person's, which the agent carries (formula 1d point 1). `None` for a person.
 pub(super) fn delegated(cx: &Cx, options: &Options) -> Result<Option<&'static crate::adapter::Adapter>, Error> {
-    if std::env::var_os(EXTENSION_MARKER).is_some() {
-        return not_an_agent(cx).map(|()| None);
-    }
+    no_extension(cx)?;
     let agent = cx.adapters.iter().copied().find(|a| a.markers.iter().any(|m| std::env::var_os(m).is_some()));
-    if agent.is_some() && (options.say.is_some() || !options.widen.is_empty()) {
-        let why = "--say and --widen are a person's; an agent moves inside the approved formula without them";
-        return Err(refuse(Code::AgentEnvironment, None, why));
-    }
-    Ok(agent)
+    Ok(agent.filter(|_| options.say.is_none() && options.widen.is_empty()))
 }
 
 /// The mover of `kind` ([`delegated`]): the agent, with the formula as last approved (`FORMULA_UNAPPROVED`), a cut of it
@@ -151,7 +158,7 @@ pub(super) fn mover(cx: &Cx, record: &Replay, policy: &Policy, kind: &str, optio
     let phase = cuts.iter().find(|c| c.id == id).map(|c| c.phase.clone());
     let phase = phase.ok_or_else(|| bound(format!("the cut {id} in progress is no cut of the approved formula")))?;
     let bounds = alambique::bounds(&text, &phase).map_err(|why| bound(format!("{phase}: {why}")))?;
-    let approval = record.streams[alambique::FORMULA.stream].iter().rfind(|e| e.kind != "cut-recorded");
+    let approval = record.streams[alambique::FORMULA.stream].iter().rfind(|e| !alambique::is_cut(&e.kind));
     let approval = approval.expect("an approved formula has an approval");
     let cites = json!({"seq": approval.seq, "digest": approval.digest, "cut": id});
     let tool = a.program.adapter.unwrap_or(a.program.executable);

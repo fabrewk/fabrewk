@@ -104,7 +104,7 @@ A maestro applies the plan assess printed, with the same options and their own w
 - `--purpose <text>`: The first alambique's answer: what the project must achieve, written as given.
 - `--audience <text>`: The first alambique's answer: for whom the project is, written as given.
 - `--excluded <text>`: The first alambique's answer: what the project leaves out, written as given.
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -115,7 +115,7 @@ Documents with --json: `fabrewk.applied/1`
 
 Refusals
 
-- `AGENT_ENVIRONMENT`: This runs inside an agent or an extension, whose markers are in the environment, and only a person makes this move. The check is cooperative: a process can clear its environment.
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `PLAN_CHANGED`: The plan assess gives now, with these options, is not the one named, or a file the plan writes changed since: applying it would write over what you did not see.
 - `VERDICT_NONE`: The plan's verdict is none: a reason it gives blocks it.
 - `MODE_NOT_AVAILABLE`: Review mode is not built yet, so a plan for it cannot be applied.
@@ -161,7 +161,7 @@ Moves it may cause: `assessed` (repository assessed), `publication-decided` (pub
 Refusals
 
 - `TERMINAL_REQUIRED`: There is no terminal to ask the questions on, so onboard asks nothing and writes nothing.
-- `AGENT_ENVIRONMENT`: This runs inside an agent or an extension, whose markers are in the environment, and only a person makes this move. The check is cooperative: a process can clear its environment.
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `NOT_A_REPOSITORY`: This is not the root of the repository's main working tree.
 - `ALIAS_INVALID`: A name that is not a valid alias: lowercase letters, digits and single hyphens, starting with a letter, at most 32 characters, and not a reserved name.
 - `PRIVATE_FOLDER_INCLUDED`: Git's configuration names a file of Fabrewk's private folder, an include or its attributes file, which Git would open: assess stops before running any other Git.
@@ -197,7 +197,7 @@ Refusals
 
 A maestro adopts the project file as the policy in force, naming every widening it makes.
 
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--widen <key>`: Names a widening of authority this move makes, by its key path; give it once for each.
 - `--json`: Gives the output as one JSON document with a schema field.
@@ -209,7 +209,7 @@ Documents with --json: `fabrewk.adopted/2`
 
 Refusals
 
-- `AGENT_ENVIRONMENT`: This runs inside an agent or an extension, whose markers are in the environment, and only a person makes this move. The check is cooperative: a process can clear its environment.
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
@@ -219,6 +219,7 @@ Refusals
 - `ROLE_NOT_ENFORCED`: The policy lists a supervisor, a role Fabrewk does not enforce yet.
 - `POLICY_UNCOMMITTED`: The project file is not as committed at the record branch's head.
 - `WIDENING_UNNAMED`: A change widens authority without being named.
+- `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
@@ -334,7 +335,7 @@ A maestro, or an agent inside the approved formula, authorizes a task, or a stag
 
 - `<id>`: The task or the stage, by its identifier (t-… or s-…).
 - `--seen <digest>`: The digest that status printed of what you read; if the subject changed since, the move is refused. Left out on a terminal, what the move binds is shown first.
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--widen <key>`: Names a widening of authority this move makes, by its key path; give it once for each.
 - `--run`: Starts the run in the same command, after the authorization.
@@ -347,7 +348,7 @@ Documents with --json: `fabrewk.authorized/3`
 
 Refusals
 
-- `AGENT_ENVIRONMENT`: This runs inside an agent or an extension, whose markers are in the environment, and only a person makes this move. The check is cooperative: a process can clear its environment.
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
@@ -364,6 +365,7 @@ Refusals
 - `LOCK_HELD`: Another Fabrewk command holds the lock of this repository's record, or another task is running: one writer and one run at a time.
 - `ALAMBIQUE_UNAPPROVED`: The alambique is not the text a maestro last approved: it changed by hand, or it was never approved.
 - `FORMULA_UNAPPROVED`: The formula is not the text a maestro last approved: it changed, or it was never approved.
+- `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
@@ -395,7 +397,7 @@ A maestro, or an agent inside the approved formula once the task is verified, ac
 
 - `<task>`: The task, by its identifier (t-…).
 - `--seen <digest>`: The digest that status printed of what you read; if the subject changed since, the move is refused. Left out on a terminal, what the move binds is shown first.
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -406,7 +408,7 @@ Documents with --json: `fabrewk.accepted/1`
 
 Refusals
 
-- `AGENT_ENVIRONMENT`: This runs inside an agent or an extension, whose markers are in the environment, and only a person makes this move. The check is cooperative: a process can clear its environment.
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
@@ -421,6 +423,7 @@ Refusals
 - `LANE_VIOLATION`: The agent's copy changes a file outside the task's allowed files, a path that is not valid text, or leaves an entry that is not a file, a link or a directory.
 - `BASE_MOVED`: The product at the record branch's head is not the one the task's base, or the last of its dependencies' integrations, left.
 - `WORKTREE_DIRTY`: A file the integration would write holds, in the working tree or the index, neither the base's content nor the candidate's: an edit of the person's, which is never overwritten.
+- `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
@@ -452,7 +455,7 @@ Refusals
 A maestro rejects a task, saying why, or an agent inside the approved formula rejects it.
 
 - `<task>`: The task, by its identifier (t-…).
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -463,13 +466,14 @@ Documents with --json: `fabrewk.rejected/2`
 
 Refusals
 
-- `AGENT_ENVIRONMENT`: This runs inside an agent or an extension, whose markers are in the environment, and only a person makes this move. The check is cooperative: a process can clear its environment.
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
 - `MERGE_IN_PROGRESS`: The task's current candidate is accepted, and its integration may be halfway done.
+- `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
@@ -501,7 +505,7 @@ Refusals
 A maestro, or an agent inside the approved formula, starts the confined run of an authorized task, or of a stage's next one, or finishes the integration of an accepted task.
 
 - `<id>`: The task or the stage, by its identifier (t-… or s-…).
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -512,7 +516,7 @@ Documents with --json: `fabrewk.run/2`, `fabrewk.accepted/1`
 
 Refusals
 
-- `AGENT_ENVIRONMENT`: This runs inside an agent or an extension, whose markers are in the environment, and only a person makes this move. The check is cooperative: a process can clear its environment.
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
@@ -528,6 +532,7 @@ Refusals
 - `BUDGET_EXHAUSTED`: The task's or its stage's dispatches, minutes or tokens are spent, or what was spent cannot be known; nothing more is dispatched.
 - `PROVIDER_MISSING`: review.differentProvider is require, and the review profile's provider is the builder's, or its tool is absent.
 - `CHECK_DUPLICATE`: One check has two different definitions.
+- `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
@@ -720,12 +725,62 @@ Refusals
 - `TOOL_FAILED`: An external tool failed; what it printed is kept as evidence, never shown here.
 - `TOOL_MISSING`: A tool this needs is not on this machine.
 
+## `fabrewk audit <cut> --verdict <verdict> --say <words> [--say-lang <tag>] [--json]`
+
+A maestro accepts the cut the integrator reported done, rejects it or asks for changes, saying why; a cut opens only once the previous one is accepted.
+
+- `<cut>`: The cut, by the identifier its heading gives in FORMULA.md (as 1a).
+- `--verdict <verdict>`: The maestro's verdict on the cut reported: accept, reject, or changes to ask for changes.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
+- `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
+- `--json`: Gives the output as one JSON document with a schema field.
+- `--help`: Shows this help.
+
+Moves it may cause: `cut-audited` (cut audited).
+
+Documents with --json: `fabrewk.audited/1`
+
+Refusals
+
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
+- `FORMULA_UNAPPROVED`: The formula is not the text a maestro last approved: it changed, or it was never approved.
+- `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
+- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
+- `WORDS_COPIED`: The words given are the example that help prints, not your own.
+- `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
+- `RECORD_ABSENT`: There is no record here.
+- `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
+- `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
+- `RECORD_BROKEN`: The record is broken: its files are not one unbroken chain.
+- `RECORD_DIGEST_MISMATCH`: An event file's content is not the one its name records.
+- `RECORD_NONCANONICAL`: An event file is not in canonical form, so its digest cannot be trusted.
+- `RECORD_FORK`: Two events stand at the same place of one stream: two clones wrote there.
+- `RECORD_TRANSITION_INVALID`: An event stands where the transition table does not allow it.
+- `ATTEMPT_ENDED`: The record ends an attempt that is not open.
+- `RECORD_SIGNATURE_INVALID`: A person's event is not signed by the key and role the policy gives its signer.
+- `RECORD_VERSION_UNKNOWN`: An event is not of a schema this version of Fabrewk knows.
+- `RECORD_ID_COLLISION`: Two stages or two tasks were given the same identifier.
+- `RECORD_ROLLBACK`: The record lost events it held before: a rollback.
+- `MARK_INVALID`: This machine's mark of the record (local/cache/heads.json) is damaged or names an event the record does not hold there.
+- `CHECK_UNKNOWN`: A verification could not run, so its result is unknown, and an unknown result is never a pass.
+- `DOMAIN_NOT_IGNORED`: The product's repository does not ignore .brewstillery/, so a commit there would publish it.
+- `NOT_A_REPOSITORY`: This is not the root of the repository's main working tree.
+- `HEAD_DETACHED`: Git's head names no branch, so there is no record branch.
+- `PRIVATE_FOLDER_PERMISSIONS`: The private folder gives access to someone other than its owner, so Fabrewk does not read it.
+- `SETTINGS_INVALID`: A settings file does not read or validate.
+- `LOCK_HELD`: Another Fabrewk command holds the lock of this repository's record, or another task is running: one writer and one run at a time.
+- `RECORD_HEAD_MOVED`: Something wrote in the record without its lock while this command ran; this command wrote nothing.
+- `RECORD_COMMIT_RACE`: The branch moved while Fabrewk committed the record; its events are written but not committed.
+- `TOOL_FAILED`: An external tool failed; what it printed is kept as evidence, never shown here.
+- `TOOL_MISSING`: A tool this needs is not on this machine.
+
 ## `fabrewk discard <proposal> --say <words> [--say-lang <tag>] [--json]`
 
 A maestro discards a pending proposal, saying why.
 
 - `<proposal>`: The proposal, by its identifier (p-…).
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -736,12 +791,13 @@ Documents with --json: `fabrewk.discarded/2`
 
 Refusals
 
-- `AGENT_ENVIRONMENT`: This runs inside an agent or an extension, whose markers are in the environment, and only a person makes this move. The check is cooperative: a process can clear its environment.
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `PROPOSAL_UNKNOWN`: No proposal of the record has that identifier.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
+- `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
@@ -773,7 +829,7 @@ Refusals
 A maestro approves a proposal, which applies its edit and commits the alambique or the formula alone, or approves the alambique or the formula as it stands, saying why.
 
 - `<proposal>`: A proposal, by its identifier (p-…), or the word alambique or formula.
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -784,7 +840,7 @@ Documents with --json: `fabrewk.approved/2`
 
 Refusals
 
-- `AGENT_ENVIRONMENT`: This runs inside an agent or an extension, whose markers are in the environment, and only a person makes this move. The check is cooperative: a process can clear its environment.
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `PROPOSAL_UNKNOWN`: No proposal of the record has that identifier.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
@@ -798,6 +854,7 @@ Refusals
 - `FORMULA_UNAPPROVED`: The formula is not the text a maestro last approved: it changed, or it was never approved.
 - `FORMULA_MISSING`: There is no FORMULA.md, or it is not a regular file reached without a link, or it is not valid text.
 - `UNIT_AMBIGUOUS`: A unit of the edit is found twice or not at all in the alambique, or two units overlap, or a rule it removes does not exist.
+- `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
@@ -829,7 +886,7 @@ Refusals
 A maestro, or an agent inside the approved formula, closes an authorized stage once every task has ended, every fermento was swept after the last of them, the alambique is as last approved and the record is committed.
 
 - `<stage>`: The stage, by its identifier (s-…).
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -840,7 +897,7 @@ Documents with --json: `fabrewk.closed/2`
 
 Refusals
 
-- `AGENT_ENVIRONMENT`: This runs inside an agent or an extension, whose markers are in the environment, and only a person makes this move. The check is cooperative: a process can clear its environment.
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
@@ -851,6 +908,7 @@ Refusals
 - `ALAMBIQUE_UNAPPROVED`: The alambique is not the text a maestro last approved: it changed by hand, or it was never approved.
 - `FORMULA_UNAPPROVED`: The formula is not the text a maestro last approved: it changed, or it was never approved.
 - `RECORD_UNCOMMITTED`: Some of the record's files are not committed on the record branch.
+- `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.

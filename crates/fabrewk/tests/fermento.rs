@@ -600,7 +600,8 @@ fn refusal_discard_by_a_stranger_or_inside_an_agent() {
         let before = fx.snapshot();
         let ran = fx.run_env(&["discard", &id, "--say", SAY], &[(marker, "1")]);
         assert_eq!((ran.status, fx.snapshot() == before), (1, true), "{marker}: {ran:?}");
-        assert!(ran.stderr.contains("AGENT_ENVIRONMENT"), "{ran:?}");
+        // Carried by the agent, it is signed by the SSH agent only, and none is reachable here (formula 1d point 2).
+        assert!(ran.stderr.contains("SIGNATURE_UNCONFIRMED"), "{ran:?}");
     }
     fx.git(&["config", "user.signingkey", fx.keys.join("stranger.pub").to_str().unwrap()]);
     refused(&fx, &["discard", &id, "--say", SAY], "ROLE_FORBIDDEN", 1, "en");

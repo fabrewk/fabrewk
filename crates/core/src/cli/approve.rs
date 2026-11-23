@@ -164,7 +164,7 @@ fn direct(cx: &Cx, options: &Options, record: &Replay, doc: &'static Doc) -> Res
 
 /// `fabrewk approve <proposal|alambique|formula> --say <words>`.
 pub(super) fn approve(cx: &Cx, what: &str, options: &Options) -> Result<Out, Failed> {
-    write::not_an_agent(cx)?;
+    write::no_extension(cx)?;
     let plan = |record: &Replay| match what {
         "alambique" => direct(cx, options, record, &ALAMBIQUE),
         "formula" => direct(cx, options, record, &FORMULA),

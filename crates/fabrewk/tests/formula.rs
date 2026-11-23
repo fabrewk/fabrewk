@@ -126,11 +126,11 @@ fn formula_1a_2_a_maestro_approves_the_formula_as_it_stands_and_the_record_keeps
         [json!({"old": null, "digest": first}), json!({"old": first, "digest": sha256_hex(second.as_bytes())})]
     );
     ok(&fx.run(&["check"]));
-    // Inside an agent, the move is refused with nothing written.
+    // Carried by an agent with no SSH agent to sign it, the move is refused with nothing written (formula 1d point 2).
     fs::write(path(&fx), FORMULA).unwrap();
     let before = fx.snapshot();
     let ran = fx.run_env(&["approve", "formula", "--say", SAY, "--json"], &[("CLAUDECODE", "1")]);
-    assert_eq!((ran.status, ran.doc()["refusals"][0]["code"].as_str()), (1, Some("AGENT_ENVIRONMENT")), "{ran:?}");
+    assert_eq!((ran.status, ran.doc()["refusals"][0]["code"].as_str()), (1, Some("SIGNATURE_UNCONFIRMED")), "{ran:?}");
     assert_eq!(before, fx.snapshot());
 }
 
@@ -579,7 +579,11 @@ fn formula_1a_5_status_shows_the_formula_the_cut_in_progress_and_the_audit_that_
     assert_eq!(doc["formula"]["cut"]["reported"], true);
     assert_eq!(doc["formula"]["approved"], json!(digest));
     assert!(doc["waiting"].as_array().unwrap().iter().any(|w| w["what"] == "cut-audit" && w["id"] == "1a"), "{doc}");
-    // Once the maestro accepts it in the chat, the integrator opens the next cut, and nothing waits.
+    // No cut opens before the maestro accepts it (formula 1d point 4); once they do, the integrator opens the next, and
+    // nothing waits.
+    let e = refused(&fx, &["cut", "1b"], "MOVE_NOT_ALLOWED", 1, "es");
+    assert!(e["detail"].as_str().unwrap().contains("1a waits for the maestro's audit"), "{e}");
+    ok(&fx.run(&["audit", "1a", "--verdict", "accept", "--say", "Lo acepto."]));
     ok(&fx.run(&["cut", "1b"]));
     let doc = fx.run(&["status", "--json"]).doc();
     assert!(doc["waiting"].as_array().unwrap().iter().all(|w| w["what"] != "cut-audit"), "{doc}");

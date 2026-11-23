@@ -773,7 +773,14 @@ fn refusal_agent_environment_for_every_move() {
             let before = fx.snapshot();
             let ran = fx.run_env(&args, &[(marker, "1")]);
             assert_eq!((ran.status, fx.snapshot() == before), (1, true), "{name} {marker}: {ran:?}");
-            assert!(ran.stderr.contains("AGENT_ENVIRONMENT"), "{name} {marker}: {ran:?}");
+            // Carried by an agent, the move is signed by the SSH agent only, none here (formula 1d point 2).
+            // The run reads its profiles first, which this fixture lacks.
+            let code = match (marker == cli::EXTENSION_MARKER, name) {
+                (true, _) => "AGENT_ENVIRONMENT",
+                (false, "run") => "SETTINGS_INVALID",
+                _ => "SIGNATURE_UNCONFIRMED",
+            };
+            assert!(ran.stderr.contains(code), "{name} {marker}: {ran:?}");
         }
     }
 }
