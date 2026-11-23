@@ -5,10 +5,12 @@ the maestro approves with their signature and the agents follow to the letter (a
 alambique says what Fabrewk must be; this file says in what order it is built, by whom, within what bounds, and how
 each piece is known to be done. A change to it is the integrator's proposal, approved again by the maestro.
 
-State: drafted by the integrator on 2026-11-22; not approved.
-
 ## How it works
 
+- **The maestro and the integrator.** The maestro brings the ideas, authorizes or changes them in the fermento or
+  the chat, and verifies what was done. The integrator does all the technical work, unhindered and clean, and keeps
+  the record, the binaries and the repository congruent at all times: every change committed, and the Fabrewk in use
+  built from the repository's commit and reading its record.
 - **Approval.** The maestro's signature on this file authorizes every phase in it. Inside a phase, the agents build,
   review, verify and integrate without another signature or command from the maestro. What changes scope, risk,
   resources or providers comes back as an edit of this file or of the alambique, signed again.
