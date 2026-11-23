@@ -104,7 +104,7 @@ A maestro applies the plan assess printed, with the same options and their own w
 - `--purpose <text>`: The first alambique's answer: what the project must achieve, written as given.
 - `--audience <text>`: The first alambique's answer: for whom the project is, written as given.
 - `--excluded <text>`: The first alambique's answer: what the project leaves out, written as given.
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -197,7 +197,7 @@ Refusals
 
 A maestro adopts the project file as the policy in force, naming every widening it makes.
 
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--widen <key>`: Names a widening of authority this move makes, by its key path; give it once for each.
 - `--json`: Gives the output as one JSON document with a schema field.
@@ -328,13 +328,13 @@ Refusals
 - `TOOL_FAILED`: An external tool failed; what it printed is kept as evidence, never shown here.
 - `TOOL_MISSING`: A tool this needs is not on this machine.
 
-## `fabrewk authorize <id> --seen <digest> --say <words> [--say-lang <tag>] [--widen <key>]… [--run] [--json]`
+## `fabrewk authorize <id> [--seen <digest>] --say <words> [--say-lang <tag>] [--widen <key>]… [--run] [--json]`
 
-A maestro authorizes a task, or a stage and its tasks, as status showed it, naming every widening it makes.
+A maestro, or an agent inside the approved formula, authorizes a task, or a stage and its tasks, as status showed it; only a maestro names a widening.
 
 - `<id>`: The task or the stage, by its identifier (t-… or s-…).
-- `--seen <digest>`: The digest that status printed of what you read; if the subject changed since, the move is refused.
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused.
+- `--seen <digest>`: The digest that status printed of what you read; if the subject changed since, the move is refused. Left out on a terminal, what the move binds is shown first.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--widen <key>`: Names a widening of authority this move makes, by its key path; give it once for each.
 - `--run`: Starts the run in the same command, after the authorization.
@@ -352,6 +352,7 @@ Refusals
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
+- `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
 - `TASK_CHANGED`: The task, or its stream's head, changed after it was shown.
 - `CHECK_DUPLICATE`: One check has two different definitions.
 - `PROTECTED_PATH`: The allowed files, or the agent's copy, reach a protected path (.git or .brewstillery).
@@ -388,13 +389,13 @@ Refusals
 - `TOOL_FAILED`: An external tool failed; what it printed is kept as evidence, never shown here.
 - `TOOL_MISSING`: A tool this needs is not on this machine.
 
-## `fabrewk accept <task> --seen <digest> --say <words> [--say-lang <tag>] [--json]`
+## `fabrewk accept <task> [--seen <digest>] --say <words> [--say-lang <tag>] [--json]`
 
-A maestro accepts a task's candidate as status showed it, and Fabrewk integrates it into the record branch.
+A maestro, or an agent inside the approved formula once the task is verified, accepts a task's candidate as status showed it, and Fabrewk integrates it into the record branch.
 
 - `<task>`: The task, by its identifier (t-…).
-- `--seen <digest>`: The digest that status printed of what you read; if the subject changed since, the move is refused.
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused.
+- `--seen <digest>`: The digest that status printed of what you read; if the subject changed since, the move is refused. Left out on a terminal, what the move binds is shown first.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -410,6 +411,7 @@ Refusals
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
+- `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
 - `TASK_CHANGED`: The task, or its stream's head, changed after it was shown.
 - `EVIDENCE_STALE`: A check's identity no longer matches: the candidate's product tree, the check's definition, the policy, a named tool's version or the platform changed.
 - `ALAMBIQUE_UNAPPROVED`: The alambique is not the text a maestro last approved: it changed by hand, or it was never approved.
@@ -447,10 +449,10 @@ Refusals
 
 ## `fabrewk reject <task> --say <words> [--say-lang <tag>] [--json]`
 
-A maestro rejects a task, saying why.
+A maestro rejects a task, saying why, or an agent inside the approved formula rejects it.
 
 - `<task>`: The task, by its identifier (t-…).
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -466,6 +468,7 @@ Refusals
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
+- `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
 - `MERGE_IN_PROGRESS`: The task's current candidate is accepted, and its integration may be halfway done.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
@@ -495,10 +498,10 @@ Refusals
 
 ## `fabrewk run <id> --say <words> [--say-lang <tag>] [--json]`
 
-A maestro starts the confined run of an authorized task, or of a stage's next one, or finishes the integration of an accepted task.
+A maestro, or an agent inside the approved formula, starts the confined run of an authorized task, or of a stage's next one, or finishes the integration of an accepted task.
 
 - `<id>`: The task or the stage, by its identifier (t-… or s-…).
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -514,6 +517,7 @@ Refusals
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
+- `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
 - `DEPENDENCY_OPEN`: A task it depends on is not integrated yet.
 - `BASE_MOVED`: The product at the record branch's head is not the one the task's base, or the last of its dependencies' integrations, left.
 - `LOCK_HELD`: Another Fabrewk command holds the lock of this repository's record, or another task is running: one writer and one run at a time.
@@ -721,7 +725,7 @@ Refusals
 A maestro discards a pending proposal, saying why.
 
 - `<proposal>`: The proposal, by its identifier (p-…).
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -769,7 +773,7 @@ Refusals
 A maestro approves a proposal, which applies its edit and commits the alambique or the formula alone, or approves the alambique or the formula as it stands, saying why.
 
 - `<proposal>`: A proposal, by its identifier (p-…), or the word alambique or formula.
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -822,10 +826,10 @@ Refusals
 
 ## `fabrewk close <stage> --say <words> [--say-lang <tag>] [--json]`
 
-A maestro closes an authorized stage once every task has ended, every fermento was swept after the last of them, the alambique is as last approved and the record is committed.
+A maestro, or an agent inside the approved formula, closes an authorized stage once every task has ended, every fermento was swept after the last of them, the alambique is as last approved and the record is committed.
 
 - `<stage>`: The stage, by its identifier (s-…).
-- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked; an agent gives none.
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
@@ -841,6 +845,7 @@ Refusals
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
+- `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
 - `STAGE_OPEN_TASKS`: A task of the stage has not ended: it is neither integrated nor rejected.
 - `SWEEP_MISSING`: A maintainer's fermento was not swept after the last task of the stage ended.
 - `ALAMBIQUE_UNAPPROVED`: The alambique is not the text a maestro last approved: it changed by hand, or it was never approved.

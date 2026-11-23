@@ -50,10 +50,11 @@ const CHOICES: [(&str, &[&str]); 2] =
 /// The installation's answers, as `assess` and `apply` take them (D-097 point 2).
 const ANSWERS: &[&str] = &["mode", "publication", "alias", "key", "tool", "lang", "purpose", "audience", "excluded"];
 
-/// Whether `c` needs the option `f`: `--seen` and `--answer` wherever they are taken (D-062, D-068), and `apply`'s
-/// publication, alias and key (D-097 point 2); a missing `--say` is the command's refusal instead (REQ-TASK-4).
+/// Whether `c` needs the option `f`: `--answer` wherever it is taken, and `apply`'s publication, alias and key (D-097
+/// point 2); a missing `--say` is the command's refusal instead (REQ-TASK-4), and so is a missing `--seen`, which a
+/// terminal shows instead (formula 1b point 5; D-062 and D-068 had it a usage error).
 fn needed(c: &Command, f: &str) -> bool {
-    matches!(f, "seen" | "answer") || (c.name == "apply" && matches!(f, "publication" | "alias" | "key"))
+    f == "answer" || (c.name == "apply" && matches!(f, "publication" | "alias" | "key"))
 }
 
 /// The refusals every write command may give before its own (part 7d3a): the record's, the lock's, the repository's,
@@ -251,6 +252,7 @@ pub const COMMANDS: &[Command] = &[
             RoleForbidden,
             WordsMissing,
             WordsCopied,
+            BoundExceeded,
             TaskChanged,
             CheckDuplicate,
             ProtectedPath,
@@ -277,6 +279,7 @@ pub const COMMANDS: &[Command] = &[
             RoleForbidden,
             WordsMissing,
             WordsCopied,
+            BoundExceeded,
             TaskChanged,
             EvidenceStale,
             AlambiqueUnapproved,
@@ -295,7 +298,15 @@ pub const COMMANDS: &[Command] = &[
         required: true,
         flags: &["say", "say-lang", "json", "help"],
         moves: &["task-rejected"],
-        refusals: &[AgentEnvironment, MoveNotAllowed, RoleForbidden, WordsMissing, WordsCopied, MergeInProgress],
+        refusals: &[
+            AgentEnvironment,
+            MoveNotAllowed,
+            RoleForbidden,
+            WordsMissing,
+            WordsCopied,
+            BoundExceeded,
+            MergeInProgress,
+        ],
         schemas: &["fabrewk.rejected/2"],
     },
     Command {
@@ -321,6 +332,7 @@ pub const COMMANDS: &[Command] = &[
             RoleForbidden,
             WordsMissing,
             WordsCopied,
+            BoundExceeded,
             DependencyOpen,
             BaseMoved,
             LockHeld,
@@ -417,6 +429,7 @@ pub const COMMANDS: &[Command] = &[
             RoleForbidden,
             WordsMissing,
             WordsCopied,
+            BoundExceeded,
             StageOpenTasks,
             SweepMissing,
             AlambiqueUnapproved,

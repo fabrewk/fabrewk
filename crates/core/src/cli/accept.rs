@@ -323,15 +323,25 @@ fn plan(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Plan<St
         let why = format!("task-accepted from {}: the record branch is not at its candidate", state.unwrap_or("none"));
         return Err(refuse(Code::MoveNotAllowed, None, why).into());
     }
-    let (alias, actor, signer) = write::person(cx, &policy, "task-accepted")?;
-    let say = write::words(cx, &policy, &alias, options)?;
+    let who = write::mover(cx, record, &policy, "task-accepted", options)?;
     let (mut shown, mut evidence) = (String::new(), Value::Null);
     table::evaluate(m, |g| -> Result<(), Failed> {
         match g.name {
+            // An agent accepts what the verification accepted: its required checks passed and an independent review
+            // accepted the same candidate (formula 1b point 4).
+            "BOUND_EXCEEDED" if who.inside.is_some() && state != Some("verified") => {
+                let why = "acceptance: an agent accepts only a verified task, whose checks passed and whose review \
+                           accepted its candidate";
+                return Err(refuse(Code::BoundExceeded, None, why).into());
+            }
+            "BOUND_EXCEEDED" => who.within(record, &policy, &[&events[0].value["payload"]], None)?,
             "REQ-GATE-7" => {
                 shown = acceptance(cx, record, &stream)?.map(|b| b.digest).unwrap_or_default();
                 if options.seen.as_deref() != Some(shown.as_str()) {
-                    let why = format!("what status {id} shows now is not what --seen names; read it again");
+                    let why = match options.seen {
+                        Some(_) => format!("what status {id} shows now is not what --seen names; read it again"),
+                        None => format!("no --seen names what status {id} shows, and no terminal showed it"),
+                    };
                     return Err(refuse(Code::TaskChanged, None, why).into());
                 }
             }
@@ -348,18 +358,19 @@ fn plan(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Plan<St
         "requirements": gate::requirements(&merge.task), "checks": evidence["checks"], "review": evidence["review"],
         "shown": shown,
     });
+    let payload = who.cite(payload);
     let draft = Draft {
         kind: "task-accepted".into(),
-        actor,
+        actor: who.actor,
         policy: policy.digest,
         instance: String::new(),
-        say: Some(say),
+        say: who.say,
         payload,
     };
     let out = stream["task-".len()..].to_owned();
     Ok(Plan {
         events: vec![(stream, draft)],
-        signer: Some(signer),
+        signer: who.signer,
         sealed: false,
         view: None,
         alambique: None,
@@ -368,8 +379,8 @@ fn plan(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Plan<St
     })
 }
 
-/// `run <task> --say` on an accepted task (D-087 point 2): the person and their words, checked and not recorded, then
-/// the integration under the lock, which writes only Fabrewk's events.
+/// `run <task> --say` on an accepted task (D-087 point 2): the person and their words, or the agent inside the formula,
+/// checked and not recorded, then the integration under the lock, which writes only Fabrewk's events.
 pub(super) fn finish(
     cx: &Cx,
     record: &Replay,
@@ -377,8 +388,7 @@ pub(super) fn finish(
     stream: &str,
     options: &Options,
 ) -> Result<Plan<()>, Failed> {
-    let (alias, _, _) = write::person(cx, policy, "run-started")?;
-    write::words(cx, policy, &alias, options)?;
+    write::mover(cx, record, policy, "run-started", options)?;
     let merge = plan_merge(cx, record, policy, stream)?;
     Ok(Plan {
         events: Vec::new(),
@@ -422,7 +432,7 @@ pub(super) fn report(cx: &Cx, accepted: bool, written: &write::Written) -> Out {
 
 /// `fabrewk accept <task> --seen <digest> --say <words>`.
 pub(super) fn accept(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed> {
-    write::not_an_agent(cx)?;
+    write::delegated(cx, options)?;
     let (_, written) = write::run(cx, |record| plan(cx, id, options, record))?;
     Ok(report(cx, true, &written))
 }

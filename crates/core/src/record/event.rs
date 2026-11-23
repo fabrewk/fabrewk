@@ -22,7 +22,8 @@ pub enum StreamKind {
 }
 
 /// Who may record a kind: a person (signed, with words), Fabrewk, an agent, any actor but a person (an agent, Fabrewk
-/// or an extension, REQ-EXT-3), an extension.
+/// or an extension, REQ-EXT-3), an extension, or a person or, inside the approved formula, an agent, unsigned, with no
+/// words, citing the formula (formula 1b point 2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Class {
     Person,
@@ -30,9 +31,10 @@ pub enum Class {
     Agent,
     NotPerson,
     Extension,
+    Delegated,
 }
 
-use Class::{Agent, Extension, Fabrewk, NotPerson, Person};
+use Class::{Agent, Delegated, Extension, Fabrewk, NotPerson, Person};
 use StreamKind::{Alambique, Bootstrap, Ext, Fermento, Formula, Project, Rules, Stage, Task};
 
 /// Every kind of schema 1, the stream it is recorded in, and its actor (core-specification section 3).
@@ -55,11 +57,11 @@ pub const KINDS: &[(&str, StreamKind, Class)] = &[
     ("proposal-withdrawn", Fermento, Fabrewk),
     ("proposal-discarded", Fermento, Person),
     ("stage-proposed", Stage, NotPerson),
-    ("stage-authorized", Stage, Person),
-    ("stage-closed", Stage, Person),
+    ("stage-authorized", Stage, Delegated),
+    ("stage-closed", Stage, Delegated),
     ("task-proposed", Task, NotPerson),
-    ("task-authorized", Task, Person),
-    ("run-started", Task, Person),
+    ("task-authorized", Task, Delegated),
+    ("run-started", Task, Delegated),
     ("attempt-started", Task, Fabrewk),
     ("attempt-ended", Task, Fabrewk),
     ("candidate-recorded", Task, Fabrewk),
@@ -67,10 +69,10 @@ pub const KINDS: &[(&str, StreamKind, Class)] = &[
     ("review-recorded", Task, Fabrewk),
     ("task-verified", Task, Fabrewk),
     ("task-halted", Task, Fabrewk),
-    ("task-accepted", Task, Person),
+    ("task-accepted", Task, Delegated),
     ("merge-failed", Task, Fabrewk),
     ("task-integrated", Task, Fabrewk),
-    ("task-rejected", Task, Person),
+    ("task-rejected", Task, Delegated),
     ("extension-note", Ext, Extension),
     ("entry-imported", Bootstrap, Fabrewk),
     ("bootstrap-imported", Bootstrap, Fabrewk),
@@ -208,11 +210,19 @@ pub(crate) fn check(v: &Value, stream: &str, seq: u64) -> Result<Class, (Code, &
     if !KINDS.iter().any(|k| k.0 == kind && k.1 == place) {
         return Err((Invalid, "kind not recorded in this stream"));
     }
-    if actor != Some(class) && !(class == NotPerson && matches!(actor, Some(Agent | Fabrewk | Extension))) {
+    if actor != Some(class)
+        && !(class == NotPerson && matches!(actor, Some(Agent | Fabrewk | Extension)))
+        && !(class == Delegated && matches!(actor, Some(Person | Agent)))
+    {
         return Err((Invalid, "actor"));
     }
+    // A delegated move is its actor's: a person's, signed with words, or an agent's, which cites the formula.
+    let class = actor.filter(|_| class == Delegated).unwrap_or(class);
     if say != (class == Person) {
         return Err((Invalid, "words on a move that is not a person's, or a person's move without words"));
+    }
+    if matches!(class_of(kind), Some(Delegated)) && o["payload"].get("formula").is_some() != (class == Agent) {
+        return Err((Invalid, "an agent's move cites the formula, and a person's does not"));
     }
     if say {
         let w = o["say"].as_object().filter(|w| w.len() == 2);
@@ -356,7 +366,8 @@ fn actor_class(a: &Value) -> Option<Class> {
             has(&["kind", "tool", "provider", "modelRequested", "modelObserved"])
                 && text("tool")
                 && text("provider")
-                && text("modelRequested")
+                // `null` for an agent Fabrewk did not dispatch, the integrator, whose model no one requested of it.
+                && (o["modelRequested"].is_null() || text("modelRequested"))
                 && (o["modelObserved"].is_null() || o["modelObserved"].is_string())
         }
         Extension => {
@@ -364,7 +375,7 @@ fn actor_class(a: &Value) -> Option<Class> {
                 && o["name"].as_str().is_some_and(is_name)
                 && o["digest"].as_str().is_some_and(|d| is_hex(d, 64))
         }
-        Fabrewk | NotPerson => has(&["kind"]),
+        Fabrewk | NotPerson | Delegated => has(&["kind"]),
     };
     ok.then_some(class)
 }

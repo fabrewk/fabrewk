@@ -11,23 +11,24 @@ use std::sync::LazyLock;
 
 /// One row per line: subject | kinds | from | to | who | guards. A kind marked `+` is recorded after the row's move,
 /// from its target state; one marked `^` is another stream's move that makes this one. `-` is no state: the subject's
-/// creation. `say` marks a move that takes the person's words. A guard is a refusal code, or a requirement whose
-/// codes it stands for; one marked `~` is cooperative (a process of the same user could bypass it), the others
-/// effective (enforced by a signature, by code with confinement, or by the Git host).
+/// creation. `say` marks a move that takes the person's words; `formula`, one an agent makes instead, unsigned and
+/// without words, inside the approved formula's bounds (formula 1b point 2). A guard is a refusal code, or a
+/// requirement whose codes it stands for; one marked `~` is cooperative (a process of the same user could bypass it),
+/// the others effective (enforced by a signature, by code with confinement, or by the Git host).
 const TABLE: &str = "
 task | task-proposed | - | proposed | anyone | STAGE_CLOSED~ TASK_INVALID~ PROTECTED_PATH~ PROTECTED_PATH_WILDCARD~
-task | task-authorized ^stage-authorized | proposed halted verified accepted | authorized | maestro say | ROLE_FORBIDDEN WORDS_MISSING WORDS_COPIED~ TASK_CHANGED PROTECTED_PATH PROTECTED_PATH_WILDCARD WIDENING_UNNAMED LIMIT_UNOBSERVABLE
-task | run-started +attempt-started | authorized verified | running | maestro say | POLICY_ABSENT DEPENDENCY_OPEN BASE_MOVED LOCK_HELD~ REQ-RUN-2~ ALAMBIQUE_UNAPPROVED FORMULA_UNAPPROVED CONFINEMENT_UNAVAILABLE
+task | task-authorized ^stage-authorized | proposed halted verified accepted | authorized | maestro say formula | ROLE_FORBIDDEN WORDS_MISSING WORDS_COPIED~ BOUND_EXCEEDED~ TASK_CHANGED PROTECTED_PATH PROTECTED_PATH_WILDCARD WIDENING_UNNAMED LIMIT_UNOBSERVABLE
+task | run-started +attempt-started | authorized verified | running | maestro say formula | BOUND_EXCEEDED~ POLICY_ABSENT DEPENDENCY_OPEN BASE_MOVED LOCK_HELD~ REQ-RUN-2~ ALAMBIQUE_UNAPPROVED FORMULA_UNAPPROVED CONFINEMENT_UNAVAILABLE
 task | attempt-ended candidate-recorded check-recorded review-recorded | running | running | fabrewk | ATTEMPT_ENDED LANE_VIOLATION PROTECTED_PATH CREDENTIAL_SUSPECTED~ REVIEW_INVALID
 task | task-verified | running | verified | fabrewk | REQ-GATE-5
 task | task-halted | authorized running | halted | fabrewk | REQ-TASK-5
-task | task-accepted | authorized halted verified | accepted | maestro say | REQ-GATE-7 EVIDENCE_STALE ALAMBIQUE_UNAPPROVED FORMULA_UNAPPROVED
+task | task-accepted | authorized halted verified | accepted | maestro say formula | BOUND_EXCEEDED~ REQ-GATE-7 EVIDENCE_STALE ALAMBIQUE_UNAPPROVED FORMULA_UNAPPROVED
 task | task-integrated | accepted | integrated | fabrewk | REQ-GATE-8 BASE_MOVED WORKTREE_DIRTY EVIDENCE_STALE
 task | merge-failed | accepted | accepted | fabrewk |
-task | task-rejected | proposed authorized halted verified accepted | rejected | maestro say | MERGE_IN_PROGRESS
+task | task-rejected | proposed authorized halted verified accepted | rejected | maestro say formula | BOUND_EXCEEDED~ MERGE_IN_PROGRESS
 stage | stage-proposed | - | proposed | anyone | TASK_INVALID~ CHECK_DUPLICATE~
-stage | stage-authorized | proposed | authorized | maestro say | ROLE_FORBIDDEN WORDS_MISSING WORDS_COPIED~ TASK_CHANGED CHECK_DUPLICATE PROTECTED_PATH PROTECTED_PATH_WILDCARD WIDENING_UNNAMED LIMIT_UNOBSERVABLE
-stage | stage-closed | authorized | closed | maestro say | STAGE_OPEN_TASKS SWEEP_MISSING ALAMBIQUE_UNAPPROVED FORMULA_UNAPPROVED RECORD_UNCOMMITTED
+stage | stage-authorized | proposed | authorized | maestro say formula | ROLE_FORBIDDEN WORDS_MISSING WORDS_COPIED~ BOUND_EXCEEDED~ TASK_CHANGED CHECK_DUPLICATE PROTECTED_PATH PROTECTED_PATH_WILDCARD WIDENING_UNNAMED LIMIT_UNOBSERVABLE
+stage | stage-closed | authorized | closed | maestro say formula | BOUND_EXCEEDED~ STAGE_OPEN_TASKS SWEEP_MISSING ALAMBIQUE_UNAPPROVED FORMULA_UNAPPROVED RECORD_UNCOMMITTED
 proposal | proposal-recorded | - | pending | agent | REQ-FER-3
 proposal | proposal-incorporated | pending | incorporated | maestro say | PROPOSAL_STALE ALAMBIQUE_CHANGED ALAMBIQUE_UNAPPROVED FORMULA_CHANGED FORMULA_UNAPPROVED UNIT_AMBIGUOUS
 proposal | proposal-discarded | pending | discarded | maestro say |
@@ -59,6 +60,7 @@ pub struct Move {
     pub to: &'static str,
     pub who: &'static str,
     pub say: bool,
+    pub formula: bool,
     pub guards: Vec<Guard>,
 }
 
@@ -79,6 +81,7 @@ static MOVES: LazyLock<Vec<Move>> = LazyLock::new(|| {
             to: c[3],
             who: words(4).next().unwrap_or_default(),
             say: words(4).any(|w| w == "say"),
+            formula: words(4).any(|w| w == "formula"),
             guards: words(5).map(guard).collect(),
         }
     };
@@ -190,9 +193,18 @@ pub fn current(record: &Replay) -> Result<BTreeMap<String, &'static str>, Vec<Er
     if errors.is_empty() { Ok(out) } else { Err(errors) }
 }
 
-/// One event's move from `state`, its payload's content and, for a person's move bound to its subject, its binding.
-fn walk(subject: &str, state: Option<&str>, e: &Event, digest: &str) -> Result<&'static str, Error> {
+/// One event's move from `state`, its payload's content and, for a person's move bound to its subject, its binding;
+/// an agent's cites an approval of the formula and a cut opened (formula 1b point 2).
+fn walk(record: &Replay, subject: &str, state: Option<&str>, e: &Event, digest: &str) -> Result<&'static str, Error> {
     let m = step(subject, state, &e.kind).map_err(|x| invalid(e, x.detail()))?;
+    let c = &e.value["payload"]["formula"];
+    let formula = record.streams.get(crate::alambique::FORMULA.stream).map(Vec::as_slice).unwrap_or_default();
+    let approval = c["seq"].as_u64().and_then(|s| formula.get(usize::try_from(s).ok()?.checked_sub(1)?));
+    let approval = approval.filter(|a| c["digest"] == a.digest.as_str() && a.kind != "cut-recorded");
+    let opened = |x: &Event| x.kind == "cut-recorded" && x.value["payload"]["cut"] == c["cut"];
+    if !c.is_null() && (approval.is_none() || !formula.iter().any(opened)) {
+        return Err(invalid(e, "it cites no approval of the formula, or a cut never opened"));
+    }
     let content = |x: Error| match x.code() {
         Some(Code::TaskInvalid) => invalid(e, x.detail()),
         _ => x,
@@ -223,7 +235,7 @@ fn stage(record: &Replay, (name, events): (&String, &Vec<Event>), covers: &mut C
     let digest = subject_digest(&events[0].value["payload"]).unwrap_or_default();
     let mut state = None;
     for e in events {
-        state = Some(walk("stage", state, e, &digest)?);
+        state = Some(walk(record, "stage", state, e, &digest)?);
         for t in e.value["payload"]["tasks"].as_array().filter(|_| e.kind == "stage-authorized").into_iter().flatten() {
             let stream = format!("task-{}", t["task"].as_str().unwrap_or_default());
             let first = record.streams.get(&stream).and_then(|s| s.first());
@@ -278,7 +290,7 @@ fn task(record: &Replay, (name, events): (&String, &Vec<Event>), covers: &Covers
                 return Err(refuse(code, Some(&e.path), "an attempt ended twice, or never started, or was replaced"));
             }
         }
-        let to = walk("task", state, e, &digest)?;
+        let to = walk(record, "task", state, e, &digest)?;
         if open.is_some() && (e.kind == "attempt-started" || to != "running") {
             return Err(invalid(e, "an attempt is open: it ends before another starts or the task leaves running"));
         }

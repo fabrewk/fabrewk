@@ -29,9 +29,9 @@ y opcionalmente `--say-lang <etiqueta>`, su idioma; cada una se niega dentro de 
 | Comando | Qué hace |
 | --- | --- |
 | `fabrewk adopt --say <palabras> [--widen <clave>]…` | Adopta el archivo del proyecto como la política vigente. |
-| `fabrewk authorize <id> --seen <digest> --say <palabras> [--widen <clave>]… [--run]` | Autoriza una tarea, o una etapa y sus tareas, tal como las mostró `status`; con `--run`, la ejecuta de inmediato. |
+| `fabrewk authorize <id> [--seen <digest>] [--say <palabras>] [--widen <clave>]… [--run]` | Autoriza una tarea, o una etapa y sus tareas, tal como las mostró `status`; con `--run`, la ejecuta de inmediato. Dentro de la fórmula aprobada lo hace el agente del integrador, sin `--say`. |
 | `fabrewk run <id> --say <palabras>` | Ejecuta, aislada, una tarea autorizada, o la siguiente de una etapa, ronda tras ronda, hasta una tarea verificada o una detención; termina la integración de una tarea aceptada. |
-| `fabrewk accept <tarea> --seen <digest> --say <palabras>` | Acepta el candidato de una tarea tal como lo mostró `status` y lo integra. |
+| `fabrewk accept <tarea> [--seen <digest>] [--say <palabras>]` | Acepta el candidato de una tarea tal como lo mostró `status` y lo integra; dentro de la fórmula aprobada, el agente del integrador acepta una tarea verificada. |
 | `fabrewk reject <tarea> --say <palabras>` | Rechaza una tarea, diciendo por qué. |
 | `fabrewk approve <propuesta> --say <palabras>` | Aprueba una propuesta y aplica su edición al alambique o a la fórmula; `approve alambique` y `approve formula` aprueban ese archivo tal como está. |
 | `fabrewk discard <propuesta> --say <palabras>` | Descarta una propuesta pendiente, diciendo por qué. |

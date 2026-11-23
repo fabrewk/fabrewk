@@ -242,6 +242,44 @@ pub fn cuts(text: &str) -> Vec<Cut> {
     out
 }
 
+/// The bounds a phase may declare (formula 1b point 1); the three counts take one value each.
+pub const BOUNDS: [&str; 8] = ["paths", "dispatches", "minutes", "tokens", "providers", "build", "review", "checks"];
+
+/// A phase's bounds, by name, each with its values.
+pub type Bounds = BTreeMap<String, Vec<String>>;
+
+/// The bounds of `phase` (a level-2 heading's text) in a formula's text (formula 1b point 1): under its heading,
+/// outside fences, a line `Bounds:` and then one item `- <bound>: <values>` per bound, the values separated by commas,
+/// each bare or in backticks. A phase that declares none has none; a bound unknown, declared twice or, for a count,
+/// not one whole number above 0 is what `Err` names.
+pub fn bounds(text: &str, phase: &str) -> Result<Bounds, String> {
+    let t: Vec<&str> = lines(text).into_iter().map(|l| l.1).collect();
+    let fence = fenced(&t);
+    let (mut here, mut open, mut out) = (false, false, Bounds::new());
+    for (_, line) in t.iter().enumerate().filter(|(i, _)| !fence[*i]) {
+        if let Some(h) = line.strip_prefix("## ") {
+            (here, open) = (h.trim() == phase, false);
+        } else if here && line.trim() == "Bounds:" {
+            open = true;
+        } else if let Some((k, v)) = line.strip_prefix("- ").and_then(|l| l.split_once(':')).filter(|_| open && here) {
+            let values: Vec<String> =
+                v.split(',').map(|s| s.trim().trim_matches('`').to_owned()).filter(|s| !s.is_empty()).collect();
+            let count = !["dispatches", "minutes", "tokens"].contains(&k) || values.len() == 1 && count(&values[0]);
+            if !BOUNDS.contains(&k) || out.contains_key(k) || !count {
+                return Err(format!("{k}: no bound of a phase, declared twice, or not one whole number above 0"));
+            }
+            out.insert(k.to_owned(), values);
+        } else {
+            open &= line.trim().is_empty() && out.is_empty();
+        }
+    }
+    Ok(out)
+}
+
+fn count(s: &str) -> bool {
+    s.parse::<u64>().is_ok_and(|n| n > 0)
+}
+
 /// The last cut the record holds, opened or reported (formula 1a point 5).
 pub fn cut(record: &Replay) -> Option<&Event> {
     record.streams.get(FORMULA.stream)?.iter().rev().find(|e| e.kind == "cut-recorded")

@@ -376,3 +376,28 @@ impl Replayed for Fixture {
         fabrewk_core::record::replay(&self.domain, &self.verifier()).unwrap_or_default()
     }
 }
+
+/// Formula 1b point 1: a phase's bounds, read under its own heading and outside fences, each bound's values separated
+/// by commas, bare or in backticks; another phase's never; what does not read is named.
+#[test]
+fn formula_1b_1_a_phase_declares_its_bounds() {
+    let text = "# Formula\n\nBounds:\n\n- paths: `nowhere`\n\n## Phase 1: one\n\nBounds:\n\n- paths: `src/**`, docs/**\n\
+                - dispatches: 12\n- build: `build`\n\nText after.\n- minutes: 9\n\n```\nBounds:\n- tokens: 1\n```\n\n\
+                ### 1a. Cut\n\n## Phase 2: two\n\nBounds:\n- minutes: 5\n";
+    let b = alambique::bounds(text, "Phase 1: one").unwrap();
+    let pairs: Vec<(&str, Vec<&str>)> =
+        b.iter().map(|(k, v)| (k.as_str(), v.iter().map(String::as_str).collect())).collect();
+    assert_eq!(pairs, [("build", vec!["build"]), ("dispatches", vec!["12"]), ("paths", vec!["src/**", "docs/**"])]);
+    assert_eq!(alambique::bounds(text, "Phase 2: two").unwrap()["minutes"], ["5"]);
+    assert!(alambique::bounds(text, "Phase 3: none").unwrap().is_empty());
+    for (bounds, why) in [
+        ("- colour: red\n", "colour:"),
+        ("- paths: a\n- paths: b\n", "paths:"),
+        ("- minutes: 0\n", "minutes:"),
+        ("- tokens: 1, 2\n", "tokens:"),
+        ("- dispatches: many\n", "dispatches:"),
+    ] {
+        let err = alambique::bounds(&format!("## P\n\nBounds:\n{bounds}"), "P").unwrap_err();
+        assert!(err.starts_with(why), "{bounds}: {err}");
+    }
+}

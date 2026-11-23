@@ -183,8 +183,8 @@ fn req_cli_1_the_parser_accepts_exactly_the_declaration() {
             bad.push(vec![c.name]);
             bad.push(vec![c.name, "--json"]);
         }
+        // A missing `--seen` is the command's to refuse, or a terminal's to show (formula 1b point 5).
         if c.flags.contains(&"seen") {
-            bad.push(vec![c.name, "x-1"]);
             bad.push(vec![c.name, "x-1", "--seen"]);
             bad.push(with(&["--seen", "e"]));
         }
@@ -553,8 +553,8 @@ fn usage_errors_say_what_is_wrong() {
     says(&["status", "--json=1"], "usage.value", "--json");
     says(&["nosuch"], "usage.command", "nosuch");
     says(&["check", "extra"], "usage.extra", "extra");
-    // `authorize` needs the digest of what the person read (D-062, D-068): without it, a usage error, never a move.
-    says(&["authorize", "t-00000000", "--say", "Sí."], "usage.needed", "--seen");
+    // `sweep` needs its answer's file.
+    says(&["sweep", "xel"], "usage.needed", "--answer");
     // Help lists refusals only for a command that has them.
     let refusals = format!("{}:", cli::say("en", "help.refusals", &[]));
     let status = COMMANDS.iter().find(|c| c.name == "status").unwrap();

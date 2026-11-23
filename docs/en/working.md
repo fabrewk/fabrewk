@@ -30,9 +30,13 @@ in the [command reference](../../crates/fabrewk/doc/reference.en.md).
 - A **maestro** makes the decisions: adopts the settings, authorizes and accepts work, approves the alambique. Each
   of these moves takes the maestro's own words (`--say`), recorded as written and signed with their key.
 - A **contributor** proposes, and grants nothing.
-- An **agent** works only inside a confined copy, on a task a maestro authorized. A person's move refuses to run
-  inside an agent (`AGENT_ENVIRONMENT`): a cooperative check, since a process can clear its environment; the
-  signature is what binds the move to the maestro.
+- An **agent** works only inside a confined copy, on a task a maestro authorized or that the approved formula lets
+  the integrator authorize (see "Inside the approved formula"). A person's move refuses to run inside an agent
+  (`AGENT_ENVIRONMENT`): a cooperative check, since a process can clear its environment; the signature is what binds
+  the move to the maestro.
+
+A person's move given without its words on a terminal asks for them; `authorize` and `accept` without `--seen` show
+first what they bind, as `status` shows it. With no terminal, the words and the digest are given as options.
 
 Words copied from an example that help prints are refused (`WORDS_COPIED`). A move that changes what agents may do
 names each widening it makes with `--widen <key>`.
@@ -77,6 +81,34 @@ as effective or cooperative.
    it done for the maestro's audit with `fabrewk cut <cut> --report`; the maestro audits it in the chat or in their
    fermento. `fabrewk status` and `STATUS.md` show the formula's approval, the cut in progress or the audit that
    waits, and name `FORMULA.md` as what an agent reads next.
+
+## Inside the approved formula
+
+1. Each phase of the formula may declare its bounds under its heading: a line `Bounds:`, then one item per bound,
+   its values separated by commas; `tokens` may be left out, and a phase that declares none lets an agent do nothing.
+   Profiles and checks are named as the project file declares them:
+
+       Bounds:
+
+       - paths: `src/**`, `docs/**`
+       - dispatches: 40
+       - minutes: 600
+       - tokens: 2000000
+       - providers: anthropic, openai
+       - build: build
+       - review: review
+       - checks: test
+
+2. While a cut is in progress, the integrator, inside its agent, authorizes, runs, accepts, rejects and closes the
+   stages and tasks of its work with the same commands and no `--say`: the record names the agent as the actor, and
+   each move cites the formula's approval and the cut. It accepts a task only once it is verified: its required
+   checks passed and an independent review accepted the same candidate; the integration follows in the same command.
+3. A move beyond the bounds of the cut's phase is refused with `BOUND_EXCEEDED`, which names the bound: a file
+   outside its paths, a profile, provider or check that is not its own, a stage that defines its own checks, a budget
+   that, with the stages agents authorized in the phase, passes the phase's, a task halted with no progress, or no cut
+   in progress. The move waits for an approved edit of the formula, or for a maestro's own move.
+4. A person's moves that remain are approving the alambique and the formula, adopting the settings, and the
+   extraordinary authorizations: a widening (`--widen`, a maestro's alone) and a release.
 
 ## The cycle of a task
 

@@ -41,6 +41,9 @@ pub(crate) enum T {
 const LIMITS: T =
     T::Obj(&[("rounds", T::Count), ("dispatches", T::Count), ("minutes", T::Count), ("?tokens", T::Count)]);
 const HEAD: T = T::Obj(&[("seq", T::Count), ("digest", T::Hex(64))]);
+/// What an agent's move inside the approved formula cites (formula 1b point 2): the formula's approval in force, by its
+/// place and digest in the stream `formula`, and the cut in progress.
+const CITED: T = T::Obj(&[("seq", T::Count), ("digest", T::Hex(64)), ("cut", T::Text)]);
 const CHECK: T = T::Obj(&[
     ("command", T::List(&T::Text)),
     ("network", T::Bool),
@@ -80,6 +83,7 @@ const TASK_AUTHORIZED: T = T::Obj(&[
     ("limits", LIMITS),
     ("shown", T::Hex(64)),
     ("widened", T::List(&T::Text)),
+    ("?formula", CITED),
 ]);
 const STAGE_AUTHORIZED: T = T::Obj(&[
     ("stage", T::Id('s')),
@@ -88,11 +92,17 @@ const STAGE_AUTHORIZED: T = T::Obj(&[
     ("tasks", T::List(&BOUND)),
     ("shown", T::Hex(64)),
     ("widened", T::List(&T::Text)),
+    ("?formula", CITED),
 ]);
 /// Where the record branch is when a task is rejected (D-068 point 3): the task's last candidate, if any, and whether
 /// the branch's product is that candidate's.
-const TASK_REJECTED: T =
-    T::Obj(&[("task", T::Id('t')), ("head", HEAD), ("candidate", T::Nullable(&T::Commit)), ("atCandidate", T::Bool)]);
+const TASK_REJECTED: T = T::Obj(&[
+    ("task", T::Id('t')),
+    ("head", HEAD),
+    ("candidate", T::Nullable(&T::Commit)),
+    ("atCandidate", T::Bool),
+    ("?formula", CITED),
+]);
 /// What an acceptance binds (REQ-GATE-7): the task and its head, the candidate and its tree, the requirements' digest,
 /// each required check's identity, the review's place, and the digest of what `status` showed (D-086 point 2).
 const TASK_ACCEPTED: T = T::Obj(&[
@@ -104,6 +114,7 @@ const TASK_ACCEPTED: T = T::Obj(&[
     ("checks", T::Map(&T::Hex(64))),
     ("review", T::Count),
     ("shown", T::Hex(64)),
+    ("?formula", CITED),
 ]);
 /// The codes an integration fails with (REQ-GATE-8, 11.2 rule 4).
 pub const MERGE_FAILURES: [&str; 7] = [
@@ -127,6 +138,7 @@ const RUN_STARTED: T = T::Obj(&[
     ("head", HEAD),
     ("authorization", T::Obj(&[("stream", T::Text), ("seq", T::Count), ("digest", T::Hex(64))])),
     ("base", T::Commit),
+    ("?formula", CITED),
 ]);
 const ATTEMPT_STARTED: T = T::Obj(&[
     ("role", T::One(&["build", "review"])),
@@ -208,7 +220,8 @@ const TASK_HALTED: T = T::Obj(&[("code", T::One(&HALTS)), ("reason", T::Text)]);
 /// An extension's note records its text and nothing else (REQ-EXT-3).
 const EXTENSION_NOTE: T = T::Obj(&[("text", T::Text)]);
 const SWEPT: T = T::Obj(&[("alias", T::Text), ("head", HEAD)]);
-const STAGE_CLOSED: T = T::Obj(&[("stage", T::Id('s')), ("head", HEAD), ("sweeps", T::List(&SWEPT))]);
+const STAGE_CLOSED: T =
+    T::Obj(&[("stage", T::Id('s')), ("head", HEAD), ("sweeps", T::List(&SWEPT)), ("?formula", CITED)]);
 
 /// Holds `v` to `t`: a failure of shape is the error, where; the first failure of content is kept in `content`, so
 /// that a payload is refused for its shape whenever its shape fails.
@@ -374,6 +387,27 @@ pub fn matches(pattern: &[&str], path: &str, steps: &mut usize) -> bool {
         reach = next;
     }
     reach[path.len()]
+}
+
+/// Whether every path the pattern `p` matches, `q` matches too (formula 1b point 1), decided from the patterns alone
+/// and never wider than they are: a segment of `p` is within one of `q` when both are the same, when `q`'s is `*` and
+/// `p`'s no `**`, or when `p`'s holds no wildcard and `q`'s matches it; a `**` of `q` takes any run of `p`'s segments.
+pub fn within(p: &[&str], q: &[&str]) -> bool {
+    let mut reach: Vec<bool> = (0..=p.len()).map(|j| j == 0).collect();
+    for seg in q {
+        let (mut next, mut any) = (vec![false; p.len() + 1], false);
+        for j in 0..=p.len() {
+            if *seg == "**" {
+                any |= reach[j];
+                next[j] = any;
+            } else if j > 0 && reach[j - 1] {
+                let s = p[j - 1];
+                next[j] = s == *seg || *seg == "*" && s != "**" || !s.contains(['*', '?']) && segment(seg, s, &mut 0);
+            }
+        }
+        reach = next;
+    }
+    reach[p.len()]
 }
 
 /// One segment: `*` matches any run of characters, `?` one character, anything else itself.

@@ -141,7 +141,8 @@ fn req_reg_2_fields_and_say_only_on_person_moves() {
     for events in ok_replay(&f).streams.values() {
         for e in events {
             let o = e.value.as_object().unwrap();
-            let person = fabrewk_core::record::class_of(&e.kind) == Some(fabrewk_core::record::Class::Person);
+            // A delegated move is a person's here: an agent's is unsigned and without words (formula 1b point 2).
+            let person = e.value["actor"]["kind"] == "person";
             let mut keys: Vec<&str> = o.keys().map(String::as_str).collect();
             keys.sort();
             let mut want: Vec<&str> = FIELDS.to_vec();
@@ -184,7 +185,8 @@ fn req_reg_2_order_comes_from_prev_not_time() {
 #[test]
 fn pd_03_schema_1_is_pinned() {
     // Any change to an event's fields must raise `schema` (REQ-REG-9); this pin fails first. A new kind is no change of
-    // fields: the formula's four (formula 1a) are schema 1's, as the bootstrap's two were (D-113).
+    // fields: the formula's four (formula 1a) are schema 1's, as the bootstrap's two were (D-113). Six of a person's moves
+    // are delegated by the formula (1b point 2): a person's as before, or an agent's, whose payload gains `formula`.
     assert_eq!(
         FIELDS,
         ["actor", "at", "fabrewk", "instance", "kind", "payload", "policy", "prev", "schema", "seq", "stream"]
@@ -198,12 +200,12 @@ fn pd_03_schema_1_is_pinned() {
          formula-imported Formula Fabrewk\nformula-approved Formula Person\nproposal-incorporated Formula Person\n\
          cut-recorded Formula Fabrewk\nsweep-recorded Fermento Agent\n\
          proposal-recorded Fermento Agent\nproposal-withdrawn Fermento Fabrewk\nproposal-discarded Fermento Person\n\
-         stage-proposed Stage NotPerson\nstage-authorized Stage Person\nstage-closed Stage Person\n\
-         task-proposed Task NotPerson\ntask-authorized Task Person\nrun-started Task Person\n\
+         stage-proposed Stage NotPerson\nstage-authorized Stage Delegated\nstage-closed Stage Delegated\n\
+         task-proposed Task NotPerson\ntask-authorized Task Delegated\nrun-started Task Delegated\n\
          attempt-started Task Fabrewk\nattempt-ended Task Fabrewk\ncandidate-recorded Task Fabrewk\n\
          check-recorded Task Fabrewk\nreview-recorded Task Fabrewk\ntask-verified Task Fabrewk\n\
-         task-halted Task Fabrewk\ntask-accepted Task Person\nmerge-failed Task Fabrewk\n\
-         task-integrated Task Fabrewk\ntask-rejected Task Person\nextension-note Ext Extension\nentry-imported Bootstrap Fabrewk\nbootstrap-imported Bootstrap Fabrewk"
+         task-halted Task Fabrewk\ntask-accepted Task Delegated\nmerge-failed Task Fabrewk\n\
+         task-integrated Task Fabrewk\ntask-rejected Task Delegated\nextension-note Ext Extension\nentry-imported Bootstrap Fabrewk\nbootstrap-imported Bootstrap Fabrewk"
     );
 }
 

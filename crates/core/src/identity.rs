@@ -111,7 +111,7 @@ impl Verify for PolicyVerifier {
             }
         }
         for events in record.streams.values() {
-            let person = events.iter().filter(|e| class_of(&e.kind) == Some(Class::Person));
+            let person = events.iter().filter(|e| e.value["actor"]["kind"] == "person");
             if let Some(e) = person.map(|e| event(&adopted, e)).find_map(Result::err) {
                 errors.push(e);
             }
@@ -155,7 +155,7 @@ fn event(adopted: &[Adopted], e: &Event) -> Result<(), Error> {
 /// (`ROLE_FORBIDDEN` otherwise). The role comes only from the policy.
 pub fn actor(policy: &Settings, alias: &str, signer: &dyn Sign, kind: &str) -> Result<serde_json::Value, Error> {
     let forbidden = |why: String| refuse(Code::RoleForbidden, Some(&policy.path), why);
-    if class_of(kind) != Some(Class::Person) {
+    if !matches!(class_of(kind), Some(Class::Person | Class::Delegated)) {
         return Err(forbidden(format!("{kind} is not a person's move")));
     }
     let signing = key_blob(&signer.public()?);

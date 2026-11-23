@@ -1351,8 +1351,10 @@ fn req_gate_7_8_pd_37_accept_shows_what_it_binds_and_integrates_a_verified_task(
     ] {
         assert!(human.stdout.contains(&words), "{words}: {human:?}");
     }
-    // `--seen` is required; another digest is `TASK_CHANGED`, with nothing written.
-    assert_eq!(fx.run(&["accept", &id, "--say", SAY]).status, 2);
+    // With no terminal to show it, a missing `--seen` (formula 1b point 5) and another digest are `TASK_CHANGED`, with
+    // nothing written.
+    let e = refused(&fx, &["accept", &id, "--say", SAY], "TASK_CHANGED", 1, "es");
+    assert!(e["detail"].as_str().unwrap().starts_with("no --seen names"), "{e}");
     refused(&fx, &["accept", &id, "--seen", &"0".repeat(64), "--say", SAY], "TASK_CHANGED", 1, "es");
     let head = fx.git(&["rev-parse", "HEAD"]);
     let ran = fx.run(&["accept", &id, "--seen", &digest, "--say", SAY]);

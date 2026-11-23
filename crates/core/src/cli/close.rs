@@ -17,7 +17,7 @@ use serde_json::json;
 
 /// `fabrewk close <stage> --say <words>`.
 pub(super) fn close(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed> {
-    write::not_an_agent(cx)?;
+    write::delegated(cx, options)?;
     let plan = |record: &Replay| -> Result<Plan<String>, Failed> {
         let st = write::state(cx, record)?;
         let stream = stream_of(id);
@@ -34,8 +34,7 @@ pub(super) fn close(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed>
         }
         let states = table::current(record)?;
         let m = table::step("stage", states.get(&stream).copied(), "stage-closed")?;
-        let (alias, actor, signer) = write::person(cx, &st.policy, "stage-closed")?;
-        let say = Some(write::words(cx, &st.policy, &alias, options)?);
+        let who = write::mover(cx, record, &st.policy, "stage-closed", options)?;
         let tasks = view::tasks_of(record, &stream["stage-".len()..]);
         let names: Vec<&String> = tasks.iter().map(|(n, _)| *n).collect();
         let people: Vec<String> = identity::maintainers(&st.policy.settings).into_iter().map(|m| m.alias).collect();
@@ -72,16 +71,16 @@ pub(super) fn close(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed>
         let payload = json!({"stage": &stream[6..], "head": head(&record.streams[&stream]), "sweeps": sweeps});
         let draft = Draft {
             kind: "stage-closed".into(),
-            actor,
+            payload: who.cite(payload),
+            actor: who.actor,
             policy: st.policy.digest.clone(),
             instance: String::new(),
-            say,
-            payload,
+            say: who.say,
         };
         let out = stream[6..].to_owned();
         Ok(Plan {
             events: vec![(stream, draft)],
-            signer: Some(signer),
+            signer: who.signer,
             sealed: false,
             view: None,
             alambique: None,

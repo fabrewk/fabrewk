@@ -31,9 +31,14 @@ opciones y sus rechazos, en la [referencia de comandos](../../crates/fabrewk/doc
   Cada uno de estos movimientos lleva las propias palabras del maestro (`--say`), registradas tal como las escribe y
   firmadas con su llave.
 - Un **contribuidor** propone, y no concede nada.
-- Un **agente** trabaja solo dentro de una copia aislada, en una tarea que un maestro autorizó. El movimiento de una
-  persona se niega a correr dentro de un agente (`AGENT_ENVIRONMENT`): una verificación cooperativa, porque un proceso
-  puede limpiar su entorno; la firma es lo que vincula el movimiento con el maestro.
+- Un **agente** trabaja solo dentro de una copia aislada, en una tarea que un maestro autorizó o que la fórmula
+  aprobada deja autorizar al integrador (ver "Dentro de la fórmula aprobada"). El movimiento de una persona se niega a
+  correr dentro de un agente (`AGENT_ENVIRONMENT`): una verificación cooperativa, porque un proceso puede limpiar su
+  entorno; la firma es lo que vincula el movimiento con el maestro.
+
+El movimiento de una persona dado sin sus palabras en una terminal las pide; `authorize` y `accept` sin `--seen`
+muestran primero lo que vinculan, tal como lo muestra `status`. Sin terminal, las palabras y el digest se dan como
+opciones.
 
 Se rechazan las palabras copiadas de un ejemplo que imprime la ayuda (`WORDS_COPIED`). Un movimiento que cambia lo que
 los agentes pueden hacer nombra cada ampliación que hace con `--widen <clave>`.
@@ -80,6 +85,36 @@ control, marcado como efectivo o cooperativo.
    `1a`), y lo reporta terminado para la auditoría del maestro con `fabrewk cut <corte> --report`; el maestro lo
    audita en el chat o en su fermento. `fabrewk status` y `STATUS.md` muestran la aprobación de la fórmula, el corte
    en curso o la auditoría que espera, y nombran `FORMULA.md` como lo siguiente que lee un agente.
+
+## Dentro de la fórmula aprobada
+
+1. Cada fase de la fórmula puede declarar sus límites bajo su título: una línea `Bounds:` y después un elemento por
+   límite, sus valores separados por comas; `tokens` puede faltar, y una fase que no declara ninguno no deja a un agente
+   hacer nada. Los perfiles y las verificaciones se nombran como los declara el archivo del proyecto:
+
+       Bounds:
+
+       - paths: `src/**`, `docs/**`
+       - dispatches: 40
+       - minutes: 600
+       - tokens: 2000000
+       - providers: anthropic, openai
+       - build: build
+       - review: review
+       - checks: test
+
+2. Mientras hay un corte en curso, el integrador, dentro de su agente, autoriza, ejecuta, acepta, rechaza y cierra las
+   etapas y tareas de su trabajo con los mismos comandos y sin `--say`: el registro nombra al agente como actor, y cada
+   movimiento cita la aprobación de la fórmula y el corte. Acepta una tarea solo cuando está verificada: sus
+   verificaciones requeridas pasaron y una revisión independiente aceptó el mismo candidato; la integración sigue en el
+   mismo comando.
+3. Un movimiento que pasa los límites de la fase del corte se niega con `BOUND_EXCEEDED`, que nombra el límite: un
+   archivo fuera de sus rutas, un perfil, proveedor o verificación que no es suyo, una etapa que define verificaciones
+   propias, un presupuesto que, con las etapas que los agentes autorizaron en la fase, pasa el de la fase, una tarea
+   detenida sin progreso, o ningún corte en curso. El movimiento espera una edición aprobada de la fórmula, o el
+   movimiento propio de un maestro.
+4. Los movimientos de una persona que quedan son aprobar el alambique y la fórmula, adoptar la configuración y las
+   autorizaciones extraordinarias: una ampliación (`--widen`, solo de un maestro) y una publicación.
 
 ## El ciclo de una tarea
 

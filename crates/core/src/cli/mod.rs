@@ -313,6 +313,9 @@ pub fn main(args: Vec<OsString>, wired: Wired) -> i32 {
                     (*command, *arg) = (apply, Some(digest.clone()));
                 }
             }
+            if let Ok(Parsed::Run { command, arg, options, .. }) = &mut parsed {
+                ask(&cx, command, arg.as_deref(), options);
+            }
             // The installation's commands speak the language their answers name (D-097 point 2).
             if let Ok(Parsed::Run { options, .. }) = &parsed {
                 cx.lang = options.answers.get("lang").map_or(cx.lang, |l| catalogue(&l.to_ascii_lowercase()));
@@ -387,6 +390,43 @@ fn onboard(cx: &Cx, options: &mut Options) -> Result<Option<String>, Vec<Error>>
     let mut i =
         Interview { root: &cx.root, home: home.as_deref(), adapters: cx.adapters, tty: tty_in, out: &mut tty_out };
     (cx.installer.interview)(&mut i, options)
+}
+
+/// A person's move given without their words, on a terminal (formula 1b point 5): what an authorization or an
+/// acceptance binds is shown first, as `status` shows it, when `--seen` is not given, and taken as seen; then the words
+/// are asked, never offered (REQ-TASK-4). Nothing is asked inside an agent, whose move takes no words, or where the
+/// standard input is no terminal, where a move without words stays refused (`WORDS_MISSING`).
+fn ask(cx: &Cx, command: &Command, arg: Option<&str>, options: &mut Options) {
+    use std::io::{BufRead, IsTerminal};
+    let inside = cx.markers.iter().chain([&EXTENSION_MARKER]).any(|m| std::env::var_os(m).is_some());
+    if inside || options.say.is_some() || !command.flags.contains(&"say") || !std::io::stdin().is_terminal() {
+        return;
+    }
+    let mut err = std::io::stderr();
+    if let (Some(record), Some(id), true) = (cx.record.as_ref().ok(), arg, options.seen.is_none()) {
+        let stream = tasks::stream_of(id);
+        let shown = match command.name {
+            "authorize" => table_bound(cx, record, &stream),
+            "accept" => accept::acceptance(cx, record, &stream).ok().flatten().map(|b| (b.text, b.digest)),
+            _ => None,
+        };
+        if let Some((text, digest)) = shown {
+            let _ = writeln!(err, "{}", printable(&text));
+            options.seen = Some(digest);
+        }
+    }
+    let subject = [command.name, arg.unwrap_or_default()].join(" ");
+    let _ = write!(err, "{} ", cx.t("words.ask", &[("kind", subject.trim())]));
+    let mut line = String::new();
+    if std::io::stdin().lock().read_line(&mut line).is_ok_and(|n| n > 0) {
+        options.say = Some(line.trim_end_matches(['\n', '\r']).into());
+    }
+}
+
+/// What an authorization of `stream` binds, as `status` shows it, and its digest.
+fn table_bound(cx: &Cx, record: &Replay, stream: &str) -> Option<(String, String)> {
+    let states = crate::table::current(record).ok()?;
+    tasks::bound(cx, record, &states, stream).map(|b| (b.text, b.digest))
 }
 
 /// The tools and the language the installation's answers name, `assess`'s and `apply`'s alike (D-097 point 2).

@@ -29,9 +29,9 @@ Each takes `--say '<words>'`, your own words, recorded as written and signed wit
 | Command | What it does |
 | --- | --- |
 | `fabrewk adopt --say <words> [--widen <key>]…` | Adopts the project file as the policy in force. |
-| `fabrewk authorize <id> --seen <digest> --say <words> [--widen <key>]… [--run]` | Authorizes a task, or a stage and its tasks, as `status` showed it; with `--run`, runs it at once. |
+| `fabrewk authorize <id> [--seen <digest>] [--say <words>] [--widen <key>]… [--run]` | Authorizes a task, or a stage and its tasks, as `status` showed it; with `--run`, runs it at once. Inside the approved formula the integrator's agent makes it without `--say`. |
 | `fabrewk run <id> --say <words>` | Runs an authorized task, or a stage's next one, confined, round after round, to a verified task or a halt; finishes the integration of an accepted task. |
-| `fabrewk accept <task> --seen <digest> --say <words>` | Accepts a task's candidate as `status` showed it and integrates it. |
+| `fabrewk accept <task> [--seen <digest>] [--say <words>]` | Accepts a task's candidate as `status` showed it and integrates it; inside the approved formula, the integrator's agent accepts a verified task. |
 | `fabrewk reject <task> --say <words>` | Rejects a task, saying why. |
 | `fabrewk approve <proposal> --say <words>` | Approves a proposal, applying its edit to the alambique or the formula; `approve alambique` and `approve formula` approve that file as it stands. |
 | `fabrewk discard <proposal> --say <words>` | Discards a pending proposal, saying why. |

@@ -637,17 +637,22 @@ pub fn whole(text: &str) {
 /// is in both outputs with the catalogue's reason and next step in `lang`, and that a command to run parses (11.2
 /// rule 4). Gives the document's entry for the code.
 pub fn refused(fx: &Fx, args: &[&str], code: &str, exit: i32, lang: &str) -> Value {
-    refused_as(fx, args, code, exit, lang, false)
+    refused_as(fx, args, &[], code, exit, lang, false)
+}
+
+/// [`refused`] with `env` added to the environment, as inside an agent (formula 1b).
+pub fn refused_env(fx: &Fx, args: &[&str], env: &[(&str, &str)], code: &str, exit: i32, lang: &str) -> Value {
+    refused_as(fx, args, env, code, exit, lang, false)
 }
 
 /// [`refused`] for a write command whose Git failed (D-083, D-086 point 3): each of the two runs keeps, and writes
 /// only, Git's standard error and exit status in a `local/evidence/git-…/` directory of its own (`0700`, its files
 /// `0600`), which the refusal's detail names.
 pub fn refused_keeping_git(fx: &Fx, args: &[&str], code: &str, exit: i32, lang: &str) -> Value {
-    refused_as(fx, args, code, exit, lang, true)
+    refused_as(fx, args, &[], code, exit, lang, true)
 }
 
-fn refused_as(fx: &Fx, args: &[&str], code: &str, exit: i32, lang: &str, git: bool) -> Value {
+fn refused_as(fx: &Fx, args: &[&str], env: &[(&str, &str)], code: &str, exit: i32, lang: &str, git: bool) -> Value {
     // A write command's refusal is one its declaration lists, so its help and the reference name it (REQ-CLI-1).
     let command = fabrewk_core::cli::COMMANDS.iter().find(|c| Some(&c.name) == args.first());
     if let Some(c) = command.filter(|c| fabrewk_core::cli::writes(c)) {
@@ -655,8 +660,8 @@ fn refused_as(fx: &Fx, args: &[&str], code: &str, exit: i32, lang: &str, git: bo
         assert!(listed.iter().any(|r| r == code), "{} does not declare {code}", c.name);
     }
     let before = fx.snapshot();
-    let human = fx.run(args);
-    let json = fx.run(&[args, &["--json"]].concat());
+    let human = fx.run_env(args, env);
+    let json = fx.run_env(&[args, &["--json"]].concat(), env);
     let (mut before, mut after) = (before, fx.snapshot());
     if git {
         let store = fx.domain.join("local/evidence");

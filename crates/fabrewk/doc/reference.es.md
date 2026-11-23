@@ -104,7 +104,7 @@ Un maestro aplica el plan que imprimió assess, con las mismas opciones y sus pr
 - `--purpose <text>`: La respuesta del primer alambique: qué debe lograr el proyecto, escrita tal cual.
 - `--audience <text>`: La respuesta del primer alambique: para quién es el proyecto, escrita tal cual.
 - `--excluded <text>`: La respuesta del primer alambique: qué deja fuera el proyecto, escrita tal cual.
-- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.».
+- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden; un agente no da ninguna.
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
@@ -197,7 +197,7 @@ Rechazos
 
 Un maestro adopta el archivo del proyecto como la política vigente, nombrando cada ampliación que hace.
 
-- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.».
+- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden; un agente no da ninguna.
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--widen <key>`: Nombra una ampliación de autoridad que hace este movimiento, por su ruta de clave; una vez por cada una.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
@@ -328,13 +328,13 @@ Rechazos
 - `TOOL_FAILED`: Una herramienta externa falló; lo que imprimió se guarda como evidencia y nunca se muestra aquí.
 - `TOOL_MISSING`: Una herramienta que esto necesita no está en este equipo.
 
-## `fabrewk authorize <id> --seen <digest> --say <words> [--say-lang <tag>] [--widen <key>]… [--run] [--json]`
+## `fabrewk authorize <id> [--seen <digest>] --say <words> [--say-lang <tag>] [--widen <key>]… [--run] [--json]`
 
-Un maestro autoriza una tarea, o una etapa y sus tareas, tal como status las mostró, nombrando cada ampliación que hace.
+Un maestro, o un agente dentro de la fórmula aprobada, autoriza una tarea, o una etapa y sus tareas, tal como status las mostró; solo un maestro nombra una ampliación.
 
 - `<id>`: La tarea o la etapa, por su identificador (t-… o s-…).
-- `--seen <digest>`: El digest que status imprimió de lo que leíste; si el sujeto cambió desde entonces, el movimiento se niega.
-- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.».
+- `--seen <digest>`: El digest que status imprimió de lo que leíste; si el sujeto cambió desde entonces, el movimiento se niega. Si falta en una terminal, primero se muestra lo que el movimiento vincula.
+- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden; un agente no da ninguna.
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--widen <key>`: Nombra una ampliación de autoridad que hace este movimiento, por su ruta de clave; una vez por cada una.
 - `--run`: Inicia la ejecución en el mismo comando, después de la autorización.
@@ -352,6 +352,7 @@ Rechazos
 - `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
+- `BOUND_EXCEEDED`: El movimiento sale de lo que la fórmula aprobada deja hacer a un agente: no hay un corte en curso, o el movimiento pasa un límite de la fase del corte, que el detalle nombra.
 - `TASK_CHANGED`: La tarea, o el head de su flujo, cambió después de mostrarse.
 - `CHECK_DUPLICATE`: Una comprobación tiene dos definiciones distintas.
 - `PROTECTED_PATH`: Los archivos permitidos, o la copia del agente, alcanzan una ruta protegida (.git o .brewstillery).
@@ -388,13 +389,13 @@ Rechazos
 - `TOOL_FAILED`: Una herramienta externa falló; lo que imprimió se guarda como evidencia y nunca se muestra aquí.
 - `TOOL_MISSING`: Una herramienta que esto necesita no está en este equipo.
 
-## `fabrewk accept <task> --seen <digest> --say <words> [--say-lang <tag>] [--json]`
+## `fabrewk accept <task> [--seen <digest>] --say <words> [--say-lang <tag>] [--json]`
 
-Un maestro acepta el candidato de una tarea tal como lo mostró status, y Fabrewk lo integra en la rama del registro.
+Un maestro, o un agente dentro de la fórmula aprobada una vez verificada la tarea, acepta el candidato de una tarea tal como lo mostró status, y Fabrewk lo integra en la rama del registro.
 
 - `<task>`: La tarea, por su identificador (t-…).
-- `--seen <digest>`: El digest que status imprimió de lo que leíste; si el sujeto cambió desde entonces, el movimiento se niega.
-- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.».
+- `--seen <digest>`: El digest que status imprimió de lo que leíste; si el sujeto cambió desde entonces, el movimiento se niega. Si falta en una terminal, primero se muestra lo que el movimiento vincula.
+- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden; un agente no da ninguna.
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
@@ -410,6 +411,7 @@ Rechazos
 - `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
+- `BOUND_EXCEEDED`: El movimiento sale de lo que la fórmula aprobada deja hacer a un agente: no hay un corte en curso, o el movimiento pasa un límite de la fase del corte, que el detalle nombra.
 - `TASK_CHANGED`: La tarea, o el head de su flujo, cambió después de mostrarse.
 - `EVIDENCE_STALE`: La identidad de un check ya no coincide: cambió el árbol de producto del candidato, la definición del check, la política, la versión de una herramienta nombrada o la plataforma.
 - `ALAMBIQUE_UNAPPROVED`: El alambique no es el texto que un maestro aprobó por última vez: cambió a mano, o nunca se aprobó.
@@ -447,10 +449,10 @@ Rechazos
 
 ## `fabrewk reject <task> --say <words> [--say-lang <tag>] [--json]`
 
-Un maestro rechaza una tarea y dice por qué.
+Un maestro rechaza una tarea y dice por qué, o un agente dentro de la fórmula aprobada la rechaza.
 
 - `<task>`: La tarea, por su identificador (t-…).
-- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.».
+- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden; un agente no da ninguna.
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
@@ -466,6 +468,7 @@ Rechazos
 - `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
+- `BOUND_EXCEEDED`: El movimiento sale de lo que la fórmula aprobada deja hacer a un agente: no hay un corte en curso, o el movimiento pasa un límite de la fase del corte, que el detalle nombra.
 - `MERGE_IN_PROGRESS`: El candidato actual de la tarea está aceptado, y su integración puede estar a medias.
 - `RECORD_ABSENT`: Aquí no hay registro.
 - `INSTALLATION_INCOMPLETE`: Aquí empezó un apply que no terminó, así que ningún otro comando puede escribir hasta que termine.
@@ -495,10 +498,10 @@ Rechazos
 
 ## `fabrewk run <id> --say <words> [--say-lang <tag>] [--json]`
 
-Un maestro inicia la ejecución confinada de una tarea autorizada, o de la siguiente de una etapa, o termina la integración de una tarea aceptada.
+Un maestro, o un agente dentro de la fórmula aprobada, inicia la ejecución confinada de una tarea autorizada, o de la siguiente de una etapa, o termina la integración de una tarea aceptada.
 
 - `<id>`: La tarea o la etapa, por su identificador (t-… o s-…).
-- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.».
+- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden; un agente no da ninguna.
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
@@ -514,6 +517,7 @@ Rechazos
 - `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
+- `BOUND_EXCEEDED`: El movimiento sale de lo que la fórmula aprobada deja hacer a un agente: no hay un corte en curso, o el movimiento pasa un límite de la fase del corte, que el detalle nombra.
 - `DEPENDENCY_OPEN`: Una tarea de la que depende aún no está integrada.
 - `BASE_MOVED`: El producto en la punta de la rama del registro no es el que dejaron la base de la tarea o la última integración de sus dependencias.
 - `LOCK_HELD`: Otro comando de Fabrewk tiene el candado del registro de este repositorio, u otra tarea está en ejecución: un escritor y una ejecución a la vez.
@@ -721,7 +725,7 @@ Rechazos
 Un maestro descarta una propuesta pendiente, diciendo por qué.
 
 - `<proposal>`: La propuesta, por su identificador (p-…).
-- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.».
+- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden; un agente no da ninguna.
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
@@ -769,7 +773,7 @@ Rechazos
 Un maestro aprueba una propuesta, que aplica su edición y hace commit del alambique o de la fórmula solos, o aprueba el alambique o la fórmula como están, diciendo por qué.
 
 - `<proposal>`: Una propuesta, por su identificador (p-…), o la palabra alambique o formula.
-- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.».
+- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden; un agente no da ninguna.
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
@@ -822,10 +826,10 @@ Rechazos
 
 ## `fabrewk close <stage> --say <words> [--say-lang <tag>] [--json]`
 
-Un maestro cierra una etapa autorizada cuando todas sus tareas terminaron, cada fermento se barrió después de la última, el alambique es el aprobado por última vez y el registro está confirmado.
+Un maestro, o un agente dentro de la fórmula aprobada, cierra una etapa autorizada cuando todas sus tareas terminaron, cada fermento se barrió después de la última, el alambique es el aprobado por última vez y el registro está confirmado.
 
 - `<stage>`: La etapa, por su identificador (s-…).
-- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.».
+- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden; un agente no da ninguna.
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
@@ -841,6 +845,7 @@ Rechazos
 - `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
+- `BOUND_EXCEEDED`: El movimiento sale de lo que la fórmula aprobada deja hacer a un agente: no hay un corte en curso, o el movimiento pasa un límite de la fase del corte, que el detalle nombra.
 - `STAGE_OPEN_TASKS`: Una tarea de la etapa no ha terminado: no está ni integrada ni rechazada.
 - `SWEEP_MISSING`: El fermento de un mantenedor no se barrió después de que terminó la última tarea de la etapa.
 - `ALAMBIQUE_UNAPPROVED`: El alambique no es el texto que un maestro aprobó por última vez: cambió a mano, o nunca se aprobó.

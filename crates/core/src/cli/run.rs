@@ -305,7 +305,7 @@ pub(super) fn start(
     (policy, states): (&Policy, &BTreeMap<String, &'static str>),
     stream: &str,
     fresh: Option<&[String]>,
-    who: (Value, crate::record::Say),
+    who: &super::write::Mover,
 ) -> Result<(Draft, Then), Failed> {
     let m = table::find("task", "run-started").expect("the table holds run-started");
     let state = |n: &str| states.get(n).copied().unwrap_or("none");
@@ -339,9 +339,9 @@ pub(super) fn start(
         found => found.map_or(Value::Null, |(by, _)| by),
     };
     let payload = json!({"task": &stream["task-".len()..], "head": null, "authorization": authorization, "base": base});
-    let (actor, say) = who;
+    let (payload, actor, say) = (who.cite(payload), who.actor.clone(), who.say.clone());
     let policy = policy.digest.clone();
-    let draft = Draft { kind: "run-started".into(), actor, policy, instance: String::new(), say: Some(say), payload };
+    let draft = Draft { kind: "run-started".into(), actor, policy, instance: String::new(), say, payload };
     Ok((draft, Box::new(move |a, prepared| go(d, a, prepared))))
 }
 

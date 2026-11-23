@@ -22,6 +22,10 @@ use std::path::Path;
 /// base.
 const FORMULA_1A: [&str; 2] = ["FORMULA_CHANGED", "FORMULA_UNAPPROVED"];
 
+/// The guard the formula's subphase 1b adds (FORMULA.md, "1b. Autonomy inside the approved formula", point 3): an
+/// agent's move, which the six rows a person's move made before also take, stays inside the approved formula.
+const FORMULA_1B: &str = "BOUND_EXCEEDED";
+
 fn spec() -> String {
     fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.brewstillery/bootstrap/core-specification.md"))
         .unwrap()
@@ -81,7 +85,8 @@ fn req_task_1_the_table_is_section_4() {
         assert_eq!(ticks(c[3]), [m.to], "{row}");
         assert!(c[4].starts_with(m.who), "{row}");
         assert_eq!(c[4].contains("--say"), m.say, "{row}");
-        let names: Vec<&str> = m.guards.iter().map(|g| g.name).filter(|g| !FORMULA_1A.contains(g)).collect();
+        let names: Vec<&str> =
+            m.guards.iter().map(|g| g.name).filter(|g| !FORMULA_1A.contains(g) && *g != FORMULA_1B).collect();
         assert_eq!(guards(c[5]), names, "{row}");
     }
     // Formula 1a: FORMULA_UNAPPROVED stands right after ALAMBIQUE_UNAPPROVED in every row that has it, and only there;
@@ -102,7 +107,8 @@ fn req_task_1_the_table_is_section_4() {
     let close = table::find("stage", "stage-closed").unwrap();
     let req = &spec[spec.find("**REQ-TASK-6.**").unwrap() + "**REQ-TASK-6.**".len()..];
     let req = &req[..req.find("\n- **").unwrap()];
-    let close: Vec<&str> = close.guards.iter().map(|g| g.name).filter(|g| !FORMULA_1A.contains(g)).collect();
+    let close: Vec<&str> =
+        close.guards.iter().map(|g| g.name).filter(|g| !FORMULA_1A.contains(g) && *g != FORMULA_1B).collect();
     assert_eq!(close, guards(req));
     // Every subject's states, as section 4 names them.
     let states = |s: &str| table::states(s).into_iter().collect::<Vec<_>>();
@@ -123,7 +129,8 @@ fn req_sec_5_every_guard_is_a_code_or_a_requirement_and_has_a_label() {
         for g in &m.guards {
             let known = codes.contains(&format!("`{}`", g.name))
                 || spec.contains(&format!("**{}.**", g.name))
-                || FORMULA_1A.contains(&g.name);
+                || FORMULA_1A.contains(&g.name)
+                || g.name == FORMULA_1B;
             assert!(known, "{}: {} is neither a code nor a requirement", m.kinds[0], g.name);
         }
     }
@@ -140,14 +147,96 @@ fn req_sec_5_every_guard_is_a_code_or_a_requirement_and_has_a_label() {
             ("task-proposed", "PROTECTED_PATH"),
             ("task-proposed", "PROTECTED_PATH_WILDCARD"),
             ("task-authorized", "WORDS_COPIED"),
+            ("task-authorized", "BOUND_EXCEEDED"),
+            ("run-started", "BOUND_EXCEEDED"),
             ("run-started", "LOCK_HELD"),
             ("run-started", "REQ-RUN-2"),
             ("attempt-ended", "CREDENTIAL_SUSPECTED"),
+            ("task-accepted", "BOUND_EXCEEDED"),
+            ("task-rejected", "BOUND_EXCEEDED"),
             ("stage-proposed", "TASK_INVALID"),
             ("stage-proposed", "CHECK_DUPLICATE"),
             ("stage-authorized", "WORDS_COPIED"),
+            ("stage-authorized", "BOUND_EXCEEDED"),
+            ("stage-closed", "BOUND_EXCEEDED"),
         ]
     );
+}
+
+/// Formula 1b point 2: the moves an agent makes inside the approved formula are the six a person's signed move made,
+/// authorizing, running, accepting, rejecting and closing; each takes `BOUND_EXCEEDED`, a cooperative guard, since the
+/// agent's move is unsigned and the replay cannot read every approved text's bounds. The rest stay a person's.
+#[test]
+fn formula_1b_2_the_moves_an_agent_makes_inside_the_formula() {
+    let agents: Vec<&str> = table::moves().iter().filter(|m| m.formula).map(|m| m.kinds[0]).collect();
+    assert_eq!(
+        agents,
+        ["task-authorized", "run-started", "task-accepted", "task-rejected", "stage-authorized", "stage-closed"]
+    );
+    for m in table::moves() {
+        let bound = m.guards.iter().find(|g| g.name == "BOUND_EXCEEDED");
+        assert_eq!(bound.map(|g| g.control), m.formula.then_some(Control::Cooperative), "{:?}", m.kinds);
+        assert!(!m.formula || (m.who == "maestro" && m.say), "{:?}", m.kinds);
+    }
+}
+
+/// Formula 1b point 1: a task's allowed pattern is inside a phase's when every path it matches, the phase's matches
+/// too; the decision never admits a pattern wider than the bound, and takes the plain cases.
+#[test]
+fn formula_1b_1_a_pattern_within_a_bound() {
+    let within = |p: &str, q: &str| task::within(&task::pattern(p).unwrap(), &task::pattern(q).unwrap());
+    for (p, q) in [
+        ("src/**", "src/**"),
+        ("src/a.rs", "src/**"),
+        ("src/*.rs", "src/**"),
+        ("src/core/**", "src/**"),
+        ("src/a.rs", "src/*.rs"),
+        ("src/x", "*/x"),
+        ("src/**", "**"),
+        ("src/?", "src/*"),
+        ("docs/en/*.md", "docs/**/*.md"),
+    ] {
+        assert!(within(p, q), "{p} within {q}");
+    }
+    for (p, q) in [
+        ("docs/**", "src/**"),
+        ("src/**", "src/*"),
+        ("src/**", "src/*.rs"),
+        ("src/*", "src/*.rs"),
+        ("**", "src/**"),
+        ("src", "src/**/x"),
+        ("src/a?", "src/a*"),
+    ] {
+        assert!(!within(p, q), "{p} not within {q}");
+    }
+}
+
+fn segment() -> impl Strategy<Value = String> {
+    prop_oneof![
+        Just("a".to_owned()),
+        Just("b".to_owned()),
+        Just("*".to_owned()),
+        Just("?".to_owned()),
+        Just("**".to_owned()),
+        Just("a*".to_owned()),
+        Just("*b".to_owned())
+    ]
+}
+
+proptest! {
+    /// Never wider than the bound: whenever `within` admits a pattern, every path it matches the bound matches too.
+    #[test]
+    fn formula_1b_1_within_never_admits_a_path_the_bound_does_not_match(
+        p in prop::collection::vec(segment(), 1..4),
+        q in prop::collection::vec(segment(), 1..4),
+        path in prop::collection::vec(prop_oneof![Just("a"), Just("b"), Just("ab"), Just("ba"), Just("x")], 1..5),
+    ) {
+        let (p, q): (Vec<&str>, Vec<&str>) = (p.iter().map(String::as_str).collect(), q.iter().map(String::as_str).collect());
+        let path = path.join("/");
+        if task::within(&p, &q) && task::matches(&p, &path, &mut 0) {
+            prop_assert!(task::matches(&q, &path, &mut 0), "{p:?} within {q:?}, and {path} matches only the first");
+        }
+    }
 }
 
 #[test]

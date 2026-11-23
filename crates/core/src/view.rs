@@ -80,9 +80,14 @@ pub(crate) fn tasks_of<'a>(record: &'a Replay, id: &str) -> Vec<(&'a String, &'a
 /// The decisions that wait, in the order of the streams: the stage to authorize or close, the tasks to authorize, run,
 /// retry or accept, the proposals to approve, the sweeps a stage needs before it closes (REQ-VIEW-1, PD-33), and the
 /// audit of a cut of the formula the integrator reported (formula 1a point 5), which the maestro makes in the chat or
-/// in their fermento.
+/// in their fermento. While a cut is in progress the integrator makes the stages' and the tasks' moves (formula 1b
+/// point 2), but for a task halted with no progress, whose alternatives are the maestro's.
 pub fn waits(record: &Replay) -> Vec<Wait> {
     let states = table::current(record).unwrap_or_default();
+    let mover = match alambique::cut(record) {
+        Some(e) if e.value["payload"]["reported"] == false => Who::Integrator,
+        _ => Who::Maestro,
+    };
     let state = |n: &str| states.get(n).copied().unwrap_or_default();
     let aliases: Vec<String> = settings::in_force(record)
         .ok()
@@ -99,7 +104,7 @@ pub fn waits(record: &Replay) -> Vec<Wait> {
         let last = events.last().map(at).unwrap_or_default();
         match stream_kind(name) {
             Some(StreamKind::Stage) => match state(name) {
-                "proposed" => wait(Who::Maestro, "stage-authorize", id, last, String::new(), &[cmd("status", id)]),
+                "proposed" => wait(mover, "stage-authorize", id, last, String::new(), &[cmd("status", id)]),
                 "authorized" => {
                     let tasks = tasks_of(record, id);
                     if tasks.iter().any(|(n, _)| !terminal(state(n))) {
@@ -120,7 +125,7 @@ pub fn waits(record: &Replay) -> Vec<Wait> {
                         // The sweeps that first saw every task's end, not later ones: the wait is already open.
                         let swept = aliases.iter().filter_map(|a| fermento::first_complete(record, a, &names)).map(at);
                         let since = swept.chain([ended]).max().unwrap_or_default();
-                        wait(Who::Maestro, "stage-close", id, since, String::new(), &[cmd("close", id)]);
+                        wait(mover, "stage-close", id, since, String::new(), &[cmd("close", id)]);
                     }
                 }
                 _ => {}
@@ -132,29 +137,23 @@ pub fn waits(record: &Replay) -> Vec<Wait> {
                 let status = cmd("status", id);
                 match state(name) {
                     "proposed" if state(&stage) == "authorized" => {
-                        wait(Who::Maestro, "task-authorize", id, last, String::new(), &[status])
+                        wait(mover, "task-authorize", id, last, String::new(), &[status])
                     }
                     "authorized" => {
                         let since = opened.map(at).into_iter().chain([last]).max().unwrap_or_default();
-                        wait(
-                            Who::Maestro,
-                            "task-run",
-                            id,
-                            since,
-                            String::new(),
-                            &[status, cmd("run", id), cmd("reject", id)],
-                        )
+                        wait(mover, "task-run", id, since, String::new(), &[status, cmd("run", id), cmd("reject", id)])
                     }
                     s @ ("halted" | "verified") => {
                         let halt = events.iter().rev().find(|e| e.kind == "task-halted");
                         let code = halt.map(|e| text(e, "code")).filter(|_| s == "halted").unwrap_or_default();
                         let what = if s == "halted" { "task-halted" } else { "task-verified" };
-                        wait(Who::Maestro, what, id, last, code.to_owned(), &[status, cmd("reject", id)])
+                        let who = if code == "NO_PROGRESS" { Who::Maestro } else { mover };
+                        wait(who, what, id, last, code.to_owned(), &[status, cmd("reject", id)])
                     }
                     // An accepted task waits only when its integration failed (REQ-GATE-8).
                     "accepted" if events.last().is_some_and(|e| e.kind == "merge-failed") => {
                         let code = text(events.last().expect("a failed integration"), "code").to_owned();
-                        wait(Who::Maestro, "task-merge", id, last, code, &[status, cmd("run", id)])
+                        wait(mover, "task-merge", id, last, code, &[status, cmd("run", id)])
                     }
                     _ => {}
                 }

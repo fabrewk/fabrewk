@@ -14,6 +14,7 @@ use crate::record::{Draft, Head, Prepared, Publication, Replay, Repo, Say, Sessi
 use crate::settings::{self, Policy, Val};
 use crate::{alambique, fermento, view};
 use crate::{domain, machine};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// The core's own marker: the environment of a process an extension runs (REQ-SEC-7).
@@ -97,6 +98,144 @@ pub(super) fn person(cx: &Cx, policy: &Policy, kind: &str) -> Result<(String, se
     let signer = GitSigner { key, tmp: cx.domain.join("local/tmp/signing-key.pub") };
     let actor = identity::actor(&policy.settings, &alias, &signer, kind)?;
     Ok((alias, actor, signer))
+}
+
+/// Who makes a move the approved formula delegates (formula 1b point 2): the person, signed, with their words; or the
+/// agent, unsigned, with none, whose payload cites the formula's approval and the cut in progress, and whose move stays
+/// within the bounds of that cut's phase.
+pub(super) struct Mover {
+    pub actor: Value,
+    pub say: Option<Say>,
+    pub signer: Option<GitSigner>,
+    pub inside: Option<Inside>,
+}
+
+/// An agent's move inside the formula: what it cites, the bounds of the cut's phase, that phase and the formula's cuts.
+pub(super) struct Inside {
+    pub cites: Value,
+    pub bounds: alambique::Bounds,
+    pub phase: String,
+    pub cuts: Vec<alambique::Cut>,
+}
+
+/// Who may make a move the formula delegates, before the command reads anything (formula 1b point 2): no extension
+/// (`AGENT_ENVIRONMENT`), and an agent, whose marker gives its tool, without `--say` or `--widen`, which are a person's
+/// (`AGENT_ENVIRONMENT`); `None` for a person.
+pub(super) fn delegated(cx: &Cx, options: &Options) -> Result<Option<&'static crate::adapter::Adapter>, Error> {
+    if std::env::var_os(EXTENSION_MARKER).is_some() {
+        return not_an_agent(cx).map(|()| None);
+    }
+    let agent = cx.adapters.iter().copied().find(|a| a.markers.iter().any(|m| std::env::var_os(m).is_some()));
+    if agent.is_some() && (options.say.is_some() || !options.widen.is_empty()) {
+        let why = "--say and --widen are a person's; an agent moves inside the approved formula without them";
+        return Err(refuse(Code::AgentEnvironment, None, why));
+    }
+    Ok(agent)
+}
+
+/// The mover of `kind` ([`delegated`]): the agent, with the formula as last approved (`FORMULA_UNAPPROVED`), a cut of it
+/// in progress and its phase's bounds read (`BOUND_EXCEEDED`); or the person ([`person`], [`words`]).
+pub(super) fn mover(cx: &Cx, record: &Replay, policy: &Policy, kind: &str, options: &Options) -> Result<Mover, Failed> {
+    let Some(a) = delegated(cx, options)? else {
+        let (alias, actor, signer) = person(cx, policy, kind)?;
+        let say = Some(words(cx, policy, &alias, options)?);
+        return Ok(Mover { actor, say, signer: Some(signer), inside: None });
+    };
+    let bound = |why: String| refuse(Code::BoundExceeded, None, why);
+    alambique::check(record, &cx.domain, &alambique::FORMULA)?;
+    let cut = alambique::cut(record).map(|e| &e.value["payload"]).filter(|p| p["reported"] == false);
+    let id = cut.and_then(|p| p["cut"].as_str()).ok_or_else(|| bound("no cut of the formula is in progress".into()))?;
+    let text = alambique::read(&cx.domain, &alambique::FORMULA)?.unwrap_or_default();
+    let text = String::from_utf8_lossy(&text);
+    let cuts = alambique::cuts(&text);
+    let phase = cuts.iter().find(|c| c.id == id).map(|c| c.phase.clone());
+    let phase = phase.ok_or_else(|| bound(format!("the cut {id} in progress is no cut of the approved formula")))?;
+    let bounds = alambique::bounds(&text, &phase).map_err(|why| bound(format!("{phase}: {why}")))?;
+    let approval = record.streams[alambique::FORMULA.stream].iter().rfind(|e| e.kind != "cut-recorded");
+    let approval = approval.expect("an approved formula has an approval");
+    let cites = json!({"seq": approval.seq, "digest": approval.digest, "cut": id});
+    let tool = a.program.adapter.unwrap_or(a.program.executable);
+    let actor =
+        json!({"kind": "agent", "tool": tool, "provider": a.provider, "modelRequested": null, "modelObserved": null});
+    Ok(Mover { actor, say: None, signer: None, inside: Some(Inside { cites, bounds, phase, cuts }) })
+}
+
+impl Mover {
+    /// The agent's citation put in `payload`; nothing for a person's move.
+    pub fn cite(&self, mut payload: Value) -> Value {
+        if let Some(i) = &self.inside {
+            payload["formula"] = i.cites.clone();
+        }
+        payload
+    }
+
+    /// Formula 1b points 1 and 3, for an agent (`BOUND_EXCEEDED`, naming the bound): each of `tasks` with its allowed
+    /// files inside the phase's paths, its profiles among its build and review profiles, their models' providers among
+    /// its providers and its checks among its checks; with `stage`, a stage that defines no check of its own, and whose
+    /// budget, with those of the stages agents authorized in the same phase, stays within the phase's.
+    pub fn within(
+        &self,
+        record: &Replay,
+        policy: &Policy,
+        tasks: &[&Value],
+        stage: Option<&Value>,
+    ) -> Result<(), Failed> {
+        let Some(i) = &self.inside else { return Ok(()) };
+        let bound = |why: String| -> Failed { refuse(Code::BoundExceeded, None, why).into() };
+        let list = |k: &str| i.bounds.get(k).map(Vec::as_slice).unwrap_or_default();
+        let has = |k: &str, v: &str| list(k).iter().any(|x| x == v);
+        let eff = settings::effective(policy, None, None, &[], &[])?;
+        let text = |k: String| crate::detect::text(&eff, &k).unwrap_or_default().to_owned();
+        for p in tasks {
+            for a in p["allowed"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                let segs = crate::task::pattern(a)?;
+                let inside = |q: &String| crate::task::pattern(q).is_ok_and(|q| crate::task::within(&segs, &q));
+                if !list("paths").iter().any(inside) {
+                    return Err(bound(format!("paths: {a} is not inside the phase's ({})", list("paths").join(", "))));
+                }
+            }
+            for role in ["build", "review"] {
+                let profile = p["profiles"][role].as_str().unwrap_or_default();
+                let provider = text(format!("models.{}.provider", text(format!("profiles.{profile}.model"))));
+                if !has(role, profile) {
+                    return Err(bound(format!("{role}: the profile {profile} is none of the phase's")));
+                }
+                if !has("providers", &provider) {
+                    return Err(bound(format!("providers: {profile}'s, {provider}, is none of the phase's")));
+                }
+            }
+            let checks = p["checks"].as_array().into_iter().flatten().filter_map(Value::as_str);
+            if let Some(c) = checks.into_iter().find(|c| !has("checks", c)) {
+                return Err(bound(format!("checks: {c} is none of the phase's")));
+            }
+        }
+        let Some(stage) = stage else { return Ok(()) };
+        if let Some(name) = stage["checks"].as_object().and_then(|c| c.keys().next()) {
+            return Err(bound(format!("checks: the stage defines {name}; a phase's checks are the project file's")));
+        }
+        // The budgets of the stages an agent authorized in this phase, by the cut each authorization cites.
+        let same = |cut: &Value| i.cuts.iter().any(|c| cut == c.id.as_str() && c.phase == i.phase);
+        let stages = record.streams.iter().filter(|(n, _)| n.starts_with("stage-"));
+        let authorized =
+            |e: &crate::record::Event| e.kind == "stage-authorized" && same(&e.value["payload"]["formula"]["cut"]);
+        let theirs: Vec<&Value> =
+            stages.filter(|(_, e)| e.iter().any(authorized)).map(|(_, e)| &e[0].value["payload"]["budget"]).collect();
+        for k in ["dispatches", "minutes", "tokens"] {
+            let limit = list(k).first().and_then(|n| n.parse::<u64>().ok());
+            let spent: u64 = theirs.iter().filter_map(|b| b[k].as_u64()).sum();
+            match (limit, stage["budget"][k].as_u64()) {
+                (None, _) if k == "tokens" => {}
+                (None, _) => return Err(bound(format!("{k}: the phase declares none"))),
+                (Some(_), None) => return Err(bound(format!("{k}: the stage's budget sets none, the phase's one"))),
+                (Some(l), Some(m)) if spent.saturating_add(m) > l => {
+                    let why = format!("{k}: the stages agents authorized in the phase take {spent}; {m} more pass {l}");
+                    return Err(bound(why));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
 }
 
 /// The person's words (REQ-TASK-4): given, valid UTF-8 and not empty after trimming (`WORDS_MISSING`), and not an

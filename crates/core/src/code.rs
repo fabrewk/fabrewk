@@ -17,6 +17,7 @@ pub enum Code {
     AttemptReplaced,
     BaseMoved,
     BootstrapChanged,
+    BoundExceeded,
     BudgetExhausted,
     CheckDuplicate,
     CheckUnknown,

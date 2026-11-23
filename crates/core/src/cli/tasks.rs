@@ -216,16 +216,30 @@ fn authorize_plan(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Resu
     let allowed = |p: &Value| -> Vec<String> {
         p["allowed"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
     };
-    let (mut who, mut say, mut effs) = (None, None, Vec::new());
+    let (mut who, mut effs) = (None, Vec::new());
     table::evaluate(m, |g| -> Result<(), Failed> {
         match g.name {
-            "ROLE_FORBIDDEN" => who = Some(write::person(cx, &policy, &kind)?),
-            "WORDS_MISSING" => {
-                say = Some(write::words(cx, &policy, &who.as_ref().expect("ROLE_FORBIDDEN first").0, options)?)
+            // The person, with their words, or the agent inside the formula (formula 1b point 2).
+            "ROLE_FORBIDDEN" => who = Some(write::mover(cx, record, &policy, &kind, options)?),
+            "BOUND_EXCEEDED" => {
+                let who = who.as_ref().expect("ROLE_FORBIDDEN first");
+                let stage = (subject == "stage").then_some(stage_payload);
+                who.within(record, &policy, &payloads, stage)?;
+                // Two retries without progress bring the maestro alternatives (FORMULA.md, "Acceptance").
+                let stuck = |e: &Event| e.kind == "task-halted" && e.value["payload"]["code"] == "NO_PROGRESS";
+                let last = |e: &Vec<Event>| e.iter().rfind(|e| e.kind == "task-halted").is_some_and(stuck);
+                let halted = |(n, e): &&Stream| states.get(*n) == Some(&"halted") && last(e);
+                if let Some((n, _)) = b.tasks.iter().find(halted).filter(|_| who.inside.is_some()) {
+                    let why = format!("progress: {} halted with no progress; the maestro chooses what next", &n[5..]);
+                    return Err(refuse(Code::BoundExceeded, None, why).into());
+                }
             }
             "TASK_CHANGED" if options.seen.as_deref() != Some(b.digest.as_str()) => {
                 // The digest of what is shown now is not printed here: the person reads it with what it binds.
-                let why = format!("what status {id} shows now is not what --seen names; read it again");
+                let why = match options.seen {
+                    Some(_) => format!("what status {id} shows now is not what --seen names; read it again"),
+                    None => format!("no --seen names what status {id} shows, and no terminal showed it"),
+                };
                 return Err(refuse(Code::TaskChanged, None, why).into());
             }
             "CHECK_DUPLICATE" => {
@@ -270,14 +284,13 @@ fn authorize_plan(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Resu
             let mut after = states.clone();
             after.extend(b.tasks.iter().map(|(n, _)| ((*n).clone(), "authorized")));
             let next = if subject == "task" { stream.clone() } else { first_to_run(record, &after, &stage[6..])? };
-            let (_, actor, _) = who.as_ref().expect("ROLE_FORBIDDEN is a guard of every authorization");
-            let who = (actor.clone(), say.clone().expect("WORDS_MISSING is a guard of every authorization"));
+            let who = who.as_ref().expect("ROLE_FORBIDDEN is a guard of every authorization");
             // A stage's authorization may bind other tasks than the one it runs, which relies on its own (P9E-3).
             let fresh = b.tasks.iter().any(|(n, _)| **n == next).then_some(options.widen.as_slice());
             Some((next.clone(), super::run::start(cx, record, (&policy, &after), &next, fresh, who)?))
         }
     };
-    let (_, actor, signer) = who.expect("ROLE_FORBIDDEN is a guard of every authorization");
+    let who = who.expect("ROLE_FORBIDDEN is a guard of every authorization");
     let mut widened: Vec<String> = effs.iter().flat_map(|e| e.widened.clone()).collect();
     // A reviewer of the builder's provider where the policy requires another is a widening no layer makes: named, it
     // is recorded, and lets the task continue with the limitation recorded (REQ-GATE-4).
@@ -297,7 +310,9 @@ fn authorize_plan(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Resu
     };
     payload["shown"] = json!(b.digest);
     payload["widened"] = json!(widened);
-    let draft = Draft { kind, actor, policy: policy.digest.clone(), instance: String::new(), say, payload };
+    let payload = who.cite(payload);
+    let (actor, say, policy) = (who.actor, who.say, policy.digest.clone());
+    let draft = Draft { kind, actor, policy, instance: String::new(), say, payload };
     let goal = |e: &[Event]| e[0].value["payload"]["goal"].as_str().unwrap_or_default().to_owned();
     let out = Authorized {
         subject,
@@ -310,12 +325,12 @@ fn authorize_plan(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Resu
         events.push((next, started));
         then
     });
-    Ok(Plan { events, signer: Some(signer), sealed: false, view: None, alambique: None, then, out })
+    Ok(Plan { events, signer: who.signer, sealed: false, view: None, alambique: None, then, out })
 }
 
 /// `fabrewk authorize <stage|task> --seen <digest> --say <words> [--widen <key>]… [--run]`.
 pub(super) fn authorize(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed> {
-    write::not_an_agent(cx)?;
+    write::delegated(cx, options)?;
     let (a, written) = write::run(cx, |record| authorize_plan(cx, id, options, record))?;
     let mut text = cx.t(&format!("authorize.{}", a.subject), &[("id", &a.id)]) + "\n";
     for (tid, goal) in &a.tasks {
@@ -344,13 +359,12 @@ pub(super) fn authorize(cx: &Cx, id: &str, options: &Options) -> Result<Out, Fai
 /// the task's last candidate on record with the record branch at that candidate (REQ-GATE-8). The event binds the task
 /// and its stream's head, as an authorization does, and says where the branch is (D-068 point 3).
 pub(super) fn reject(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed> {
-    write::not_an_agent(cx)?;
+    write::delegated(cx, options)?;
     let plan = |record: &Replay| -> Result<Plan<(String, Option<String>, bool)>, Failed> {
         let policy = write::state(cx, record)?.policy;
         let (_, stream) = resolve(record, id, false, "reject")?;
         let m = table::step("task", table::current(record)?.get(&stream).copied(), "task-rejected")?;
-        let (alias, actor, signer) = write::person(cx, &policy, "task-rejected")?;
-        let say = Some(write::words(cx, &policy, &alias, options)?);
+        let who = write::mover(cx, record, &policy, "task-rejected", options)?;
         let events = &record.streams[&stream];
         let at = |kind: &str| events.iter().rposition(|e| e.kind == kind);
         let located = super::accept::located(cx, events)?;
@@ -364,18 +378,19 @@ pub(super) fn reject(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed
             _ => Ok(()),
         })?;
         let payload = json!({"task": &stream[5..], "head": head(events), "candidate": candidate, "atCandidate": there});
+        let payload = who.cite(payload);
         let draft = Draft {
             kind: "task-rejected".into(),
-            actor,
+            actor: who.actor,
             policy: policy.digest.clone(),
             instance: String::new(),
-            say,
+            say: who.say,
             payload,
         };
         Ok(Plan {
             out: (stream[5..].to_owned(), candidate, there),
             events: vec![(stream, draft)],
-            signer: Some(signer),
+            signer: who.signer,
             sealed: false,
             view: None,
             alambique: None,
@@ -396,7 +411,7 @@ pub(super) fn reject(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed
 /// `fabrewk run <task|stage> --say <words>` (D-053 point 4, D-062 point 2; part 9e): the move, or a stage's first
 /// task that may start a run, the person and their words, then the run's guards and the run itself (`super::run`).
 pub(super) fn run(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed> {
-    write::not_an_agent(cx)?;
+    write::delegated(cx, options)?;
     let plan = |record: &Replay| -> Result<Plan<()>, Failed> {
         let policy = write::state(cx, record)?.policy;
         let (subject, stream) = resolve(record, id, true, "run")?;
@@ -409,11 +424,11 @@ pub(super) fn run(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed> {
             "task" => table::step("task", states.get(&stream).copied(), "run-started").map(|_| stream)?,
             _ => first_to_run(record, &states, &stream["stage-".len()..])?,
         };
-        let (alias, actor, signer) = write::person(cx, &policy, "run-started")?;
-        let say = write::words(cx, &policy, &alias, options)?;
-        let (draft, then) = super::run::start(cx, record, (&policy, &states), &task, None, (actor, say))?;
+        let who = write::mover(cx, record, &policy, "run-started", options)?;
+        who.within(record, &policy, &[&record.streams[&task][0].value["payload"]], None)?;
+        let (draft, then) = super::run::start(cx, record, (&policy, &states), &task, None, &who)?;
         let events = vec![(task, draft)];
-        Ok(Plan { events, signer: Some(signer), sealed: false, view: None, alambique: None, then: Some(then), out: () })
+        Ok(Plan { events, signer: who.signer, sealed: false, view: None, alambique: None, then: Some(then), out: () })
     };
     let ((), written) = write::run(cx, plan)?;
     if written.ran["integration"] == true {
