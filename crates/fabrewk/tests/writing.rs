@@ -823,6 +823,14 @@ fn a_signing_key_is_never_read_from_a_domain_or_a_pipe() {
     std::os::unix::fs::symlink(fx.domain.join("xel/uncited-key"), &alias).unwrap();
     fx.git(&["config", "user.signingkey", fx.keys.join("alias.pub").to_str().unwrap()]);
     refused(&fx, &["adopt", "--say", SAY], "ROLE_FORBIDDEN", 1, "en");
+    // The same, the link's target not named `.pub` (F1D-4): the private key beside the name given is checked whatever
+    // file the name turns out to be.
+    fs::copy(fx.keys.join("xel.pub"), fx.keys.join("public-material")).unwrap();
+    std::os::unix::fs::symlink(fx.keys.join("public-material"), fx.keys.join("beta.pub")).unwrap();
+    std::os::unix::fs::symlink(fx.keys.join("xel.pub"), fx.keys.join("beta.pub.pub")).unwrap();
+    std::os::unix::fs::symlink(fx.domain.join("xel/uncited-key"), fx.keys.join("beta")).unwrap();
+    fx.git(&["config", "user.signingkey", fx.keys.join("beta.pub").to_str().unwrap()]);
+    refused(&fx, &["adopt", "--say", SAY], "ROLE_FORBIDDEN", 1, "en");
     // A pipe as the key, with its public key beside it: refused at once, never opened.
     fs::remove_file(&outside).unwrap();
     fx.program("mkfifo", &[outside.to_str().unwrap()]);

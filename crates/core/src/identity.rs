@@ -194,8 +194,22 @@ pub fn key_named(root: &Path, named: String) -> Option<GitKey> {
     let inside = |p: &Path| crate::code::in_domain(p, root);
     let acceptable = |p: &Path| !inside(p) && std::fs::metadata(p).is_ok_and(|m| m.is_file());
     let absent = |p: &Path| std::fs::symlink_metadata(p).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
-    let public_in = |p: &Path| {
-        acceptable(p).then(|| std::fs::read_to_string(p).ok()).flatten().filter(|t| key_blob(t.trim()).is_some())
+    // A file is read whole only once its first bytes begin a public key's line, an algorithm's name and a space: of a
+    // private key, only the first bytes of its armor are read, never its body (formula 1d point 2, F1D-5).
+    let public_in = |p: &Path| -> Option<String> {
+        use std::io::Read;
+        let mut file = acceptable(p).then(|| std::fs::File::open(p).ok()).flatten()?;
+        let mut head = Vec::new();
+        file.by_ref().take(64).read_to_end(&mut head).ok()?;
+        let name = head.iter().position(|b| *b == b' ').filter(|n| *n > 0)?;
+        let algorithm = &head[..name];
+        if !algorithm[0].is_ascii_alphabetic()
+            || !algorithm.iter().all(|b| b.is_ascii_alphanumeric() || b"@.-".contains(b))
+        {
+            return None;
+        }
+        file.read_to_end(&mut head).ok()?;
+        String::from_utf8(head).ok().filter(|t| key_blob(t.trim()).is_some())
     };
     let path = root.join(&named);
     let with_pub = |p: &Path| {
@@ -203,20 +217,17 @@ pub fn key_named(root: &Path, named: String) -> Option<GitKey> {
         s.push(".pub");
         std::path::PathBuf::from(s)
     };
-    // Which file it is goes by its name, or its link's target's, never by its content: a file not named `.pub` is a
-    // private key's, which is never opened (formula 1d point 2, F1D-1).
+    // The private key `ssh-keygen` takes beside a name ending in `.pub` must be acceptable too, or absent (in the
+    // agent), whichever file the name turns out to be (P7D3A-4, F1D-3, F1D-4).
+    let beside = path.to_str().and_then(|p| p.strip_suffix(".pub")).map(Path::new);
+    if beside.is_some_and(|p| !absent(p) && !acceptable(p)) {
+        return None;
+    }
+    // A file named `.pub`, or reached through a link whose target is, may be the public key; any other is a private
+    // key's, never opened, whose public key is beside it (F1D-1).
     let real = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
-    let public = match real.to_str().is_some_and(|p| p.ends_with(".pub")) {
-        // The public key file: the private key `ssh-keygen` takes beside the name given, if there is one, must be
-        // acceptable too, or absent (in the agent) (F1D-3).
-        true => {
-            let private = path.to_str().and_then(|p| p.strip_suffix(".pub")).map(Path::new);
-            if private.is_some_and(|p| !absent(p) && !acceptable(p)) {
-                return None;
-            }
-            public_in(&path)?
-        }
-        // The private key file, acceptable, with its public key beside it.
+    let public = match beside.is_some() || real.to_str().is_some_and(|p| p.ends_with(".pub")) {
+        true => public_in(&path)?,
         false if acceptable(&path) => public_in(&with_pub(&path))?,
         false => return None,
     };
@@ -259,7 +270,13 @@ impl Sign for GitSigner {
                 self.tmp.clone()
             }
         };
-        let signed = record::sign_with(&file, bytes, self.agent);
+        // A literal's private key is in the agent: its temporary file has none beside it to fall back on (F1D-6).
+        let only = match (self.agent, written) {
+            (true, _) => Some(crate::code::Code::SignatureUnconfirmed),
+            (false, true) => Some(crate::code::Code::ToolFailed),
+            (false, false) => None,
+        };
+        let signed = record::sign_with(&file, bytes, only);
         if written {
             let _ = std::fs::remove_file(&self.tmp);
             // The directory too, when this made it: a refused command leaves the domain as it was (P7D3A-1).

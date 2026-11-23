@@ -216,6 +216,61 @@ fn formula_1d_1_3_each_move_carried_by_an_agent_is_recorded_once_confirmed_and_r
     assert!(ran.stdout.contains("xel (maestro), llevado por un agente (claude-code)"), "{ran:?}");
 }
 
+/// `args` run under strace, its opens and reads followed, with `env` added; its output and the trace.
+fn traced(fx: &Fx, args: &[&str], env: &[(&str, &str)]) -> (std::process::Output, String) {
+    let trace = fx.root.parent().unwrap().join("trace");
+    let mut c = Command::new("strace");
+    isolate(&mut c, &fx.home, None);
+    c.envs(env.iter().copied());
+    c.args(["-f", "-qq", "-e", "trace=execve,open,openat,openat2,read,close", "-o"]);
+    c.arg(&trace).arg(env!("CARGO_BIN_EXE_fabrewk"));
+    let out = c.args(args).current_dir(&fx.root).output().expect("strace is needed");
+    (out, fs::read_to_string(trace).unwrap())
+}
+
+/// The most bytes one read took from `file` while open, in a trace of [`traced`].
+fn read_of(trace: &str, file: &Path) -> usize {
+    let named = format!("\"{}\"", file.display());
+    let (mut fd, mut most) = (None, 0);
+    for line in trace.lines() {
+        let call = line.split_once(' ').map_or(line, |x| x.1);
+        let result = call.rsplit_once("= ").and_then(|x| x.1.split(' ').next()?.parse::<i64>().ok());
+        match fd {
+            None if call.starts_with("openat(") && call.contains(&named) => fd = result.filter(|r| *r >= 0),
+            Some(n) if call.starts_with(&format!("read({n},")) => most = most.max(result.unwrap_or(0) as usize),
+            Some(n) if call.starts_with(&format!("close({n})")) => fd = None,
+            _ => {}
+        }
+    }
+    most
+}
+
+/// F1D-5: a file named `.pub` that holds a private key is read no further than the first bytes of its armor, and the
+/// move is refused: no public key is named. F1D-6: a `key::` literal is signed by the SSH agent alone, even in the
+/// terminal, so a private key put beside its temporary public key is never taken.
+#[test]
+fn formula_1d_2_no_private_key_body_is_read_and_a_literal_signs_through_the_agent() {
+    let fx = Fx::new("d1-bodies", "published");
+    fs::write(fx.domain.join("FORMULA.md"), FORMULA).unwrap();
+    let secret = fx.keys.join("secret.pub");
+    fs::copy(fx.keys.join("xel"), &secret).unwrap();
+    fs::copy(fx.keys.join("xel.pub"), fx.keys.join("secret.pub.pub")).unwrap();
+    fx.git(&["config", "user.signingkey", secret.to_str().unwrap()]);
+    let (out, text) = traced(&fx, &["approve", "formula", "--say", SAY], &[AGENT]);
+    assert!(!out.status.success() && String::from_utf8_lossy(&out.stderr).contains("ROLE_FORBIDDEN"), "{out:?}");
+    let most = read_of(&text, &secret);
+    assert!((1..=64).contains(&most), "a read took {most} bytes of the private key named .pub");
+    // The literal, with the maestro's private key beside the temporary file it is written to.
+    let literal = format!("key::{}", fs::read_to_string(fx.keys.join("xel.pub")).unwrap().trim());
+    fx.git(&["config", "user.signingkey", &literal]);
+    fs::create_dir_all(fx.domain.join("local/tmp")).unwrap();
+    fs::copy(fx.keys.join("xel"), fx.domain.join("local/tmp/signing-key")).unwrap();
+    refused(&fx, &["approve", "formula", "--say", SAY], "TOOL_FAILED", 1, "es");
+    let yes = SshAgent::start(&fx, true, Some(&fx.keys.join("xel")));
+    ok(&fx.run_env(&["approve", "formula", "--say", SAY], &[("SSH_AUTH_SOCK", &yes.sock())]));
+    assert_eq!(yes.asked(), 1, "the SSH agent signed it");
+}
+
 /// F1D-1: the file Git's signing key names, when it is the private key's, is never opened by a carried move: only the
 /// public key beside it is read, and only the SSH agent signs.
 #[test]
@@ -225,16 +280,8 @@ fn formula_1d_2_a_carried_move_never_opens_the_private_key() {
     let yes = SshAgent::start(&fx, true, Some(&private));
     fx.git(&["config", "user.signingkey", private.to_str().unwrap()]);
     fs::write(fx.domain.join("FORMULA.md"), FORMULA).unwrap();
-    let trace = fx.root.parent().unwrap().join("trace");
-    let mut c = Command::new("strace");
-    isolate(&mut c, &fx.home, None);
-    c.env(AGENT.0, AGENT.1).env("SSH_AUTH_SOCK", yes.sock());
-    c.args(["-f", "-qq", "-e", "trace=execve,open,openat,openat2", "-o"])
-        .arg(&trace)
-        .arg(env!("CARGO_BIN_EXE_fabrewk"));
-    let out = c.args(["approve", "formula", "--say", SAY]).current_dir(&fx.root).output().expect("strace is needed");
+    let (out, text) = traced(&fx, &["approve", "formula", "--say", SAY], &[AGENT, ("SSH_AUTH_SOCK", &yes.sock())]);
     assert!(out.status.success(), "{out:?}");
-    let text = fs::read_to_string(trace).unwrap();
     assert!(text.contains(&format!("execve(\"{}\"", env!("CARGO_BIN_EXE_fabrewk"))) && text.contains("ssh-keygen"));
     let named = format!("\"{}\"", private.display());
     assert!(!text.lines().any(|l| l.contains("open") && l.contains(&named)), "the private key was opened");
