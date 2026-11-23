@@ -365,6 +365,10 @@ fn formula_1b_2_an_agents_move_cites_the_approval_and_a_persons_does_not() {
     let person = json!({"kind": "person", "alias": "xel", "role": "maestro"});
     let cites = json!({"seq": 1, "digest": "0".repeat(64), "cut": "1a"});
     assert!(write(&person, payload(cites.clone())).is_err());
+    // An agent's that names a widening, a person's extraordinary authorization, too (G1).
+    let mut widened = payload(cites.clone());
+    widened["widened"] = json!(["review.differentProvider"]);
+    assert!(write(&actor, widened).is_err());
     // One that cites an approval the formula's stream does not hold is written, and the replay refuses it.
     write(&actor, payload(cites)).unwrap();
     let doc = fx.run(&["check", "--json"]).doc();

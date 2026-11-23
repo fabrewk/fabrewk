@@ -388,7 +388,8 @@ pub(super) fn finish(
     stream: &str,
     options: &Options,
 ) -> Result<Plan<()>, Failed> {
-    write::mover(cx, record, policy, "run-started", options)?;
+    let who = write::mover(cx, record, policy, "run-started", options)?;
+    who.within(record, policy, &[&record.streams[stream][0].value["payload"]], None)?;
     let merge = plan_merge(cx, record, policy, stream)?;
     Ok(Plan {
         events: Vec::new(),

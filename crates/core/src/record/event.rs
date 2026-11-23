@@ -224,6 +224,10 @@ pub(crate) fn check(v: &Value, stream: &str, seq: u64) -> Result<Class, (Code, &
     if matches!(class_of(kind), Some(Delegated)) && o["payload"].get("formula").is_some() != (class == Agent) {
         return Err((Invalid, "an agent's move cites the formula, and a person's does not"));
     }
+    // A widening is a person's extraordinary authorization (formula 1b point 5): an agent's move names none.
+    if class == Agent && o["payload"]["widened"].as_array().is_some_and(|w| !w.is_empty()) {
+        return Err((Invalid, "an agent's move names no widening"));
+    }
     if say {
         let w = o["say"].as_object().filter(|w| w.len() == 2);
         let (Some(words), Some(lang)) =

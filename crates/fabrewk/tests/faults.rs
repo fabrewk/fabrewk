@@ -1774,3 +1774,33 @@ fn p11a_2_a_branch_moved_under_bootstrap_before_the_record_commit_is_never_its_p
         assert_eq!(fx.run(&["check"]).status, 0, "{name}");
     }
 }
+
+/// Formula 1b (G2 of its review): an accepted task whose integration stopped is finished by `run`, which inside an agent
+/// stays within the bounds of the approved formula as every agent's move does: narrowed after the acceptance, the
+/// finish is refused `BOUND_EXCEEDED`, with nothing written.
+#[test]
+fn formula_1b_finishing_an_integration_inside_an_agent_stays_within_the_bounds() {
+    let fx = Fx::builder("f1b-finish", "published", &format!("{WRITES}{SUCCESS}"));
+    let formula = |paths: &str| {
+        format!(
+            "# Formula\n\n## Phase 1: one\n\nBounds:\n\n- paths: `{paths}`\n- dispatches: 12\n- minutes: 240\n\
+             - providers: anthropic\n- build: build\n- review: review\n\n### 1a. Cut\n\n1. Do it.\n"
+        )
+    };
+    fs::write(fx.domain.join("FORMULA.md"), formula("src/**")).unwrap();
+    assert_eq!(fx.run(&["approve", "formula", "--say", SAY]).status, 0);
+    assert_eq!(fx.run(&["cut", "1a"]).status, 0);
+    let id = verified_task(&fx, json!({}), json!({}));
+    let agent = [("CLAUDECODE", "1")];
+    let steps = tmp("f1b-finish-steps");
+    let digest = accepting(&fx, &id);
+    let mut child = paused_env(&fx, &["accept", &id, "--seen", &digest], "after-move", &steps, &agent);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!(last_of(&fx, &id)["kind"], "task-accepted");
+    assert_eq!(last_of(&fx, &id)["actor"]["kind"], "agent");
+    fs::write(fx.domain.join("FORMULA.md"), formula("docs/**")).unwrap();
+    assert_eq!(fx.run(&["approve", "formula", "--say", SAY]).status, 0);
+    let e = refused_env(&fx, &["run", &id], &agent, "BOUND_EXCEEDED", 1, "es");
+    assert!(e["detail"].as_str().unwrap().starts_with("paths: src/**"), "{e}");
+}
