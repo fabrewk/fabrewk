@@ -22,9 +22,9 @@ Mi entrada es exclusivamente mía. Lo que cite desde aquí (capturas, PDF, otros
 
 **1. La importación a mano costó demasiados pasos y errores.**
 
-Nada que aclarar si estás de acuerdo en que la propuesta del punto 3 lo absorbe: cuando el maestro deja de teclear comandos, desaparecen copiar el resumen del plan, los marcadores entre ángulos que fish lee como redirecciones y la opción de las palabras poco clara. Lo que quede de esos defectos en los comandos que siguen usando las personas va como tareas de la fórmula. Quita este punto cuando apruebes la propuesta del punto 3.
+Nada que aclarar: la propuesta del punto 3 ya está aprobada y lo absorbe. Lo que quede de esos defectos en los comandos que siguen usando las personas lo atiende la subfase 1d de la fórmula. Puedes quitar este punto.
 
-Destino: La edición del alambique del punto 3 y tareas de la fórmula.
+Destino: La subfase 1d de la fórmula.
 
 **2. Las palabras de la importación las redactó el integrador, contra la regla base de los movimientos de una persona.**
 
@@ -34,9 +34,9 @@ Destino: El informe del piloto.
 
 **3. Autonomía de los agentes con una sola firma por proyecto, y el maestro como revisor, auditor y promotor de ideas.**
 
-Nada que aclarar: lo acordamos en el chat. El maestro dispone y autoriza, y el agente siempre propone. El fermento es una extensión del chat, sin autoridad propia, separado por las líneas MAESTRO y AGENTE. El alambique son los planos del proyecto, que firmas. La fórmula es la hoja de ruta de fases, subfases y cortes que el integrador propone a partir del alambique, la que firmas y la que los agentes siguen al pie de la letra. Firmarla autoriza sus fases, cada tarea la acepta la verificación, y tú auditas al cerrar cada corte. Esta redacción sustituye a la anterior para este punto: no apruebes la anterior, que caduca sola cuando apruebes esta. Hasta que la primera fase de la fórmula lo construya, el binario sigue pidiendo el separador actual y una firma en cada movimiento; no cambies el separador a mano.
+Nada que aclarar: la edición del alambique ya está aprobada. Lo que pediste en el chat lo redacto como principio de la fórmula, en su apartado de cómo funciona: tú aportas las ideas, las autorizas o modificas en el fermento o el chat y verificas lo realizado; el integrador hace todo el trabajo técnico, sin trabas y limpio, con el registro, los binarios y el repositorio siempre congruentes. La edición también quita la línea que decía que la fórmula no estaba aprobada, que ya no es cierta.
 
-Destino: El alambique: la sección 2 y los puntos 6.7, 6.8, 6.12, 6.16, 6.24 y 6.53; después, la fórmula.
+Destino: La fórmula: el apartado de cómo funciona.
 
 ### Propuestas para un maestro
 
@@ -60,82 +60,157 @@ Clave de estado: el punto 6.24 pasa a decidido.
 
 Referencia: p-0a3c5e55
 
-**Punto 3, una propuesta para el alambique (pendiente)**
+**Punto 3, una propuesta para la fórmula (pendiente)**
 
 Para aprobarla, un maestro corre esto, diciendo por qué con --say:
 
-    fabrewk approve p-26ef6476
+    fabrewk approve p-16312df4
 
 Para descartarla, un maestro corre esto, diciendo por qué con --say:
 
-    fabrewk discard p-26ef6476
+    fabrewk discard p-16312df4
 
-La sección 2, reemplazada completa:
-
-```
-## 2. Estructura de Fabrewk en cada repositorio
-
-Igual en el repositorio de Fabrewk y en cada repositorio al que sirva [decidido]:
-
-- `.brewstillery/` es el único directorio de todo lo que Fabrewk trabaja en un repositorio: evidencia, settings y directorios de soporte. Es oculto, como `.github/`, para no llenar la raíz de lo que los mantenedores no quieran ahí. Fuera de él solo quedan los archivos que las herramientas exigen en la raíz (`AGENTS.md`, `CLAUDE.md`), declarados y mínimos, que apuntan a `.brewstillery/STATUS.md`; si el proyecto ya tiene `AGENTS.md`, Fabrewk le añade una referencia delimitada sin reemplazarlo. Las reglas de trabajo que Fabrewk administra para los agentes viven en `.brewstillery/RULES.md`, que Fabrewk genera y nadie edita a mano, no en esos archivos. En el repositorio de Fabrewk, su código es el producto y vive en la raíz; `.brewstillery/` es su dominio de desarrollo.
-- `.brewstillery/STATUS.md` existe siempre y es lo primero que lee cualquier agente para saber el estado del desarrollo. El `AGENTS.md` de la raíz lo llama cuando Fabrewk ya es el integrador del proyecto. En el bootstrap de Fabrewk, `STATUS.md` indica leer primero este alambique.
-- `.brewstillery/ALAMBIQUE.md` es el único alambique del proyecto: lo que el proyecto debe ser, aprobado por sus maestros, con títulos y numeración estables, sin settings ni zona de respuestas.
-- `.brewstillery/FORMULA.md` es la fórmula del proyecto: la hoja de ruta de fases, subfases y cortes que el agente integrador propone a partir del alambique, según lo que cada proyecto necesite, y que el maestro aprueba con su firma. Los agentes la siguen al pie de la letra; un cambio a la fórmula es una propuesta del agente que el maestro aprueba de nuevo.
-- `.brewstillery/<alias>/` es el espacio de cada mantenedor, bajo su responsabilidad: su `fermento.md` y el material que quiera citar desde él. El fermento es una extensión del chat: el maestro escribe ahí sus propuestas extensas sin interrumpir la tarea que el agente tenga en curso, y el agente las contesta en el mismo archivo. No da autoridad por sí mismo. Es el único archivo que el sistema barre oficialmente al cerrar cada etapa de trabajo.
-- `.brewstillery/skills/` guarda las skills que los maestros aprobaron para los agentes del proyecto; `AGENTS.md` indica leerlas de ahí. Si una herramienta exige otro lugar para encontrarlas, ese archivo se declara y se mantiene mínimo, como `AGENTS.md`.
-- `.brewstillery/<alias>/settings.toml` guarda sus preferencias personales; lo del proyecto vive en `.brewstillery/settings.toml`, para que un archivo personal nunca conceda autoridad sobre el proyecto.
-- Fuera de todo repositorio, cada equipo tiene una carpeta privada de Fabrewk (6.51).
-- `.brewstillery/data/` guarda el registro, del que derivan vistas como `STATUS.md` [decidido]. Los demás directorios que requiera producción, como el de evidencias, los nombra y organiza el diseño, y no se crean antes.
-- Los alias usan minúsculas, dígitos y guion, y no pueden tomar los nombres reservados de `.brewstillery/` (como `data` o `bootstrap`).
-- Solo el repositorio de Fabrewk tiene `.brewstillery/bootstrap/`, el registro provisional de su construcción a mano; al cerrarse el bootstrap se importa al registro único y queda de solo lectura, sin borrarse [decidido].
-- Publicar o no `.brewstillery/` lo deciden los mantenedores de cada proyecto. Al instalarse, Fabrewk recomienda versionarlo en Git para mantener sincronizado el meta-harness; si deciden no publicarlo, muestra un aviso (6.27).
-```
-
-El punto 6.7, reemplazado completo:
+La fórmula, su texto completo:
 
 ```
-**6.7. Alambique y fermentos sin configuración incrustada:** Alambique y fermentos son Markdown libre, sin settings, frontmatter ni bloques de configuración que interfieran con su lectura. El fermento lo escriben y lo leen el maestro y el agente, cada uno solo en su parte: el maestro debajo de una línea `MAESTRO:` y el agente debajo de una línea `AGENTE:`, cada una sola y una sola vez, con instrucciones reducidas a lo indispensable. El mecanismo no confunde ejemplos o contenido Markdown con esas líneas; si la separación es ambigua, se detiene sin sobrescribir nada. El alambique no tiene zona de respuestas (6.8).
+# Fabrewk formula
+
+The formula is the project's roadmap: the phases, subphases and cuts the integrator proposes from the alambique, which
+the maestro approves with their signature and the agents follow to the letter (alambique section 2, 6.24). The
+alambique says what Fabrewk must be; this file says in what order it is built, by whom, within what bounds, and how
+each piece is known to be done. A change to it is the integrator's proposal, approved again by the maestro.
+
+## How it works
+
+- **The maestro and the integrator.** The maestro brings the ideas, authorizes or changes them in the fermento or
+  the chat, and verifies what was done. The integrator does all the technical work, unhindered and clean, and keeps
+  the record, the binaries and the repository congruent at all times: every change committed, and the Fabrewk in use
+  built from the repository's commit and reading its record.
+- **Approval.** The maestro's signature on this file authorizes every phase in it. Inside a phase, the agents build,
+  review, verify and integrate without another signature or command from the maestro. What changes scope, risk,
+  resources or providers comes back as an edit of this file or of the alambique, signed again.
+- **Cuts.** Each subphase ends at a cut. At a cut the integrator reports in chat what was done, its evidence and its
+  measures; the maestro audits and accepts, rejects or asks for changes, in chat or in their fermento. Work past a cut
+  waits for that audit.
+- **Acceptance.** A piece is accepted by verification against its criteria: its tests in a clean clone (the skill
+  `verify-part`), the past-defect cases, and an independent review by an agent of another provider. An agent never
+  changes a criterion to make it pass. A cut that does not pass is corrected and retried; it never ends the project.
+  Before each retry the progress measure is fixed (confirmed blocking findings and criteria met); two retries without
+  progress bring the maestro alternatives (reduce scope, change the design, replace a component).
+- **Requirements.** `bootstrap/core-specification.md` stays the reference specification. Where a phase changes a
+  requirement, the phase states the new one here with its criterion, and it supersedes the requirement it names.
+- **Who.** The integrator is Claude Code (Opus 5.5, effort high). The reviewer is Codex (GPT-6.1 Sol, effort high),
+  launched outside Fabrewk (skill `codex-review`) until Fabrewk dispatches its own reviews. Each subphase runs in its
+  own chat, started from `STATUS.md`.
+
+## Approving this formula before phase 1 exists
+
+Fabrewk 0.2.0 cannot record a formula's approval. Until subphase 1a builds it, the approval is the maestro's signed
+commit of this file, alone, made with their key (D-108's), verifiable with `git verify-commit` against the policy's
+allowed signers. Subphase 1a imports that commit into the record as the formula's first approval, with no new
+signature.
+
+## Phase 1: the authority model in Fabrewk
+
+The model the alambique now holds (section 2, 6.7, 6.8, 6.12, 6.16, 6.24, 6.53) is built into Fabrewk. Fabrewk cannot
+build it with its own tools, since their guards are what changes, so, as 6.53 builds a toolchain, the integrator
+builds it by hand in this repository, in commits of its own outside the domain, and each cut is measured as the
+pilot measures (the manual arm, D-111 point 2). Its release, 0.3.0, needs an extraordinary authorization: the maestro
+signs its tag; the integrator prepares everything else.
+
+### 1a. The formula in the record
+
+1. `FORMULA.md` is part of the domain: `fabrewk check` no longer reports it as an unknown entry. A project has no
+   formula until its integrator proposes one; the installation writes none.
+2. A formula edit is a proposal, as an alambique edit is, and a maestro approves it with one signed move. The record
+   keeps each approved version by its digest.
+3. The approval made by the bridge above is imported as the formula's first approval, verified against the maestro's
+   key in the policy in force; a commit not signed by that key is refused.
+4. A formula changed since its last approval stops every run until it is approved (as `ALAMBIQUE_UNAPPROVED` does);
+   `check` reports it.
+5. `fabrewk status` and `STATUS.md` show the formula's state, the phase and cut in progress and what waits for the
+   maestro; `STATUS.md` names `FORMULA.md` as what an agent reads next.
+
+Criterion: tests for each point, the import tested with a signed commit, an unsigned one and one signed by another
+key; `check` clean on this repository with `FORMULA.md` approved.
+
+### 1b. Autonomy inside the approved formula
+
+1. Each phase of the formula declares bounds Fabrewk can check: the paths it may change, its budget (dispatches,
+   minutes, tokens where the tool reports them), its providers, its build and review profiles and its checks.
+2. Inside those bounds an agent proposes, authorizes, runs and integrates tasks. The record names the agent as the
+   actor and cites the formula approval that allows the move; no words and no signature are asked.
+3. A move beyond the bounds is refused with a code of its own, naming the bound, and waits for a signed edit.
+4. A task is accepted when its required checks pass and an independent review accepts the same candidate; it is
+   then integrated with no person's move.
+5. The person's moves that remain are approving the alambique and the formula, adopting the policy, and
+   extraordinary authorizations (a widening, a release). Each is one short command with its subject, which asks for
+   the person's words when they are not given, and is refused inside an agent as today.
+6. The base rules (`RULES.md`) say the same: rule 1 names the alambique as the authority of substance and the approved
+   formula as what agents follow; rule 7 lists only the moves of point 5.
+
+Supersedes: REQ-TASK-4 and the signed `authorize`, `run`, `accept`, `reject` and `close` of section 5 of the
+specification, for work inside an approved formula. Criterion: the whole task cycle in a fixture under an approved
+formula with no person's move; each bound exceeded refused; the remaining person's moves still refused inside an
+agent.
+
+### 1c. The simplified fermento
+
+1. The fermento is written and read by both: the maintainer's part under a line `MAESTRO:`, the agent's under a line
+   `AGENTE:`, as the catalogue renders them in the maintainer's interaction language, each alone on its line and once
+   outside code blocks; otherwise the sweep stops without writing (6.7).
+2. The header the installation writes is reduced to what a maintainer needs to start.
+3. The first sweep of a fermento with the current separator converts it once, the maintainer's input kept byte for
+   byte.
+4. The answer is plain prose; a proposal is shown with what it changes and what approving it does, with no command
+   line full of flags.
+
+Criterion: sweep tests on both forms, the conversion included; this repository's fermento converted with its input
+unchanged.
+
+### 1d. Commands for agents and people
+
+1. Every command a person is shown pastes as it is in their declared shell, fish included: no placeholders between
+   angle brackets, nothing to copy from another output (the import's frictions, fermento point 1).
+2. Each reading command gives agents a compact form with stable fields; its size is measured and reported against
+   the current `--json`.
+3. Help says, for each person's move, what it does and what the words are for.
+
+Criterion: a test renders every printed command and parses it in sh and fish; the sizes measured.
+
+### 1e. Checks that build Rust, and the profiles
+
+1. A confined check can build and test this workspace with no network, its dependencies available read-only.
+2. The project file declares the build and review profiles the phases name; the maestro adopts it (a signed move).
+
+Criterion: `cargo test` of this workspace passes as a confined check on this machine; `fabrewk config` shows both
+profiles from the adopted policy.
+
+At 1e's cut, 0.3.0 is released and installed in this repository, as 0.2.0 was.
+
+## Phase 2: the pilot, Fabrewk builds itself
+
+Fabrewk dispatches its own work under this formula (alambique 6.48, 6.53; `bootstrap/plan.md` row 12).
+
+1. The pilot's specification is an edit of this formula, approved before the phase starts: budget, hidden criteria,
+   the six provoked refusals and the measures of both arms.
+2. Tasks dispatched by Fabrewk, each built and reviewed by its profiles: the three defects of the stage already
+   proposed (the import's entry block in the canonical documentation language; a clear refusal for a signing key
+   protected by a passphrase; the evidence `ssh-keygen` never keeps), the import's remaining frictions, and
+   `run <stage>` as section 5 of the specification states it (D-111 point 5).
+3. Accepted as above; the external oracles hold for every accepted task: tests in a clean clone, the past-defect
+   cases, Codex launched outside Fabrewk on the integrated commit, and the maestro's audit at each cut.
+4. The pilot's report compares both arms by the same measures and names what is not comparable.
+
+## Phase 3: production and the first outside project
+
+If the pilot passes: production declared by the maestro and its release; TickBrew adopted as the first outside
+project when its alambique, written by XEL, settles (`bootstrap/plan.md` row 13). If not: a diagnosis, corrections
+and a new attempt with its own budget (6.48).
+
 ```
 
-El punto 6.8, reemplazado completo:
-
-```
-**6.8. Respuestas en el fermento y paso al alambique:** Las respuestas de los agentes viven en el mismo fermento, para leer juntas ideas y evaluaciones, con la autoría separada sin ambigüedad. Cada barrido reemplaza la respuesta completa con lo vigente: qué editar en la entrada, en qué punto, qué aclarar y cómo, y su destino, para que el mantenedor lo adopte con sus palabras; y, para cada propuesta con consenso, la redacción para el alambique o la fórmula, que un maestro aprueba. Nada atendido, decidido o descartado se acumula: su historia vive en Git y en el registro. Cada recomendación identifica el punto que atiende, su evaluación y su posible destino. Si cambia la entrada, el agente detecta lo que deja de aplicar y conserva la trazabilidad en el registro. La respuesta es una vista derivada del registro, no otra fuente editable del mismo estado. El estado de cada propuesta (pendiente, aprobada, incorporada al alambique o descartada) lo registra Fabrewk con la identidad y las palabras de quien decide, ligado al texto exacto, y caduca si ese texto cambia; fermento y alambique solo lo muestran, nunca como estado escrito a mano.
-```
-
-El punto 6.12, reemplazado completo:
-
-```
-**6.12. Roles humanos y jerarquía de permisos:** Tres roles de mantenedor [decidido]:
-
-- **Maestro:** autoriza la arquitectura base, las dependencias clave y la dirección del software, que diseña el agente integrador, y amplía o recorta ideas y funciones; aprueba las ediciones del alambique, la fórmula y los cambios al settings del proyecto.
-- **Supervisor:** supervisa un área del código (sus rutas, o todo el proyecto si no se le asigna una): revisa sus PR, autoriza sus tareas y acepta sus resultados verificados.
-- **Contribuidor:** describe fallas y propone refactorizaciones o lógica de negocio en su fermento; no lanza agentes, ni siquiera en solo lectura, porque lanzar uno gasta presupuesto y envía código a un proveedor.
-
-La identidad de cada mantenedor es la llave SSH con la que firma, no su alias ni su nombre en Git. Llaves y roles viven en una sección del settings del proyecto, no en un Markdown. Un rol se asigna o se revoca solo con un cambio firmado por un maestro que ya esté en la lista. Con un solo maestro, este aprueba solo, y la revisión independiente la dan agentes de otro proveedor (6.42). El registro anota desde el principio con qué rol actuó cada persona; el primer núcleo hace cumplir maestro y contribuidor, y el supervisor llega cuando un segundo mantenedor lo necesite. Nadie eleva sus propios permisos editando sus preferencias.
-```
-
-El punto 6.16, reemplazado completo:
-
-```
-**6.16. Plan de ejecución por etapa de trabajo:** Cada etapa define sus pasos: con qué perfil, modelo y esfuerzo, qué archivos puede escribir cada uno y de qué pasos depende. Los pasos sin dependencia entre sí pueden correr en paralelo, así que serie, paralelo o híbrido no necesitan ajustes distintos. Hay una precedencia clara entre los valores del proyecto, los de la etapa y las excepciones por tarea. El agente propone el plan de cada etapa en la fórmula (sección 2); lo fija la aprobación de la fórmula. Se valida antes de ejecutar: sin escritores simultáneos sobre los mismos archivos, con revisión independiente y dentro del presupuesto autorizado. El paralelismo llega de forma gradual, solo cuando la ejecución en serie y su recuperación estén demostradas. Ningún proceso de Fabrewk queda encendido esperando cambios: los lanzamientos automáticos ocurren solo dentro de la fórmula aprobada.
-```
-
-El punto 6.24, reemplazado completo:
-
-```
-**6.24. Autoridad humana y autonomía de los agentes [decidido]:** El maestro dispone y autoriza; el agente siempre propone. El maestro firma el alambique, los planos del proyecto, y la fórmula, la hoja de ruta que el integrador propone a partir de él (sección 2). Firmar la fórmula autoriza todas sus fases: dentro de ella los agentes construyen, revisan, verifican e integran sin pedirle otra firma ni un comando, y cada tarea la acepta la verificación contra los criterios de la fórmula (6.42, 6.43). Al cerrar cada corte, el maestro audita lo hecho y acepta, rechaza o pide cambios en el chat o en el fermento; lo que cambie alcance, riesgo, recursos o proveedores vuelve como propuesta de edición de la fórmula o del alambique, que el maestro firma de nuevo. Ningún paso obliga al maestro a memorizar, construir ni teclear comandos en la terminal. Los comandos de Fabrewk se diseñan para que los agentes los usen con fluidez y con el menor consumo de tokens posible, y para que una persona los entienda con facilidad cuando algo se complica; los mismos contratos servirán a interfaces como el tablero web (6.50).
-```
-
-El punto 6.53, reemplazado completo:
-
-```
-**6.53. Autoconstrucción por etapas [decidido]:** Como un toolchain que se compila primero con herramientas ajenas y después se recompila con las propias, Fabrewk se construye primero a mano, en el bootstrap. Su última versión hecha a mano es la etapa 0: se publica, se instala en su propio repositorio como la instalaría cualquier persona y cierra el bootstrap importando su registro al registro único. Desde ahí Fabrewk construye su siguiente etapa con sus propias herramientas, y esa autoconstrucción es su primer piloto (6.48). Empieza por reevaluarse contra este alambique: qué puntos tienen evidencia y qué partes se hicieron antes de que existieran sus propias guardas. Solo se reconstruye lo que esa evaluación justifique, cada pieza como una tarea de Fabrewk. Las pruebas en un clon limpio, los casos de defectos pasados, la revisión independiente lanzada fuera de Fabrewk y la auditoría del maestro en cada corte siguen como oráculos externos, para que un defecto de sus guardas no se esconda al revisarse a sí mismo, y los criterios de aceptación no cambian.
-```
-
-Clave de estado: el punto 6.24 pasa a decidido.
-
-Referencia: p-26ef6476
+Referencia: p-16312df4
 
 ### Skills que las herramientas cargan desde fuera del proyecto
 
