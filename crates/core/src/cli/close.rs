@@ -36,6 +36,8 @@ pub(super) fn close(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed>
         let m = table::step("stage", states.get(&stream).copied(), "stage-closed")?;
         let who = write::mover(cx, record, &st.policy, "stage-closed", options)?;
         let tasks = view::tasks_of(record, &stream["stage-".len()..]);
+        let payloads: Vec<&serde_json::Value> = tasks.iter().map(|(_, e)| &e[0].value["payload"]).collect();
+        who.within(record, &st.policy, &payloads, None)?;
         let names: Vec<&String> = tasks.iter().map(|(n, _)| *n).collect();
         let people: Vec<String> = identity::maintainers(&st.policy.settings).into_iter().map(|m| m.alias).collect();
         let mut sweeps = Vec::new();

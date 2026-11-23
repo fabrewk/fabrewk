@@ -201,7 +201,10 @@ fn walk(record: &Replay, subject: &str, state: Option<&str>, e: &Event, digest: 
     let formula = record.streams.get(crate::alambique::FORMULA.stream).map(Vec::as_slice).unwrap_or_default();
     let approval = c["seq"].as_u64().and_then(|s| formula.get(usize::try_from(s).ok()?.checked_sub(1)?));
     let approval = approval.filter(|a| c["digest"] == a.digest.as_str() && a.kind != "cut-recorded");
-    let opened = |x: &Event| x.kind == "cut-recorded" && x.value["payload"]["cut"] == c["cut"];
+    let opened = |x: &Event| {
+        let p = &x.value["payload"];
+        x.kind == "cut-recorded" && p["cut"] == c["cut"] && p["reported"] == false
+    };
     if !c.is_null() && (approval.is_none() || !formula.iter().any(opened)) {
         return Err(invalid(e, "it cites no approval of the formula, or a cut never opened"));
     }

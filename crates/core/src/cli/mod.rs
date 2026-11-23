@@ -399,7 +399,7 @@ fn onboard(cx: &Cx, options: &mut Options) -> Result<Option<String>, Vec<Error>>
 fn ask(cx: &Cx, command: &Command, arg: Option<&str>, options: &mut Options) {
     use std::io::{BufRead, IsTerminal};
     let inside = cx.markers.iter().chain([&EXTENSION_MARKER]).any(|m| std::env::var_os(m).is_some());
-    if inside || options.say.is_some() || !command.flags.contains(&"say") || !std::io::stdin().is_terminal() {
+    if inside || !command.flags.contains(&"say") || !std::io::stdin().is_terminal() {
         return;
     }
     let mut err = std::io::stderr();
@@ -414,6 +414,9 @@ fn ask(cx: &Cx, command: &Command, arg: Option<&str>, options: &mut Options) {
             let _ = writeln!(err, "{}", printable(&text));
             options.seen = Some(digest);
         }
+    }
+    if options.say.is_some() {
+        return;
     }
     let subject = [command.name, arg.unwrap_or_default()].join(" ");
     let _ = write!(err, "{} ", cx.t("words.ask", &[("kind", subject.trim())]));

@@ -171,8 +171,9 @@ impl Mover {
 
     /// Formula 1b points 1 and 3, for an agent (`BOUND_EXCEEDED`, naming the bound): each of `tasks` with its allowed
     /// files inside the phase's paths, its profiles among its build and review profiles, their models' providers among
-    /// its providers and its checks among its checks; with `stage`, a stage that defines no check of its own, and whose
-    /// budget, with those of the stages agents authorized in the same phase, stays within the phase's.
+    /// its providers, and the checks it requires (its own and its build profile's, read with its stage's and its own
+    /// layers) among its checks; with `stage`, a stage that defines no check of its own, and whose budget, with those
+    /// of the stages agents authorized in the same phase, stays within the phase's.
     pub fn within(
         &self,
         record: &Replay,
@@ -184,9 +185,16 @@ impl Mover {
         let bound = |why: String| -> Failed { refuse(Code::BoundExceeded, None, why).into() };
         let list = |k: &str| i.bounds.get(k).map(Vec::as_slice).unwrap_or_default();
         let has = |k: &str, v: &str| list(k).iter().any(|x| x == v);
-        let eff = settings::effective(policy, None, None, &[], &[])?;
-        let text = |k: String| crate::detect::text(&eff, &k).unwrap_or_default().to_owned();
         for p in tasks {
+            let stage = record.streams.get(&format!("stage-{}", p["stage"].as_str().unwrap_or_default()));
+            let stage = stage.map(|s| &s[0].value["payload"]);
+            let of = |s: Option<&Value>| super::propose::layer(s.unwrap_or(&Value::Null));
+            let layers = [
+                (settings::Source::Stage(String::new()), of(stage)),
+                (settings::Source::Task(String::new()), of(Some(p))),
+            ];
+            let eff = settings::effective(policy, None, None, &layers, &[])?;
+            let text = |k: String| crate::detect::text(&eff, &k).unwrap_or_default().to_owned();
             for a in p["allowed"].as_array().into_iter().flatten().filter_map(Value::as_str) {
                 let segs = crate::task::pattern(a)?;
                 let inside = |q: &String| crate::task::pattern(q).is_ok_and(|q| crate::task::within(&segs, &q));
@@ -204,8 +212,13 @@ impl Mover {
                     return Err(bound(format!("providers: {profile}'s, {provider}, is none of the phase's")));
                 }
             }
+            let build = format!("profiles.{}.checks", p["profiles"]["build"].as_str().unwrap_or_default());
+            let profile = match eff.values.get(&build) {
+                Some((Val::List(l), _)) => l.clone(),
+                _ => Vec::new(),
+            };
             let checks = p["checks"].as_array().into_iter().flatten().filter_map(Value::as_str);
-            if let Some(c) = checks.into_iter().find(|c| !has("checks", c)) {
+            if let Some(c) = checks.chain(profile.iter().map(String::as_str)).find(|c| !has("checks", c)) {
                 return Err(bound(format!("checks: {c} is none of the phase's")));
             }
         }

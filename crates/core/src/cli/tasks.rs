@@ -223,6 +223,11 @@ fn authorize_plan(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Resu
             "ROLE_FORBIDDEN" => who = Some(write::mover(cx, record, &policy, &kind, options)?),
             "BOUND_EXCEEDED" => {
                 let who = who.as_ref().expect("ROLE_FORBIDDEN first");
+                // A task alone, in a stage no one authorized, would take a budget and checks no bound held.
+                if who.inside.is_some() && subject == "task" && states.get(&stage) != Some(&"authorized") {
+                    let why = format!("stage: {} is not authorized; an agent authorizes it whole", &stage[6..]);
+                    return Err(refuse(Code::BoundExceeded, None, why).into());
+                }
                 let stage = (subject == "stage").then_some(stage_payload);
                 who.within(record, &policy, &payloads, stage)?;
                 // Two retries without progress bring the maestro alternatives (FORMULA.md, "Acceptance").
@@ -366,6 +371,7 @@ pub(super) fn reject(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed
         let m = table::step("task", table::current(record)?.get(&stream).copied(), "task-rejected")?;
         let who = write::mover(cx, record, &policy, "task-rejected", options)?;
         let events = &record.streams[&stream];
+        who.within(record, &policy, &[&events[0].value["payload"]], None)?;
         let at = |kind: &str| events.iter().rposition(|e| e.kind == kind);
         let located = super::accept::located(cx, events)?;
         let (candidate, there) = located.map_or((None, false), |(c, at)| (Some(c), at));

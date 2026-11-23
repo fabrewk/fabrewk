@@ -181,19 +181,27 @@ fn formula_1b_1_3_each_bound_exceeded_is_refused_naming_it() {
     exceeds(&fx, &strs(&authorize(&named)), "checks: lint is none of the phase's");
     approve(&fx, &format!("{BOUNDS}- checks: `lint`\n"));
     exceeds(&fx, &strs(&authorize(&named)), "checks: the stage defines lint");
+    // So is one its build profile requires through the task's own layer (F1B-2).
+    let layered = json!({"settings": {"profiles.build.checks": ["extra"]}});
+    let (required, _) = proposed(&fx, json!({}), layered);
+    exceeds(&fx, &strs(&authorize(&required)), "checks: extra is none of the phase's");
     // The phase's budget holds every stage an agent authorizes in it: within, the first is authorized; the second,
     // its twelve dispatches more, passes the twenty.
     approve(&fx, &BOUNDS.replace("12", "20").replace("240", "480"));
     agent(&fx, &strs(&authorize(&stage)));
-    let (second, _) = proposed(&fx, json!({}), json!({}));
+    let (second, alone) = proposed(&fx, json!({}), json!({}));
     exceeds(
         &fx,
         &strs(&authorize(&second)),
         "dispatches: the stages agents authorized in the phase take 12; 12 more pass 20",
     );
+    // Nor is the budget passed task by task: an agent authorizes a task alone only in an authorized stage (F1B-1).
+    exceeds(&fx, &strs(&authorize(&alone)), &format!("stage: {second} is not authorized"));
     // A task authorized within the bounds runs only within them.
     approve(&fx, &BOUNDS.replace("12", "20").replace("240", "480").replace("src/**", "docs/**"));
     exceeds(&fx, &["run", &task], "paths: src/**");
+    // And is rejected only within them too (F1B-3).
+    exceeds(&fx, &["reject", &task], "paths: src/**");
     // The person's own words and widenings are refused inside an agent, which moves without them.
     approve(&fx, &BOUNDS.replace("12", "20").replace("240", "480"));
     let mut said = authorize(&second);
@@ -304,6 +312,13 @@ fn formula_1b_5_a_persons_move_asks_for_the_words_on_a_terminal() {
     assert!(out.contains(bound["text"].as_str().unwrap().lines().next().unwrap()), "{out}");
     let authorized = fx.events(&format!("stage-{stage}")).pop().unwrap();
     assert_eq!((&authorized["payload"]["shown"], &authorized["say"]["text"]), (&bound["digest"], &json!("Que siga.")));
+    // Given its words but not `--seen`, the terminal still shows what it binds, and the move binds it (F1B-5).
+    let doc2 = fx.run(&["propose", &plan(&fx), "--json"]).doc();
+    let other = doc2["stage"]["id"].as_str().unwrap().to_owned();
+    let bound = fx.run(&["status", &other, "--json"]).doc()["shown"].clone();
+    let (status, out) = typed(&["authorize", &other, "--say", "Que siga."], "");
+    assert_eq!(status, Some(0), "{out}");
+    assert_eq!(fx.events(&format!("stage-{other}")).pop().unwrap()["payload"]["shown"], bound["digest"]);
     // An empty line is no words.
     let (status, out) = typed(&["reject", doc["tasks"][0]["id"].as_str().unwrap()], "  ");
     assert_eq!(status, Some(1), "{out}");
@@ -356,6 +371,45 @@ fn formula_1b_2_an_agents_move_cites_the_approval_and_a_persons_does_not() {
     let found = doc["findings"].as_array().unwrap().iter().filter(|f| f["code"] == "RECORD_TRANSITION_INVALID");
     let details: Vec<&str> = found.filter_map(|f| f["detail"].as_str()).collect();
     assert!(details.iter().any(|d| d.contains("cites no approval of the formula")), "{doc}");
+}
+
+/// F1B-4: an agent's move that cites the approval in force and a cut recorded only as reported, never opened, does not
+/// replay.
+#[test]
+fn formula_1b_2_an_agents_move_cites_a_cut_opened() {
+    let fx = inside("f1b-replay-cut", BOUNDS);
+    let (stage, _) = proposed(&fx, json!({}), json!({}));
+    let policy = sha256_hex(fs::read_to_string(fx.domain.join("settings.toml")).unwrap().as_bytes());
+    let formula = fx.events("formula");
+    let approval = formula.iter().rfind(|e| e["kind"] == "formula-approved").unwrap();
+    let mut s = Session::begin(&fx.domain, None, &fabrewk_core::identity::PolicyVerifier).unwrap();
+    let draft = |kind: &str, actor: Value, payload: Value| Draft {
+        kind: kind.into(),
+        actor,
+        policy: policy.clone(),
+        instance: "SHA256:fixture".into(),
+        say: None,
+        payload,
+    };
+    let reported = json!({"cut": "2a", "phase": "Phase 2: the next", "title": "Later", "reported": true, "formula": approval["payload"]["digest"]});
+    let head = s.head("formula").unwrap();
+    s.append("formula", head.as_ref(), &draft("cut-recorded", json!({"kind": "fabrewk"}), reported), None).unwrap();
+    let events = fx.events(&format!("stage-{stage}"));
+    let cites = json!({"seq": approval["seq"], "digest": sha256_hex(&encode(approval).unwrap()), "cut": "2a"});
+    let payload = json!({
+        "stage": stage, "digest": fabrewk_core::record::subject_digest(&events[0]["payload"]).unwrap(),
+        "head": {"seq": 1, "digest": sha256_hex(&encode(&events[0]).unwrap())}, "tasks": [], "shown": "0".repeat(64),
+        "widened": [], "formula": cites,
+    });
+    let actor = json!({"kind": "agent", "tool": "claude-code", "provider": "anthropic", "modelRequested": null, "modelObserved": null});
+    let stream = format!("stage-{stage}");
+    let head = s.head(&stream).unwrap();
+    s.append(&stream, head.as_ref(), &draft("stage-authorized", actor, payload), None).unwrap();
+    drop(s);
+    let doc = fx.run(&["check", "--json"]).doc();
+    let found = doc["findings"].as_array().unwrap().iter().filter(|f| f["code"] == "RECORD_TRANSITION_INVALID");
+    let details: Vec<&str> = found.filter_map(|f| f["detail"].as_str()).collect();
+    assert!(details.iter().any(|d| d.contains("a cut never opened")), "{doc}");
 }
 
 // ---- Point 6: the base rules -------------------------------------------------------------------------------------------
