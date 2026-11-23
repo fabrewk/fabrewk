@@ -816,6 +816,13 @@ fn a_signing_key_is_never_read_from_a_domain_or_a_pipe() {
     let public = fx.keys.join("signing.pub");
     fx.git(&["config", "user.signingkey", public.to_str().unwrap()]);
     refused(&fx, &["adopt", "--say", SAY], "ROLE_FORBIDDEN", 1, "en");
+    // A link to the public key file whose own private key beside it is a link into the domain (F1D-3): `ssh-keygen`
+    // takes the private key beside the name it is given, not beside the link's target.
+    let alias = fx.keys.join("alias");
+    std::os::unix::fs::symlink(fx.keys.join("xel.pub"), fx.keys.join("alias.pub")).unwrap();
+    std::os::unix::fs::symlink(fx.domain.join("xel/uncited-key"), &alias).unwrap();
+    fx.git(&["config", "user.signingkey", fx.keys.join("alias.pub").to_str().unwrap()]);
+    refused(&fx, &["adopt", "--say", SAY], "ROLE_FORBIDDEN", 1, "en");
     // A pipe as the key, with its public key beside it: refused at once, never opened.
     fs::remove_file(&outside).unwrap();
     fx.program("mkfifo", &[outside.to_str().unwrap()]);

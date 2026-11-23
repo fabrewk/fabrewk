@@ -206,17 +206,19 @@ pub fn key_named(root: &Path, named: String) -> Option<GitKey> {
     // Which file it is goes by its name, or its link's target's, never by its content: a file not named `.pub` is a
     // private key's, which is never opened (formula 1d point 2, F1D-1).
     let real = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
-    let public = match real.to_str().and_then(|p| p.strip_suffix(".pub")).map(Path::new) {
-        // The public key file: its private key, if beside it, must be acceptable too, or absent (in the agent).
-        Some(private) => {
-            if !absent(private) && !acceptable(private) {
+    let public = match real.to_str().is_some_and(|p| p.ends_with(".pub")) {
+        // The public key file: the private key `ssh-keygen` takes beside the name given, if there is one, must be
+        // acceptable too, or absent (in the agent) (F1D-3).
+        true => {
+            let private = path.to_str().and_then(|p| p.strip_suffix(".pub")).map(Path::new);
+            if private.is_some_and(|p| !absent(p) && !acceptable(p)) {
                 return None;
             }
             public_in(&path)?
         }
         // The private key file, acceptable, with its public key beside it.
-        None if acceptable(&path) => public_in(&with_pub(&path))?,
-        None => return None,
+        false if acceptable(&path) => public_in(&with_pub(&path))?,
+        false => return None,
     };
     Some(GitKey { public: public.trim().to_owned(), file: Some(path) })
 }
