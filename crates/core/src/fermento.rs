@@ -379,6 +379,12 @@ pub fn check_answer(v: &Value) -> Result<(), Error> {
     if texts.iter().any(|t| opens_a_part(t)) {
         return Err(invalid("answer: a text holds a line that opens a part of the fermento, or the old marker"));
     }
+    // A recommendation, written as it is, closes every fence it opens (F1C-4).
+    let recommendations = v["points"].as_array().into_iter().flatten().map(|p| &p["recommendation"]);
+    if recommendations.flat_map(|r| ["point", "clarify", "destination"].map(|k| r[k].as_str())).flatten().any(unclosed)
+    {
+        return Err(invalid("answer: a recommendation leaves a fenced code block open"));
+    }
     v["points"].as_array().into_iter().flatten().filter_map(|p| p.get("edit")).try_for_each(edit)
 }
 
@@ -696,18 +702,29 @@ pub fn current(domain: &Path, alias: &str, digest: &str) -> Result<(String, Part
 /// `lang` renders them. What is written is split again first: its maintainer's part must be the input as it stood.
 pub fn compose(domain: &Path, alias: &str, digest: &str, lang: &str, answer: &str) -> Result<Vec<u8>, Error> {
     let (text, parts) = current(domain, alias, digest)?;
+    let why = "the answer would not leave the maintainer's part as it stands under the line MAESTRO:";
+    let path = domain.join(alias).join("fermento.md");
+    composed(&text, &parts, alias, lang, answer)
+        .map(String::into_bytes)
+        .ok_or_else(|| refuse(Code::SeparatorDamaged, Some(&path), why))
+}
+
+/// The text [`compose`] writes for `text`, split as `parts`, and `answer`; `None` when it would not split in the new
+/// form with the same maintainer's part. A sweep composes it before writing anything (F1C-4).
+pub fn composed(text: &str, parts: &Parts, alias: &str, lang: &str, answer: &str) -> Option<String> {
     let head = match parts.old {
         true => format!("{}\n{}{}\n", line(lang, "maestro"), &text[..parts.input_end], line(lang, "agent")),
         false => text[..parts.after].to_owned(),
     };
     let out = format!("{head}{}\n{answer}", if head.ends_with('\n') { "" } else { "\n" });
-    match split(&out, alias) {
-        Ok(p) if !p.old && p.input(&out) == parts.input(&text) => Ok(out.into_bytes()),
-        _ => {
-            let why = "the answer would not leave the maintainer's part as it stands under the line MAESTRO:";
-            Err(refuse(Code::SeparatorDamaged, Some(&domain.join(alias).join("fermento.md")), why))
-        }
-    }
+    split(&out, alias).ok().filter(|p| !p.old && p.input(&out) == parts.input(text)).map(|_| out)
+}
+
+/// Whether a text leaves a fenced code block open, which would hold whatever the answer writes after it.
+fn unclosed(text: &str) -> bool {
+    let mut all: Vec<&str> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
+    all.push("");
+    fenced(&all).last() == Some(&true)
 }
 
 /// A sweep's payload from what it saw (REQ-FER-3, REQ-FER-10).

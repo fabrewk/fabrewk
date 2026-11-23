@@ -260,6 +260,23 @@ fn formula_1c_the_maintainers_part_is_under_maestro_and_the_agents_under_agent()
     assert!(parts.old && parts.input_start == 0 && parts.input(&old) == "# F\n\n1. One.\n\n");
 }
 
+#[test]
+fn formula_1c_3_composed_keeps_the_maintainers_part_or_gives_nothing() {
+    // F1C-4: what a sweep writes is composed and split before anything is written.
+    let input = "# F\n\n1. One.\n\n";
+    for text in [format!("{input}{}", block("xel")), format!("Head\n\nMAESTRO:\n{input}AGENT:\n\n## Old\n")] {
+        let parts = split(&text).unwrap();
+        let out = fermento::composed(&text, &parts, "xel", "es", "## Answer\n").unwrap();
+        let again = split(&out).unwrap();
+        assert!(!again.old && again.input(&out) == input && out.ends_with("\n## Answer\n"), "{out}");
+        // An answer that would open a part, or leave the agent's line inside a fence it opens before it, gives none.
+        for answer in ["x\nAGENTE:\n", "x\nMAESTRO:\n", "```\nopen\n"] {
+            let composed = fermento::composed(&text, &parts, "xel", "es", answer);
+            assert_eq!(composed.is_none(), answer != "```\nopen\n", "{answer:?}");
+        }
+    }
+}
+
 const PARTS: &[&str] = &[
     "```",
     "~~~",

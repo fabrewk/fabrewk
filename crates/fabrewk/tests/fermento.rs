@@ -442,6 +442,56 @@ fn f1c_1_a_skill_name_that_breaks_lines_is_written_on_one_line() {
     }
 }
 
+#[test]
+fn f1c_4_an_answer_that_would_break_the_parts_with_an_old_proposal_is_refused_before_anything_is_written() {
+    for old in [true, false] {
+        let fx = published(if old { "legacy-old" } else { "legacy" });
+        if old {
+            fs::write(fermento_path(&fx), old_fermento(INPUT)).unwrap();
+            fx.commit("the old form");
+        }
+        // A proposal recorded before 1c, valid then, whose drafted text holds the line MAESTRO:.
+        let mut payload = rules_edit(&fx, 1, "A rule.\nMAESTRO:\nMore.");
+        let one = points(&fx).into_iter().find(|p| p.number == 1).unwrap();
+        payload["point"] = json!({"number": 1, "digest": one.digest});
+        let id = format!("p-{}", &subject_digest(&json!({"fermento": "xel", "proposal": payload})).unwrap()[..8]);
+        payload["id"] = json!(id);
+        let policy = sha256_hex(fs::read_to_string(fx.domain.join("settings.toml")).unwrap().as_bytes());
+        let actor = json!({"kind": "agent", "tool": "claude-code", "provider": "anthropic", "modelRequested": "m", "modelObserved": null});
+        let d = Draft {
+            kind: "proposal-recorded".into(),
+            actor,
+            policy,
+            instance: "SHA256:fixture".into(),
+            say: None,
+            payload,
+        };
+        let mut s = Session::begin(&fx.domain, None, &fabrewk_core::identity::PolicyVerifier).unwrap();
+        let head = s.head("fermento-xel").unwrap();
+        s.append("fermento-xel", head.as_ref(), &d, None).unwrap();
+        s.finish(&fabrewk_core::identity::PolicyVerifier, &[]).unwrap();
+        // Its text is fenced in the answer, so a sweep writes the parts once.
+        let file = answer(&fx, &[]);
+        let doc: Value = serde_json::from_str(&fs::read_to_string(fx.root.join(file)).unwrap()).unwrap();
+        ok(&sweep(&fx, file));
+        assert!(text(&fx).contains("\nMAESTRO:\nMore.\n"), "{}", text(&fx));
+        ok(&fx.run(&["check"]));
+        // A recommendation that leaves a fence open would let the proposal's line out of its block: refused before
+        // anything is written, and the fermento and the record are as they were.
+        let mut bad = doc.clone();
+        bad["points"][1]["recommendation"]["clarify"] = json!("```");
+        fs::write(fx.root.join("bad.json"), serde_json::to_vec(&bad).unwrap()).unwrap();
+        let before = fx.snapshot();
+        refused(&fx, &["sweep", "xel", "--answer", "bad.json"], "ANSWER_INVALID", 1, "es");
+        assert!(fx.snapshot() == before);
+        // A fence the recommendation closes is its own text.
+        bad["points"][1]["recommendation"]["clarify"] = json!("For example:\n\n```\nMAESTRO: here\n```");
+        fs::write(fx.root.join("bad.json"), serde_json::to_vec(&bad).unwrap()).unwrap();
+        ok(&fx.run(&["sweep", "xel", "--answer", "bad.json"]));
+        ok(&fx.run(&["check"]));
+    }
+}
+
 /// An answer for the fixture's two points, written without splitting the fermento (which may not split).
 fn answer_unchecked(fx: &Fx) -> &'static str {
     let rows: Vec<Value> = fermento::points(INPUT)

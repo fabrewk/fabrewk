@@ -9,7 +9,7 @@ use super::write::{self, Plan, View};
 use super::{Cx, Failed, Options, Out};
 use crate::code::{Code, Error, refuse};
 use crate::fermento::{self, Proposal};
-use crate::record::{Draft, Replay, Repo, StreamKind, stream_kind, subject_digest};
+use crate::record::{Draft, Event, Replay, Repo, StreamKind, stream_kind, subject_digest};
 use crate::{identity, settings, table};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -145,6 +145,32 @@ fn plan(cx: &Cx, alias: &str, answer: &Value, path: &Path, record: &Replay) -> R
     }
     let lang = write::interaction_lang(cx, &st.policy, alias)?;
     let lang = super::catalogue(&lang);
+    // The fermento as this sweep will write it, from the record with its events, split before anything is written:
+    // what it shows, old proposals included, must leave the parts as they are (F1C-4).
+    let mut prospect = Replay::default();
+    for (s, held) in record
+        .streams
+        .iter()
+        .filter(|(s, _)| s.starts_with("fermento-") || matches!(s.as_str(), "alambique" | "rules" | "formula"))
+    {
+        prospect.streams.insert(s.clone(), held.clone());
+    }
+    for (s, d) in &events {
+        let value = json!({"kind": d.kind, "actor": d.actor, "payload": d.payload});
+        let e = Event {
+            stream: s.clone(),
+            seq: 0,
+            digest: String::new(),
+            kind: d.kind.clone(),
+            value,
+            path: PathBuf::new(),
+        };
+        prospect.streams.entry(s.clone()).or_default().push(e);
+    }
+    if fermento::composed(&text, &parts, alias, lang, &fermento::answer(&prospect, alias, lang)).is_none() {
+        let why = "the answer, with what the fermento already shows, would not leave its parts as they are";
+        return Err(refuse(Code::AnswerInvalid, Some(path), why).into());
+    }
     let name = alias.to_owned();
     let answer = Box::new(move |r: &Replay| fermento::answer(r, &name, lang));
     let view = View { alias: alias.to_owned(), digest, lang, answer };
