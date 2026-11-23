@@ -51,10 +51,33 @@ fn openers(part: &str) -> Vec<String> {
     all
 }
 
-/// Whether a text holds, as a line of its own, the line that opens a part of a fermento in any catalogue.
+/// Whether a text holds, as a line of its own, the line that opens a part of a fermento in any catalogue or the old
+/// separator's marker. Its lines are read as [`lines`] reads a fermento's: a `\r` that ends the text is no line's
+/// own, since the answer writes a break after it (F1C-1).
 pub(crate) fn opens_a_part(text: &str) -> bool {
-    let all = [openers("maestro"), openers("agent")].concat();
-    text.lines().any(|l| all.iter().any(|o| o == l))
+    let all = [openers("maestro"), openers("agent"), vec![MARKER.to_owned()]].concat();
+    text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).any(|l| all.iter().any(|o| o == l))
+}
+
+/// `text` on one line, each control character written `\u{…}`: a name the file system gives, or a status key, never
+/// breaks the answer's lines (F1C-1; as the first alambique's title, P10A-68).
+fn one_line(text: &str) -> String {
+    text.chars().map(|c| if c.is_control() { format!("\\u{{{:x}}}", c as u32) } else { c.to_string() }).collect()
+}
+
+/// Whether the record holds `p`'s target as other than the text the edit starts from, so that approving it is
+/// refused (REQ-FER-5, REQ-FER-6; F1C-2): the project rules as the replay gives them, or the alambique's or the
+/// formula's last approved digest; a target the record holds no digest of is not judged here.
+fn moved(record: &Replay, p: &Proposal) -> bool {
+    let base = p.payload["base"].as_str().unwrap_or_default();
+    match p.payload["target"].as_str() {
+        Some("rules") => crate::alambique::rules_digest(&crate::alambique::rules(record)) != base,
+        Some("alambique") => {
+            crate::alambique::approved(record, &crate::alambique::ALAMBIQUE).is_some_and(|d| d != base)
+        }
+        Some("formula") => crate::alambique::approved(record, &crate::alambique::FORMULA).is_some_and(|d| d != base),
+        _ => false,
+    }
 }
 
 /// A new fermento (formula 1c point 2): `header`, then the maintainer's part, empty, and the agent's line, in `lang`.
@@ -354,7 +377,7 @@ pub fn check_answer(v: &Value) -> Result<(), Error> {
     let mut texts = Vec::new();
     strings(v, &mut texts);
     if texts.iter().any(|t| opens_a_part(t)) {
-        return Err(invalid("answer: a text holds a line that opens a part of the fermento, MAESTRO: or AGENT:"));
+        return Err(invalid("answer: a text holds a line that opens a part of the fermento, or the old marker"));
     }
     v["points"].as_array().into_iter().flatten().filter_map(|p| p.get("edit")).try_for_each(edit)
 }
@@ -520,9 +543,15 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
     for p in &waiting {
         let n = p.payload["point"]["number"].to_string();
         let target = p.payload["target"].as_str().unwrap_or_default();
-        let state = if stale(p, sweep) { "stale" } else { "pending" };
-        let title =
-            t(&format!("proposal.{state}"), &[("number", &n), ("target", &t(&format!("target.{target}"), &[]))]);
+        let state = match (stale(p, sweep), moved(record, p)) {
+            (true, _) => "stale",
+            (false, true) => "moved",
+            (false, false) => "pending",
+        };
+        let title = t(
+            &format!("proposal.{}", if state == "pending" { "pending" } else { "stale" }),
+            &[("number", &n), ("target", &t(&format!("target.{target}"), &[]))],
+        );
         out += &format!("**{title}**\n\n{}\n\n", t("changes", &[]));
         for u in p.payload["units"].as_array().into_iter().flatten() {
             let (kind, num) = (u["kind"].as_str().unwrap_or_default(), |k: &str| u[k].to_string());
@@ -541,8 +570,8 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
                 t(
                     "key",
                     &[
-                        ("point", k["point"].as_str().unwrap_or_default()),
-                        ("key", k["key"].as_str().unwrap_or_default())
+                        ("point", &one_line(k["point"].as_str().unwrap_or_default())),
+                        ("key", &one_line(k["key"].as_str().unwrap_or_default()))
                     ]
                 )
             );
@@ -554,14 +583,16 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
                 t("decide", &[]),
                 id = p.id
             ),
-            _ => format!("{}\n\n    fabrewk discard {}\n\n", t("decide-stale", &[]), p.id),
+            "stale" => format!("{}\n\n    fabrewk discard {}\n\n", t("decide-stale", &[]), p.id),
+            _ => format!("{}\n\n    fabrewk discard {}\n\n", t(&format!("moved.{target}"), &[]), p.id),
         };
     }
     if !skills.is_empty() {
         out += &format!("### {}\n\n{}\n\n", t("skills", &[]), t("skills-about", &[]));
     }
     for s in skills {
-        let names: Vec<&str> = s["names"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let names: Vec<String> =
+            s["names"].as_array().into_iter().flatten().filter_map(Value::as_str).map(one_line).collect();
         let tool = s["tool"].as_str().unwrap_or_default();
         out += &match (s["listed"].as_bool(), names.is_empty()) {
             (Some(true), false) => format!("- {}\n", t("skill-names", &[("tool", tool), ("names", &names.join(", "))])),
@@ -569,7 +600,7 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
             _ => format!("- {}\n", t("skill-unknown", &[("tool", tool)])),
         };
         for n in s["shadows"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-            out += &format!("  - {}\n", t("skill-shadow", &[("tool", tool), ("name", n)]));
+            out += &format!("  - {}\n", t("skill-shadow", &[("tool", tool), ("name", &one_line(n))]));
         }
     }
     out
@@ -611,7 +642,10 @@ pub fn skills(modules: &[Program], home: Option<&Path>, domain: &Path) -> Value 
                 _ => listed = false,
             }
         }
-        let shadows: Vec<&String> = found.intersection(&approved).collect();
+        // Each name is recorded on one line: a folder's name with a line break would otherwise put a line in the
+        // event that breaks the fermento, or the marker the replay refuses (F1C-1).
+        let shadows: Vec<String> = found.intersection(&approved).map(|n| one_line(n)).collect();
+        let found: Vec<String> = found.iter().map(|n| one_line(n)).collect();
         out.push(json!({"tool": module.executable, "listed": listed, "names": found, "shadows": shadows}));
     }
     json!(out)

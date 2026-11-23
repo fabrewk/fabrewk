@@ -237,7 +237,8 @@ fn refusal_answer_invalid() {
     write(&bad);
     refused(&fx, &args, "ANSWER_INVALID", 1, "es");
     // A line that opens a part, in any catalogue's rendering, would make the next split ambiguous (formula 1c).
-    for line in ["MAESTRO:", "AGENTE:", "AGENT:"] {
+    // F1C-1: a carriage return that ends the text is no line's own, since the answer writes a break after it.
+    for line in ["MAESTRO:", "AGENTE:", "AGENT:", "AGENTE:\r", "MAESTRO:\r", &format!("{}\r", fermento::MARKER)] {
         let mut bad = doc.clone();
         bad["points"][1]["recommendation"]["destination"] = json!(format!("alambique\n{line}"));
         write(&bad);
@@ -368,6 +369,77 @@ fn formula_1c_3_the_conversion_is_in_the_maintainers_language_and_stops_when_the
     ok(&sweep(&fx, answer(&fx, &[])));
     let (t, p) = fermento::open(&fx.domain, "xel").unwrap();
     assert_eq!(p.input(&t), example);
+}
+
+/// A rules edit adding `R<n>` to the rules as they stand in `fx`'s record.
+fn rules_edit(fx: &Fx, n: u64, text: &str) -> Value {
+    let record = fabrewk_core::record::replay(&fx.domain, &fabrewk_core::identity::PolicyVerifier).unwrap();
+    let rules = fabrewk_core::alambique::rules(&record);
+    let units = vec![json!({"kind": "rule", "n": n, "text": text})];
+    let result = fabrewk_core::alambique::apply_rules(&rules, &units).unwrap();
+    json!({"target": "rules", "base": fabrewk_core::alambique::rules_digest(&rules), "units": units, "keys": [],
+           "result": fabrewk_core::alambique::rules_digest(&result)})
+}
+
+#[test]
+fn f1c_3_a_proposal_recorded_before_the_conversion_is_approved_after_it() {
+    // F1C-3: the proposal is on record before the fermento has its old form, and approving it after the
+    // conversion is the real move, not a command printed.
+    let fx = published("convert-approve");
+    let id =
+        sweep(&fx, answer(&fx, &[(1, rules_edit(&fx, 1, "One."))])).doc()["proposals"][0].as_str().unwrap().to_owned();
+    fs::write(fermento_path(&fx), old_fermento(INPUT)).unwrap();
+    fx.commit("the old form, with a proposal waiting");
+    ok(&sweep(&fx, answer(&fx, &[])));
+    let (t, p) = fermento::open(&fx.domain, "xel").unwrap();
+    assert!(!p.old && p.input(&t) == INPUT);
+    assert!(t.contains(&format!("fabrewk approve {id}")), "{t}");
+    ok(&fx.run(&["approve", &id, "--say", SAY, "--json"]));
+    ok(&fx.run(&["check"]));
+}
+
+#[test]
+fn f1c_2_a_proposal_whose_target_changed_is_shown_out_of_date_and_not_approvable() {
+    let fx = published("moved-rules");
+    let doc = sweep(&fx, answer(&fx, &[(1, rules_edit(&fx, 1, "One.")), (2, rules_edit(&fx, 2, "Two."))])).doc();
+    let (one, two) = (doc["proposals"][0].as_str().unwrap(), doc["proposals"][1].as_str().unwrap());
+    ok(&fx.run(&["approve", one, "--say", SAY, "--json"]));
+    ok(&sweep(&fx, answer(&fx, &[])));
+    let zone = text(&fx);
+    assert!(!zone.contains(&format!("fabrewk approve {two}")), "{zone}");
+    assert!(
+        zone.contains(
+            "**Punto 2: una propuesta para las reglas del proyecto, obsoleta**\n\nLo que cambia:\n\nLa regla R2, con \
+             este texto:"
+        ) && zone.contains(&format!(
+            "Ya no se puede aprobar: las reglas del proyecto cambiaron desde que se redactó. Un maestro la descarta \
+             con este comando, que le pide sus palabras; un barrido posterior puede redactarla de nuevo sobre las \
+             reglas como están.\n\n    fabrewk discard {two}\n\n"
+        )),
+        "{zone}"
+    );
+    // The answer and approve agree: approving it is refused.
+    refused(&fx, &["approve", two, "--say", SAY], "PROPOSAL_STALE", 1, "es");
+}
+
+#[test]
+fn f1c_1_a_skill_name_that_breaks_lines_is_written_on_one_line() {
+    // A folder of the tools' skills whose name holds line breaks: the answer writes it on one line, so the next split
+    // finds the parts once; both forms, and nothing is refused after the events are written.
+    for old in [true, false] {
+        let fx = published(if old { "skill-name-old" } else { "skill-name" });
+        if old {
+            fs::write(fermento_path(&fx), old_fermento(INPUT)).unwrap();
+            fx.commit("the old form");
+        }
+        fs::create_dir_all(fx.home.join(format!(".claude/skills/x\nAGENTE:\n{}\ny", fermento::MARKER))).unwrap();
+        ok(&sweep(&fx, answer(&fx, &[])));
+        let zone = text(&fx);
+        assert!(zone.contains(&format!("- claude: x\\u{{a}}AGENTE:\\u{{a}}{}\\u{{a}}y\n", fermento::MARKER)), "{zone}");
+        let (t, p) = fermento::open(&fx.domain, "xel").unwrap();
+        assert!(!p.old && p.input(&t) == INPUT);
+        ok(&fx.run(&["check"]));
+    }
 }
 
 /// An answer for the fixture's two points, written without splitting the fermento (which may not split).

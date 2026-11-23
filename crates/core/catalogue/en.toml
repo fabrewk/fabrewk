@@ -1070,6 +1070,12 @@ alambique = "Approving it puts this text in the alambique in place of what it re
 rules = "Approving it changes the project's rules as shown, regenerates RULES.md, and records the maestro's decision with their words and signature."
 formula = "Approving it makes this text the formula the agents follow, which authorizes the work inside its bounds, and records the maestro's decision with their words and signature."
 
+[fermento.moved]
+about = "Why a proposal whose target changed since it was drafted can no longer be approved, by what it edits"
+alambique = "It can no longer be approved: the alambique changed since it was drafted. A maestro discards it with this command, which asks for their words; a later sweep can draft it again on the alambique as it stands."
+rules = "It can no longer be approved: the project's rules changed since it was drafted. A maestro discards it with this command, which asks for their words; a later sweep can draft it again on the rules as they stand."
+formula = "It can no longer be approved: the formula changed since it was drafted. A maestro discards it with this command, which asks for their words; a later sweep can draft it again on the formula as it stands."
+
 [fermento.target]
 about = "What a proposal edits"
 alambique = "the alambique"

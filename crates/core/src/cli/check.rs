@@ -279,8 +279,8 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
         Err(_) if !absent => found.push(("C5", refuse(CheckUnknown, Some(d), "the record does not replay"))),
         Err(_) => {}
     }
-    // C6 and C12: each maintainer's directory is listed in the policy and holds a fermento, whose separator stands
-    // once (REQ-FER-1, REQ-FER-9). A directory that cannot be listed is C1's `CHECK_UNKNOWN`.
+    // C6 and C12: each maintainer's directory is listed in the policy and holds a fermento, whose parts split
+    // (REQ-FER-1, REQ-FER-9, formula 1c). A directory that cannot be listed is C1's `CHECK_UNKNOWN`.
     let listed: Option<BTreeSet<String>> =
         cx.policy.as_ref().map(|p| identity::maintainers(&p.settings).into_iter().map(|m| m.alias).collect());
     let dirs = std::fs::read_dir(d).into_iter().flatten().flatten();
