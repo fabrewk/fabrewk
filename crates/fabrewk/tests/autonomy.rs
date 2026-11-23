@@ -290,6 +290,11 @@ fn formula_1b_1_3_the_phase_counts_every_stage_its_agents_work_on() {
         let doc = agent(&fx, &["propose", &outside(&fx, "more.json", &json!({"stage": stage, "tasks": [task]}))]);
         added.push(doc["tasks"][0]["id"].as_str().unwrap().to_owned());
     }
+    // A proposal an agent rejects, never authorized or run, reserves nothing (F1B-14): a stage of 120 dispatches whose
+    // task the agent rejects leaves the phase's twenty whole.
+    let (large, unused) = proposed(&fx, json!({"budget": {"dispatches": 120, "minutes": 2400}}), json!({}));
+    agent(&fx, &["reject", &unused]);
+    assert_eq!(fx.events(&format!("stage-{large}")).len(), 1);
     approve(&fx, &BOUNDS.replace("12", "20").replace("240", "480"));
     agent(&fx, &["authorize", &added[0], "--seen", &shown(&fx, &added[0])]);
     exceeds(

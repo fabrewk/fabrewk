@@ -232,10 +232,12 @@ impl Mover {
             return Ok(());
         }
         // The budgets of the other stages agents worked on in this phase, each once: every stage one of whose agent's
-        // moves, or one of its tasks', cites a cut of the phase (F1B-12).
+        // moves that reserve or spend, or one of its tasks', cites a cut of the phase (F1B-12); a rejection or a close
+        // reserves nothing (F1B-14).
         let same = |e: &crate::record::Event| {
             let cut = &e.value["payload"]["formula"]["cut"];
-            i.cuts.iter().any(|c| cut == c.id.as_str() && c.phase == i.phase)
+            ["stage-authorized", "task-authorized", "run-started", "task-accepted"].contains(&e.kind.as_str())
+                && i.cuts.iter().any(|c| cut == c.id.as_str() && c.phase == i.phase)
         };
         let of = |n: &String, e: &[crate::record::Event]| match n.strip_prefix("task-") {
             Some(_) => format!("stage-{}", e[0].value["payload"]["stage"].as_str().unwrap_or_default()),
