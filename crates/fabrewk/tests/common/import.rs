@@ -56,7 +56,8 @@ pub fn importable(name: &str, real: bool) -> (Fx, Vec<String>) {
     let write = |rel: &str, text: &str| std::fs::write(fx.root.join(rel), text).unwrap();
     write(".brewstillery/settings.toml", &project(&fx.keys));
     write(".brewstillery/xel/settings.toml", PERSONAL);
-    write(".brewstillery/xel/fermento.md", &fermento(INPUT));
+    // The bootstrap's fermento is of the form 0.2.0 wrote, as this repository's was at its import.
+    write(".brewstillery/xel/fermento.md", &old_fermento(INPUT));
     write(".brewstillery/ALAMBIQUE.md", "# Fabrewk\n\n## 1. What it must achieve\n\nTo build itself.\n");
     write(".brewstillery/STATUS.md", "# Status, written by hand\n");
     write("AGENTS.md", "# Rules\n\nThe project's rules.\n");

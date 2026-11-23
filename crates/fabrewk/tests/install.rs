@@ -258,11 +258,13 @@ fn req_ins_2_the_plan_holds_every_item_and_its_identity_is_its_digest() {
     .unwrap();
     assert_eq!(content(&doc, ".brewstillery/.gitignore"), "local/\n");
     assert_eq!(content(&doc, "CLAUDE.md"), "@AGENTS.md\n");
-    // The fermento: the catalogue's empty input, then the separator block, which the finder reads with no point.
+    // The fermento (formula 1c point 2): the catalogue's short header, then the line MAESTRO: over an empty input and
+    // the line AGENT:, which the finder reads with no point; no banner of the old separator.
     let fermento = content(&doc, ".brewstillery/ana/fermento.md");
     let parts = fabrewk_core::fermento::split(&fermento, "ana").unwrap();
-    assert!(fabrewk_core::fermento::points(&fermento[..parts.input_end]).is_empty());
-    assert!(fermento.ends_with(&fabrewk_core::fermento::block("en", "ana")));
+    assert!(!parts.old && fabrewk_core::fermento::points(parts.input(&fermento)).is_empty());
+    let header = fabrewk_core::cli::say("en", "install.fermento", &[("alias", "ana")]);
+    assert_eq!(fermento, format!("{header}MAESTRO:\n\nAGENT:\n"));
     let block = file(&doc, "AGENTS.md");
     assert_eq!(block["content"], block["lines"]);
     assert!(block["lines"].as_str().unwrap().starts_with("<!-- fabrewk:entry begin -->\n"), "{block}");

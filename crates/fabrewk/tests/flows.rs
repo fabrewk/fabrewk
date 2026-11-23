@@ -235,8 +235,9 @@ fn f_3_a_maestro_and_a_contributor_in_two_clones() {
     assert_eq!(swept["points"], mine["points"], "{swept} {mine}");
     for alias in ["ana", "xel"] {
         let zone = fs::read_to_string(maestro.domain.join(alias).join("fermento.md")).unwrap();
-        let separator = zone.find(&fabrewk_core::fermento::block("en", alias)).unwrap();
-        assert!(zone[separator..].contains("About 1"), "{alias}: {zone}");
+        // The first sweep of ana's fermento converted its separator: both answers stand under the agent's line.
+        let separator = zone.find("\nAGENTE:\n").unwrap();
+        assert!(zone[separator..].contains("About 1") && zone.starts_with("MAESTRO:\n"), "{alias}: {zone}");
     }
 
     // Both clones sweep the maestro's fermento apart, on one stream: merged, the record is forked.

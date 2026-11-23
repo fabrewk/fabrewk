@@ -39,7 +39,7 @@ fn points(fx: &Fx) -> Vec<Point> {
 
 fn points_of(fx: &Fx, alias: &str) -> Vec<Point> {
     let (text, parts) = fermento::open(&fx.domain, alias).unwrap();
-    fermento::points(&text[..parts.input_end])
+    fermento::points(parts.input(&text))
 }
 
 fn edit(text: &str) -> Value {
@@ -185,7 +185,7 @@ fn req_fer_8_a_state_typed_into_the_answer_is_overwritten_at_the_next_sweep() {
     let fx = published("typed");
     ok(&sweep(&fx, answer(&fx, &[(2, edit("**6.1.** New."))])));
     let generated = text(&fx);
-    let typed = generated.replace("pendiente", "incorporada");
+    let typed = generated.replace("Lo que cambia:", "Incorporada.\n\nLo que cambia:");
     assert_ne!(typed, generated);
     fs::write(fermento_path(&fx), &typed).unwrap();
     fx.commit("typed by hand");
@@ -236,6 +236,20 @@ fn refusal_answer_invalid() {
     bad["points"][0]["recommendation"]["clarify"] = json!(format!("a\n{}\nb", fermento::MARKER));
     write(&bad);
     refused(&fx, &args, "ANSWER_INVALID", 1, "es");
+    // A line that opens a part, in any catalogue's rendering, would make the next split ambiguous (formula 1c).
+    for line in ["MAESTRO:", "AGENTE:", "AGENT:"] {
+        let mut bad = doc.clone();
+        bad["points"][1]["recommendation"]["destination"] = json!(format!("alambique\n{line}"));
+        write(&bad);
+        let before = fx.snapshot();
+        refused(&fx, &args, "ANSWER_INVALID", 1, "es");
+        assert!(fx.snapshot() == before, "{line}");
+    }
+    // The same words inside a line are prose, not a part's line.
+    let mut fine = doc.clone();
+    fine["points"][0]["recommendation"]["clarify"] = json!("Write it under MAESTRO: as a point.");
+    write(&fine);
+    ok(&fx.run(&args));
     // Without `--answer`, a usage error.
     assert_eq!(fx.run(&["sweep", "xel"]).status, 2);
 }
@@ -272,11 +286,21 @@ fn refusal_separator_missing_ambiguous_and_damaged_write_nothing() {
     let args = ["sweep", "xel", "--answer", file];
     let good = text(&fx);
     let block = fermento::block("en", "xel");
+    let old = old_fermento(INPUT);
     let cases = [
-        ("SEPARATOR_MISSING", good.replace(fermento::MARKER, "")),
+        // The form of formula 1c: a line missing, both inside a fence, a line twice, the two in the wrong order, and
+        // the old separator beside them.
+        ("SEPARATOR_MISSING", good.replace("AGENTE:\n", "")),
+        ("SEPARATOR_MISSING", good.replace("MAESTRO:\n", "MAESTRO: \n")),
         ("SEPARATOR_MISSING", format!("```\n{good}```\n")),
+        ("SEPARATOR_AMBIGUOUS", format!("{good}\nAGENTE:\n")),
+        ("SEPARATOR_AMBIGUOUS", format!("MAESTRO:\n{good}")),
         ("SEPARATOR_AMBIGUOUS", format!("{good}\n{block}")),
-        ("SEPARATOR_DAMAGED", good.replace("INPUT", "input")),
+        ("SEPARATOR_DAMAGED", format!("AGENTE:\n{INPUT}MAESTRO:\n")),
+        // The old form, until its first sweep: as before 1c.
+        ("SEPARATOR_MISSING", old.replace(fermento::MARKER, "")),
+        ("SEPARATOR_AMBIGUOUS", format!("{old}\n{block}")),
+        ("SEPARATOR_DAMAGED", old.replace("INPUT", "input")),
     ];
     for (code, broken) in cases {
         fs::write(fermento_path(&fx), &broken).unwrap();
@@ -285,6 +309,79 @@ fn refusal_separator_missing_ambiguous_and_damaged_write_nothing() {
         let e = refused(&fx, &["check"], code, 3, "es");
         assert_eq!(e["check"], "C6");
     }
+}
+
+#[test]
+fn formula_1c_3_the_first_sweep_converts_the_old_separator_once_keeping_the_input_byte_for_byte() {
+    let fx = published("convert");
+    // A fermento as 0.2.0 wrote it, committed by its maintainer.
+    fs::write(fermento_path(&fx), old_fermento(INPUT)).unwrap();
+    fx.commit("the old form");
+    let before = text(&fx);
+    let (t, p) = fermento::open(&fx.domain, "xel").unwrap();
+    assert!(p.old);
+    let (input, points_before) = (t[..p.input_end].to_owned(), points(&fx));
+    let commits = log(&fx);
+    let ran = sweep(&fx, answer(&fx, &[(2, edit("**6.1.** New."))]));
+    ok(&ran);
+    // The new form: MAESTRO: above the input, kept byte for byte, and AGENTE: (xel's es-MX) in place of the block.
+    let after = text(&fx);
+    let (t, p) = fermento::open(&fx.domain, "xel").unwrap();
+    assert!(!p.old);
+    assert_eq!(p.input(&t), input);
+    assert!(after.starts_with(&format!("MAESTRO:\n{input}AGENTE:\n\n## Respuesta del integrador\n")), "{after}");
+    assert!(!after.contains(fermento::MARKER) && !after.contains("▼▼▼"), "{after}");
+    // The points keep their digests, so the proposal recorded with the conversion waits approvable, not stale.
+    assert_eq!(points(&fx), points_before);
+    assert!(after.contains("fabrewk approve ") && !after.contains("obsoleta"), "{after}");
+    // One record commit holds the converted fermento, and check passes.
+    assert_eq!(log(&fx), commits + 1);
+    assert!(fx.git(&["show", "--name-only", "--format=", "HEAD"]).contains(".brewstillery/xel/fermento.md"));
+    ok(&fx.run(&["check"]));
+    // Once: the next sweep leaves the parts as they are and writes the same answer.
+    ok(&sweep(&fx, answer(&fx, &[(2, edit("**6.1.** New."))])));
+    assert_eq!(text(&fx), after);
+    assert_ne!(before, after);
+}
+
+#[test]
+fn formula_1c_3_the_conversion_is_in_the_maintainers_language_and_stops_when_the_input_opens_a_part() {
+    // A maintainer with no personal file speaks the default `en`: the agent's line is AGENT:.
+    let fx = published("convert-en");
+    fs::remove_file(fx.domain.join("xel/settings.toml")).unwrap();
+    fs::write(fermento_path(&fx), old_fermento(INPUT)).unwrap();
+    fx.commit("the old form, in en");
+    ok(&sweep(&fx, answer(&fx, &[])));
+    assert!(text(&fx).starts_with(&format!("MAESTRO:\n{INPUT}AGENT:\n\n## Integrator's answer\n")), "{}", text(&fx));
+    // An input that holds a line opening a part, outside code blocks, would not convert into one split: the sweep
+    // stops with nothing written. Inside a fence the same line is only an example.
+    let fx = published("convert-ambiguous");
+    fs::write(fermento_path(&fx), old_fermento(&format!("{INPUT}AGENTE:\n\n"))).unwrap();
+    fx.commit("an input with the agent's line");
+    let file = answer_unchecked(&fx);
+    let before = fx.snapshot();
+    refused(&fx, &["sweep", "xel", "--answer", file], "SEPARATOR_AMBIGUOUS", 1, "es");
+    assert!(fx.snapshot() == before);
+    let example = format!("{INPUT}```\nMAESTRO:\nAGENTE:\n```\n\n");
+    fs::write(fermento_path(&fx), old_fermento(&example)).unwrap();
+    fx.commit("the lines as an example");
+    ok(&sweep(&fx, answer(&fx, &[])));
+    let (t, p) = fermento::open(&fx.domain, "xel").unwrap();
+    assert_eq!(p.input(&t), example);
+}
+
+/// An answer for the fixture's two points, written without splitting the fermento (which may not split).
+fn answer_unchecked(fx: &Fx) -> &'static str {
+    let rows: Vec<Value> = fermento::points(INPUT)
+        .iter()
+        .map(|p| {
+            let rec = json!({"point": "About", "clarify": "Say it.", "destination": "alambique 6.1"});
+            json!({"number": p.number, "digest": p.digest, "recommendation": rec})
+        })
+        .collect();
+    let doc = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "m"}, "points": rows});
+    fs::write(fx.root.join("answer.json"), serde_json::to_vec(&doc).unwrap()).unwrap();
+    "answer.json"
 }
 
 #[test]

@@ -53,7 +53,7 @@ Documents with --json: `fabrewk.check/1`
 | C3 | The record replays: versions, digests, canonical form, chains, forks, transitions, signatures, identifiers. | `RECORD_VERSION_UNKNOWN`, `RECORD_BROKEN`, `RECORD_DIGEST_MISMATCH`, `RECORD_NONCANONICAL`, `RECORD_FORK`, `RECORD_TRANSITION_INVALID`, `ATTEMPT_ENDED`, `RECORD_SIGNATURE_INVALID`, `RECORD_ID_COLLISION` | effective |
 | C4 | The record is present and has not rolled back: effective where Git's history is walked, cooperative on one machine. | `RECORD_ABSENT`, `RECORD_ROLLBACK`, `MARK_INVALID` | effective |
 | C5 | STATUS.md and RULES.md are what a fresh generation from the record gives. | `VIEW_STALE` | effective |
-| C6 | Each fermento has its separator exactly once outside fenced code blocks, inside a rendering Fabrewk writes. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | effective |
+| C6 | Each fermento has its MAESTRO: line and then its AGENT: line, each once outside fenced code blocks; or, until its first sweep, the separator Fabrewk wrote before them. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | effective |
 | C7 | The alambique and the formula are the texts a maestro last approved. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | effective |
 | C8 | The domain's entries, the aliases, its ignore file, and the product's ignore rule. | `DOMAIN_UNKNOWN_ENTRY`, `ALIAS_INVALID`, `GITIGNORE_CHANGED`, `DOMAIN_NOT_IGNORED` | effective |
 | C9 | No file looks like a credential: a heuristic. | `CREDENTIAL_SUSPECTED` | cooperative |
@@ -555,7 +555,7 @@ Refusals
 
 ## `fabrewk sweep <alias> --answer <file> [--json]`
 
-Records the integrator's answer to one maintainer's fermento: what it recommends and the edits it drafts, and writes the answer below the separator.
+Records the integrator's answer to one maintainer's fermento: what it recommends and the edits it drafts, and writes the answer under the fermento's AGENT: line, converting once a fermento that still has the old separator.
 
 - `<alias>`: The maintainer, by alias.
 - `--answer <file>`: The JSON file with the integrator's answer; its format is below.
@@ -601,10 +601,10 @@ Refusals
 - `ALIAS_INVALID`: A name that is not a valid alias: lowercase letters, digits and single hyphens, starting with a letter, at most 32 characters, and not a reserved name.
 - `MAINTAINER_UNLISTED`: That alias is no maintainer of the policy in force.
 - `FERMENTO_MISSING`: The maintainer has no fermento.md.
-- `SEPARATOR_MISSING`: The fermento has no separator line outside fenced code blocks.
-- `SEPARATOR_AMBIGUOUS`: The separator's marker stands on more than one line outside fenced code blocks.
-- `SEPARATOR_DAMAGED`: The lines around the separator's marker are not a rendering Fabrewk writes, or the file is not valid text.
-- `ANSWER_INVALID`: The answer file does not have the shape sweep reads, or one of its texts would break the separator.
+- `SEPARATOR_MISSING`: The fermento has no MAESTRO: line or no AGENT: line, alone on its line outside fenced code blocks.
+- `SEPARATOR_AMBIGUOUS`: The MAESTRO: line or the AGENT: line stands more than once outside fenced code blocks, or the old separator stands with one of them, or more than once.
+- `SEPARATOR_DAMAGED`: The AGENT: line stands above the MAESTRO: line, or the lines around the old separator's marker are not a rendering Fabrewk writes, or the file is not valid text.
+- `ANSWER_INVALID`: The answer file does not have the shape sweep reads, or one of its texts would break the fermento's parts: a line MAESTRO:, AGENT: or the old separator's marker.
 - `POINT_CHANGED`: A point of the answer does not exist in the fermento, changed since it was read, or has no recommendation.
 - `INPUT_UNCOMMITTED`: The fermento's input differs from the committed one, and the sweep's commit would carry your edit.
 - `INPUT_CHANGED`: The fermento's input changed while the sweep ran.

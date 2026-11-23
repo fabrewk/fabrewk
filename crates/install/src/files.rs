@@ -59,9 +59,10 @@ pub fn personal(alias: &str, lang: &str) -> String {
     format!("[maintainer]\nalias = {}\n\n[languages]\nagentInteraction = {}\n", quote(alias), quote(lang))
 }
 
-/// The first maestro's fermento: the catalogue's empty input and the separator block (REQ-FER-1).
+/// The first maestro's fermento (formula 1c point 2): the catalogue's short header, then the line `MAESTRO:` over an
+/// empty input and the line `AGENT:`, as `lang` renders them.
 pub fn fermento(alias: &str, lang: &str) -> String {
-    say(lang, "install.fermento", &[("alias", alias)]) + &fabrewk_core::fermento::block(lang, alias)
+    fabrewk_core::fermento::empty(lang, &say(lang, "install.fermento", &[("alias", alias)]))
 }
 
 /// The first alambique (REQ-INS-8): the title naming the project, the opening, and three numbered sections, each

@@ -1,8 +1,9 @@
-//! The fermento and its answer (REQ-FER-1 to REQ-FER-4, REQ-FER-8, REQ-FER-10; part 8a, D-072): the separator found
-//! once outside fenced code blocks, the points above it, the payloads of the sweep and of the proposals, the proposals'
-//! states derived from the record, and the answer zone generated from the events alone. A fence is a top-level
+//! The fermento and its answer (REQ-FER-1 to REQ-FER-4, REQ-FER-8, REQ-FER-10; part 8a, D-072; formula 1c): the lines
+//! `MAESTRO:` and `AGENT:` found once each outside fenced code blocks, or the separator of before 1c until its first
+//! sweep converts it, the points of the maintainer's part, the payloads of the sweep and of the proposals, the
+//! proposals' states derived from the record, and the answer generated from the events alone. A fence is a top-level
 //! CommonMark fenced code block: one inside a list item or a quotation starts after a prefix this finder does not
-//! read, and a separator at the start of a line is never inside one.
+//! read, and a line that opens a part, at the start of a line, is never inside one.
 
 use crate::cli::{CATALOGUES, say};
 use crate::code::{Code, Error, refuse};
@@ -14,14 +15,51 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-/// The line that separates a maintainer's input from the agents' answers (REQ-FER-1).
+/// The line of the separator a fermento had before formula 1c (REQ-FER-1), read until its first sweep converts it.
 pub const MARKER: &str = "<!-- fabrewk:fermento-separator v1 -->";
 
-/// What a fermento is split into: the input ends at `input_end`, the separator block runs to `after`.
+/// What a fermento is split into. Its maintainer's part, whose points a sweep answers, runs from `input_start` to
+/// `input_end`, and everything above `input_end` is theirs; the line that opens the agent's part runs to `after`. In
+/// the form before formula 1c (`old`), the maintainer's part is everything above the separator's block, which runs to
+/// `after`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Parts {
+    pub input_start: usize,
     pub input_end: usize,
     pub after: usize,
+    pub old: bool,
+}
+
+impl Parts {
+    /// The maintainer's part of `text`, the text this split was made of.
+    pub fn input<'a>(&self, text: &'a str) -> &'a str {
+        &text[self.input_start..self.input_end]
+    }
+}
+
+/// The line that opens the maintainer's part (`maestro`) or the agent's (`agent`), as `lang` renders it (formula 1c
+/// point 1).
+pub fn line(lang: &str, part: &str) -> String {
+    say(lang, &format!("fermento.{part}"), &[])
+}
+
+/// Every rendering a catalogue has of the line that opens `part`.
+fn openers(part: &str) -> Vec<String> {
+    let mut all: Vec<String> = CATALOGUES.iter().map(|(lang, _)| line(lang, part)).collect();
+    all.sort();
+    all.dedup();
+    all
+}
+
+/// Whether a text holds, as a line of its own, the line that opens a part of a fermento in any catalogue.
+pub(crate) fn opens_a_part(text: &str) -> bool {
+    let all = [openers("maestro"), openers("agent")].concat();
+    text.lines().any(|l| all.iter().any(|o| o == l))
+}
+
+/// A new fermento (formula 1c point 2): `header`, then the maintainer's part, empty, and the agent's line, in `lang`.
+pub fn empty(lang: &str, header: &str) -> String {
+    format!("{header}{}\n\n{}\n", line(lang, "maestro"), line(lang, "agent"))
 }
 
 /// The lines of `text` with the byte offset each starts at; a final line without a break is a line, and a break is
@@ -78,24 +116,46 @@ pub fn block(lang: &str, alias: &str) -> String {
     say(lang, "fermento.separator", &[("alias", alias)])
 }
 
-/// Finds the separator (REQ-FER-1): the marker exactly once outside fences, inside one of the catalogue's renderings.
+/// Splits a fermento into its parts (6.7; formula 1c point 1): the line `MAESTRO:` and then the line `AGENT:`, as a
+/// catalogue renders them, each alone on its line and once outside fenced code blocks; or, before its first sweep,
+/// the separator of REQ-FER-1, the marker exactly once outside fences inside one of the catalogue's renderings, and
+/// no line that opens a part. Anything else stops the command with nothing written.
 pub fn split(text: &str, alias: &str) -> Result<Parts, (Code, &'static str)> {
     let all = lines(text);
     let texts: Vec<&str> = all.iter().map(|l| l.1).collect();
     let fenced = fenced(&texts);
-    let marks: Vec<usize> = (0..texts.len()).filter(|&i| !fenced[i] && texts[i] == MARKER).collect();
+    let outside = |set: &[String]| -> Vec<usize> {
+        (0..texts.len()).filter(|&i| !fenced[i] && set.iter().any(|s| s == texts[i])).collect()
+    };
+    let start = |i: usize| all.get(i).map_or(text.len(), |l| l.0);
+    let marks = outside(&[MARKER.to_owned()]);
+    let (maestro, agent) = (outside(&openers("maestro")), outside(&openers("agent")));
+    if marks.is_empty() {
+        return match (&maestro[..], &agent[..]) {
+            ([], _) | (_, []) => {
+                Err((Code::SeparatorMissing, "no MAESTRO: line, or no AGENT: line, outside code blocks"))
+            }
+            ([m], [a]) if m < a => {
+                Ok(Parts { input_start: start(m + 1), input_end: all[*a].0, after: start(a + 1), old: false })
+            }
+            ([_], [_]) => Err((Code::SeparatorDamaged, "the AGENT: line stands above the MAESTRO: line")),
+            _ => Err((Code::SeparatorAmbiguous, "a MAESTRO: or AGENT: line stands more than once outside code blocks")),
+        };
+    }
+    if !maestro.is_empty() || !agent.is_empty() {
+        return Err((
+            Code::SeparatorAmbiguous,
+            "the old separator and a MAESTRO: or AGENT: line stand outside code blocks",
+        ));
+    }
     let [at] = marks[..] else {
-        return Err(if marks.is_empty() {
-            (Code::SeparatorMissing, "no line is the marker outside a fenced code block")
-        } else {
-            (Code::SeparatorAmbiguous, "the marker stands on more than one line outside fenced code blocks")
-        });
+        return Err((Code::SeparatorAmbiguous, "the marker stands on more than one line outside fenced code blocks"));
     };
     for lines in renderings(alias) {
-        let Some(start) = lines.iter().position(|l| l == MARKER).and_then(|i| at.checked_sub(i)) else { continue };
-        if texts.get(start..start + lines.len()).is_some_and(|t| t.iter().zip(&lines).all(|(a, b)| a == b)) {
-            let end = start + lines.len();
-            return Ok(Parts { input_end: all[start].0, after: all.get(end).map_or(text.len(), |l| l.0) });
+        let Some(first) = lines.iter().position(|l| l == MARKER).and_then(|i| at.checked_sub(i)) else { continue };
+        if texts.get(first..first + lines.len()).is_some_and(|t| t.iter().zip(&lines).all(|(a, b)| a == b)) {
+            let (input_end, after) = (all[first].0, start(first + lines.len()));
+            return Ok(Parts { input_start: 0, input_end, after, old: true });
         }
     }
     Err((Code::SeparatorDamaged, "the lines around the marker are none of the catalogue's renderings"))
@@ -289,6 +349,13 @@ pub fn check_answer(v: &Value) -> Result<(), Error> {
         other => other,
     })?;
     numbers(&v["points"])?;
+    // No text opens a part of the fermento, which would make the next split ambiguous (formula 1c point 1). The record
+    // holds this at the command only: events written before 1c are not read against it.
+    let mut texts = Vec::new();
+    strings(v, &mut texts);
+    if texts.iter().any(|t| opens_a_part(t)) {
+        return Err(invalid("answer: a text holds a line that opens a part of the fermento, MAESTRO: or AGENT:"));
+    }
     v["points"].as_array().into_iter().flatten().filter_map(|p| p.get("edit")).try_for_each(edit)
 }
 
@@ -448,21 +515,24 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
     if !waiting.is_empty() {
         out += &format!("### {}\n\n", t("proposals", &[]));
     }
+    // Each proposal in prose (formula 1c point 4): what it changes, what approving it does, and the two short commands
+    // that decide it, each of which asks for the maestro's words; the identifier is only in them.
     for p in &waiting {
         let n = p.payload["point"]["number"].to_string();
-        let target = t(&format!("target.{}", p.payload["target"].as_str().unwrap_or_default()), &[]);
-        let state = t(&format!("state.{}", if stale(p, sweep) { "stale" } else { "pending" }), &[]);
-        out += &format!("**{}**\n\n", t("proposal", &[("number", &n), ("state", &state), ("target", &target)]));
-        if !stale(p, sweep) {
-            out += &format!("{}\n\n    fabrewk approve {}\n\n", t("approve", &[]), p.id);
-        }
-        out += &format!("{}\n\n    fabrewk discard {}\n\n", t("discard", &[]), p.id);
+        let target = p.payload["target"].as_str().unwrap_or_default();
+        let state = if stale(p, sweep) { "stale" } else { "pending" };
+        let title =
+            t(&format!("proposal.{state}"), &[("number", &n), ("target", &t(&format!("target.{target}"), &[]))]);
+        out += &format!("**{title}**\n\n{}\n\n", t("changes", &[]));
         for u in p.payload["units"].as_array().into_iter().flatten() {
             let (kind, num) = (u["kind"].as_str().unwrap_or_default(), |k: &str| u[k].to_string());
-            let label = t(&format!("unit.{kind}"), &[("n", &num("n")), ("m", &num("m"))]);
+            let params = [("n", num("n")), ("m", num("m"))];
+            let params: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
             match u["text"].as_str() {
-                Some(text) => out += &format!("{label}\n\n{f}\n{text}\n{f}\n\n", f = fence(text)),
-                None => out += &format!("{label}: {}\n\n", t("removed", &[])),
+                Some(text) => {
+                    out += &format!("{}\n\n{f}\n{text}\n{f}\n\n", t(&format!("unit.{kind}"), &params), f = fence(text));
+                }
+                None => out += &format!("{}\n\n", t("unit.rule-removed", &params)),
             }
         }
         for k in p.payload["keys"].as_array().into_iter().flatten() {
@@ -477,7 +547,15 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
                 )
             );
         }
-        out += &format!("{}\n\n", t("reference", &[("id", &p.id)]));
+        out += &match state {
+            "pending" => format!(
+                "{} {}\n\n    fabrewk approve {id}\n    fabrewk discard {id}\n\n",
+                t(&format!("effect.{target}"), &[]),
+                t("decide", &[]),
+                id = p.id
+            ),
+            _ => format!("{}\n\n    fabrewk discard {}\n\n", t("decide-stale", &[]), p.id),
+        };
     }
     if !skills.is_empty() {
         out += &format!("### {}\n\n{}\n\n", t("skills", &[]), t("skills-about", &[]));
@@ -579,11 +657,23 @@ pub fn current(domain: &Path, alias: &str, digest: &str) -> Result<(String, Part
 }
 
 /// The fermento with its answer replaced by `answer` and its input as it was (REQ-FER-3); `INPUT_CHANGED` when the
-/// input's digest is no longer `digest`.
-pub fn compose(domain: &Path, alias: &str, digest: &str, answer: &str) -> Result<Vec<u8>, Error> {
+/// input's digest is no longer `digest`. A fermento of the old form is converted (formula 1c point 3): the line
+/// `MAESTRO:` above its input, kept byte for byte, and the line `AGENT:` in place of the separator's block, both as
+/// `lang` renders them. What is written is split again first: its maintainer's part must be the input as it stood.
+pub fn compose(domain: &Path, alias: &str, digest: &str, lang: &str, answer: &str) -> Result<Vec<u8>, Error> {
     let (text, parts) = current(domain, alias, digest)?;
-    let head = &text[..parts.after];
-    Ok(format!("{head}{}\n{answer}", if head.ends_with('\n') { "" } else { "\n" }).into_bytes())
+    let head = match parts.old {
+        true => format!("{}\n{}{}\n", line(lang, "maestro"), &text[..parts.input_end], line(lang, "agent")),
+        false => text[..parts.after].to_owned(),
+    };
+    let out = format!("{head}{}\n{answer}", if head.ends_with('\n') { "" } else { "\n" });
+    match split(&out, alias) {
+        Ok(p) if !p.old && p.input(&out) == parts.input(&text) => Ok(out.into_bytes()),
+        _ => {
+            let why = "the answer would not leave the maintainer's part as it stands under the line MAESTRO:";
+            Err(refuse(Code::SeparatorDamaged, Some(&domain.join(alias).join("fermento.md")), why))
+        }
+    }
 }
 
 /// A sweep's payload from what it saw (REQ-FER-3, REQ-FER-10).

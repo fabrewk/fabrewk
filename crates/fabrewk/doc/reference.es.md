@@ -53,7 +53,7 @@ Documentos con --json: `fabrewk.check/1`
 | C3 | El registro se reproduce: versiones, resúmenes, forma canónica, cadenas, bifurcaciones, transiciones, firmas, identificadores. | `RECORD_VERSION_UNKNOWN`, `RECORD_BROKEN`, `RECORD_DIGEST_MISMATCH`, `RECORD_NONCANONICAL`, `RECORD_FORK`, `RECORD_TRANSITION_INVALID`, `ATTEMPT_ENDED`, `RECORD_SIGNATURE_INVALID`, `RECORD_ID_COLLISION` | efectivo |
 | C4 | El registro existe y no ha retrocedido: efectivo donde se recorre la historia de Git, cooperativo en un solo equipo. | `RECORD_ABSENT`, `RECORD_ROLLBACK`, `MARK_INVALID` | efectivo |
 | C5 | STATUS.md y RULES.md son lo que da una generación nueva a partir del registro. | `VIEW_STALE` | efectivo |
-| C6 | Cada fermento tiene su separador una sola vez fuera de bloques de código, dentro de una versión que Fabrewk escribe. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | efectivo |
+| C6 | Cada fermento tiene su línea MAESTRO: y después su línea AGENTE:, cada una una sola vez fuera de bloques de código; o, hasta su primer barrido, el separador que Fabrewk escribía antes de ellas. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | efectivo |
 | C7 | El alambique y la fórmula son los textos que un maestro aprobó por última vez. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | efectivo |
 | C8 | Las entradas del dominio, los alias, su archivo de ignorados y la regla de ignorados del producto. | `DOMAIN_UNKNOWN_ENTRY`, `ALIAS_INVALID`, `GITIGNORE_CHANGED`, `DOMAIN_NOT_IGNORED` | efectivo |
 | C9 | Ningún archivo parece una credencial: una heurística. | `CREDENTIAL_SUSPECTED` | cooperativo |
@@ -555,7 +555,7 @@ Rechazos
 
 ## `fabrewk sweep <alias> --answer <file> [--json]`
 
-Registra la respuesta del integrador al fermento de un mantenedor: lo que recomienda y las ediciones que redacta, y escribe la respuesta debajo del separador.
+Registra la respuesta del integrador al fermento de un mantenedor: lo que recomienda y las ediciones que redacta, y escribe la respuesta debajo de la línea AGENTE: del fermento, y convierte una sola vez un fermento que aún tiene el separador anterior.
 
 - `<alias>`: El mantenedor, por su alias.
 - `--answer <file>`: El archivo JSON con la respuesta del integrador; su formato va abajo.
@@ -601,10 +601,10 @@ Rechazos
 - `ALIAS_INVALID`: Un nombre que no es un alias válido: minúsculas, dígitos y guiones sueltos, empezando con una letra, de 32 caracteres a lo más, y que no sea un nombre reservado.
 - `MAINTAINER_UNLISTED`: Ese alias no es mantenedor de la política vigente.
 - `FERMENTO_MISSING`: El mantenedor no tiene fermento.md.
-- `SEPARATOR_MISSING`: El fermento no tiene línea de separador fuera de los bloques de código.
-- `SEPARATOR_AMBIGUOUS`: La marca del separador está en más de una línea fuera de los bloques de código.
-- `SEPARATOR_DAMAGED`: Las líneas alrededor de la marca del separador no son una versión que Fabrewk escribe, o el archivo no es texto válido.
-- `ANSWER_INVALID`: El archivo de la respuesta no tiene la forma que lee sweep, o uno de sus textos rompería el separador.
+- `SEPARATOR_MISSING`: El fermento no tiene línea MAESTRO: o no tiene línea AGENTE:, sola en su línea fuera de los bloques de código.
+- `SEPARATOR_AMBIGUOUS`: La línea MAESTRO: o la línea AGENTE: está más de una vez fuera de los bloques de código, o el separador anterior está junto con alguna de ellas, o más de una vez.
+- `SEPARATOR_DAMAGED`: La línea AGENTE: está arriba de la línea MAESTRO:, o las líneas alrededor de la marca del separador anterior no son una versión que Fabrewk escribe, o el archivo no es texto válido.
+- `ANSWER_INVALID`: El archivo de la respuesta no tiene la forma que lee sweep, o uno de sus textos rompería las partes del fermento: una línea MAESTRO:, AGENTE: o la marca del separador anterior.
 - `POINT_CHANGED`: Un punto de la respuesta no existe en el fermento, cambió desde que se leyó, o no tiene recomendación.
 - `INPUT_UNCOMMITTED`: La entrada del fermento difiere de la que está en un commit, y el commit del barrido llevaría tu edición.
 - `INPUT_CHANGED`: La entrada del fermento cambió mientras corría el barrido.

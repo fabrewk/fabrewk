@@ -46,7 +46,7 @@ fn proposal(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Pla
                 let (text, parts) = fermento::open(&cx.domain, &p.alias)?;
                 let point = &p.payload["point"];
                 let same = |q: &fermento::Point| point["number"] == q.number && point["digest"] == q.digest;
-                if !fermento::points(&text[..parts.input_end]).iter().any(same) {
+                if !fermento::points(parts.input(&text)).iter().any(same) {
                     return Err(stale(format!("point {} of the fermento is gone or changed", point["number"])).into());
                 }
                 if target == "rules" && base != alambique::rules_digest(&held) {

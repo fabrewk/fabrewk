@@ -16,7 +16,10 @@ in the [command reference](../../crates/fabrewk/doc/reference.en.md).
   integrator proposes from the alambique, which a maestro approves. A project has none until its integrator proposes
   one.
 - **A fermento**, `.brewstillery/<alias>/fermento.md`, is each maintainer's own file, with what they want to add,
-  remove or discuss. The maintainer writes above its separator; agents answer below it.
+  remove or discuss. The maintainer writes under its line `MAESTRO:`; agents answer under its line `AGENT:`, as the
+  maintainer's language writes it (`AGENTE:` in Spanish). Each line stands alone and once outside code blocks, or
+  the sweep stops without writing. A fermento from before 0.3.0, with the separator Fabrewk wrote then, is converted
+  once by its first sweep, its input kept byte for byte.
 - **The record**, under `.brewstillery/data/`, holds every event as an immutable file: proposals, authorizations,
   attempts, checks, reviews, acceptances. A person's event is signed with their SSH key. `STATUS.md` and `RULES.md`
   are views generated from it; never edit them.
@@ -55,10 +58,11 @@ as effective or cooperative.
 
 ## The cycle of the alambique
 
-1. A maintainer writes points in their fermento, above the separator.
+1. A maintainer writes numbered points in their fermento, under the line `MAESTRO:`.
 2. The integrator, an agent, reads them and records its answer with `fabrewk sweep <alias> --answer <file>`: what it
    recommends for each point and, where there is consensus, the alambique's text it drafts. The answer is written
-   below the separator, and each drafted edit is a pending proposal.
+   under the line `AGENT:`, in prose: each drafted edit is a pending proposal, shown with what it changes and what
+   approving it does.
 3. A maestro reads the proposal in `fabrewk status` and approves it, `fabrewk approve <proposal> --say '<words>'`,
    which applies the edit and commits the alambique alone, or discards it, `fabrewk discard <proposal> --say
    '<words>'`. A proposal goes stale when its point, the alambique or its text change.

@@ -74,7 +74,7 @@ complete -c fabrewk -n '__fish_seen_subcommand_from run' -l say -r -d 'Your own 
 complete -c fabrewk -n '__fish_seen_subcommand_from run' -l say-lang -r -d 'The language tag of your words; by default, your languages.agentInteraction.'
 complete -c fabrewk -n '__fish_seen_subcommand_from run' -l json -d 'Gives the output as one JSON document with a schema field.'
 complete -c fabrewk -n '__fish_seen_subcommand_from run' -l help -d 'Shows this help.'
-complete -c fabrewk -n __fish_use_subcommand -a sweep -d 'Records the integrator'\''s answer to one maintainer'\''s fermento: what it recommends and the edits it drafts, and writes the answer below the separator.'
+complete -c fabrewk -n __fish_use_subcommand -a sweep -d 'Records the integrator'\''s answer to one maintainer'\''s fermento: what it recommends and the edits it drafts, and writes the answer under the fermento'\''s AGENT: line, converting once a fermento that still has the old separator.'
 complete -c fabrewk -n '__fish_seen_subcommand_from sweep' -l answer -r -d 'The JSON file with the integrator'\''s answer; its format is below.'
 complete -c fabrewk -n '__fish_seen_subcommand_from sweep' -l json -d 'Gives the output as one JSON document with a schema field.'
 complete -c fabrewk -n '__fish_seen_subcommand_from sweep' -l help -d 'Shows this help.'

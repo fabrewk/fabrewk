@@ -16,7 +16,10 @@ opciones y sus rechazos, en la [referencia de comandos](../../crates/fabrewk/doc
   integrador propone a partir del alambique, y que un maestro aprueba. Un proyecto no tiene ninguna hasta que su
   integrador propone una.
 - **Un fermento**, `.brewstillery/<alias>/fermento.md`, es el archivo propio de cada mantenedor, con lo que quiere
-  agregar, quitar o discutir. El mantenedor escribe arriba de su separador; los agentes responden debajo.
+  agregar, quitar o discutir. El mantenedor escribe debajo de su línea `MAESTRO:`; los agentes responden debajo de su
+  línea `AGENTE:`, como la escribe el idioma del mantenedor (`AGENT:` en inglés). Cada línea va sola y una sola vez
+  fuera de bloques de código, o el barrido se detiene sin escribir. Un fermento anterior a 0.3.0, con el separador que
+  Fabrewk escribía entonces, lo convierte una sola vez su primer barrido, con su entrada intacta byte por byte.
 - **El registro**, en `.brewstillery/data/`, guarda cada evento como un archivo inmutable: propuestas,
   autorizaciones, intentos, verificaciones, revisiones, aceptaciones. El evento de una persona se firma con su llave
   SSH. `STATUS.md` y `RULES.md` son vistas generadas a partir de él; nunca las edites.
@@ -58,10 +61,11 @@ control, marcado como efectivo o cooperativo.
 
 ## El ciclo del alambique
 
-1. Un mantenedor escribe puntos en su fermento, arriba del separador.
+1. Un mantenedor escribe puntos numerados en su fermento, debajo de la línea `MAESTRO:`.
 2. El integrador, un agente, los lee y registra su respuesta con `fabrewk sweep <alias> --answer <archivo>`: lo que
    recomienda para cada punto y, donde hay consenso, el texto del alambique que redacta. La respuesta se escribe debajo
-   del separador, y cada edición redactada es una propuesta pendiente.
+   de la línea `AGENTE:`, en prosa: cada edición redactada es una propuesta pendiente, con lo que cambia y lo que hace
+   aprobarla.
 3. Un maestro lee la propuesta en `fabrewk status` y la aprueba, `fabrewk approve <propuesta> --say '<palabras>'`, lo
    que aplica la edición y confirma solo el alambique, o la descarta, `fabrewk discard <propuesta> --say
    '<palabras>'`. Una propuesta caduca cuando cambian su punto, el alambique o su texto.

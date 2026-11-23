@@ -42,7 +42,7 @@ Each takes `--say '<words>'`, your own words, recorded as written and signed wit
 | Command | What it does |
 | --- | --- |
 | `fabrewk propose <file>` | Records a stage and its tasks, or tasks for a stage, from a JSON file. |
-| `fabrewk sweep <alias> --answer <file>` | Records the integrator's answer to a maintainer's fermento and writes it below the separator. |
+| `fabrewk sweep <alias> --answer <file>` | Records the integrator's answer to a maintainer's fermento and writes it under its `AGENT:` line. |
 | `fabrewk import <commit>` | Records as the formula's first approval a maestro's signed commit of `FORMULA.md` alone, once Git verifies the signature against a maestro's key in the policy in force. |
 | `fabrewk cut <cut> [--report]` | Records the cut of the approved formula the integrator opens, or with `--report` the cut in progress done, for the maestro's audit. |
 

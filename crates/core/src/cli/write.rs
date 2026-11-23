@@ -372,6 +372,8 @@ pub(super) struct Edit {
 pub(super) struct View {
     pub alias: String,
     pub digest: String,
+    /// The language a fermento of the old form is converted in (formula 1c point 3).
+    pub lang: &'static str,
     pub answer: Box<dyn Fn(&Replay) -> String>,
 }
 
@@ -656,7 +658,7 @@ fn held<T>(
     let record = crate::record::replay(&cx.domain, &PolicyVerifier).map_err(|mut e| late_view(e.remove(0)))?;
     if let Some(v) = &planned.view {
         let late = late("the next sweep writes the answer");
-        let bytes = fermento::compose(&cx.domain, &v.alias, &v.digest, &(v.answer)(&record)).map_err(late)?;
+        let bytes = fermento::compose(&cx.domain, &v.alias, &v.digest, v.lang, &(v.answer)(&record)).map_err(late)?;
         let path = std::path::PathBuf::from(&v.alias).join("fermento.md");
         crate::record::write_atomic(&cx.domain.join(&path), &bytes)?;
         views.push(path);

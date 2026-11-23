@@ -64,7 +64,7 @@ fn plan(cx: &Cx, alias: &str, answer: &Value, path: &Path, record: &Replay) -> R
         }
     }
     // The answer names each point of the input once, with the digest of its text as it stands (REQ-FER-3).
-    let input = fermento::points(&text[..parts.input_end]);
+    let input = fermento::points(parts.input(&text));
     let changed = |why: String| refuse(Code::PointChanged, Some(path), why);
     let mut numbers = BTreeSet::new();
     if let Some(p) = input.iter().find(|p| !numbers.insert(p.number)) {
@@ -146,7 +146,8 @@ fn plan(cx: &Cx, alias: &str, answer: &Value, path: &Path, record: &Replay) -> R
     let lang = write::interaction_lang(cx, &st.policy, alias)?;
     let lang = super::catalogue(&lang);
     let name = alias.to_owned();
-    let view = View { alias: name.clone(), digest, answer: Box::new(move |r| fermento::answer(r, &name, lang)) };
+    let answer = Box::new(move |r: &Replay| fermento::answer(r, &name, lang));
+    let view = View { alias: alias.to_owned(), digest, lang, answer };
     Ok(Plan { events, signer: None, sealed: false, view: Some(view), alambique: None, then: None, out })
 }
 

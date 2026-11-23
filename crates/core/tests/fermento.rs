@@ -196,6 +196,119 @@ proptest! {
     }
 }
 
+#[test]
+fn formula_1c_the_maintainers_part_is_under_maestro_and_the_agents_under_agent() {
+    let header = "# Fermento\n\n1. Not a point: above MAESTRO:.\n\nWrite under `MAESTRO:`.\n\n";
+    let input = "\n1. A point.\n\n```\nMAESTRO:\nAGENTE:\n```\n\n";
+    for agent in ["AGENT:", "AGENTE:"] {
+        let text = format!("{header}MAESTRO:\n{input}{agent}\n\n## Answer\n");
+        let parts = split(&text).unwrap();
+        assert!(!parts.old);
+        assert_eq!(parts.input(&text), input);
+        assert_eq!(&text[..parts.input_end], format!("{header}MAESTRO:\n{input}"));
+        assert_eq!(&text[parts.after..], "\n## Answer\n");
+        // The points are the maintainer's part's, not the header's.
+        let point = "1. A point.\n\n```\nMAESTRO:\nAGENTE:\n```".to_owned();
+        assert_eq!(numbered(&fermento::points(parts.input(&text))), [(1, point)]);
+    }
+    // Lines broken by CRLF, and an agent's line that ends the file without a break.
+    let bare = "MAESTRO:\r\n1. x\r\nAGENTE:";
+    let parts = split(bare).unwrap();
+    assert_eq!((parts.input(bare), parts.after), ("1. x\r\n", bare.len()));
+    // A new fermento: the header, then an empty part with no point.
+    let new = fermento::empty("es", "# Fermento de xel\n\n");
+    assert_eq!(new, "# Fermento de xel\n\nMAESTRO:\n\nAGENTE:\n");
+    assert_eq!(fermento::empty("en", ""), "MAESTRO:\n\nAGENT:\n");
+    let parts = split(&new).unwrap();
+    assert!(parts.input(&new) == "\n" && fermento::points(parts.input(&new)).is_empty());
+    let b = block("xel");
+    let missing = [
+        String::new(),
+        "MAESTRO:\n".into(),
+        "AGENTE:\n".into(),
+        // Only inside a fence, or in a fence never closed; indented, with anything else on its line, or not as the
+        // catalogue writes it.
+        "```\nMAESTRO:\n```\nAGENTE:\n".into(),
+        "MAESTRO:\n```\nAGENTE:\n".into(),
+        " MAESTRO:\nAGENTE:\n".into(),
+        "MAESTRO: \nAGENTE:\n".into(),
+        "MAESTRO:\n> AGENTE:\n".into(),
+        "Maestro:\nagente:\n".into(),
+        "MAESTRO :\nAGENTE :\n".into(),
+    ];
+    for text in &missing {
+        assert_eq!(split(text), Err(Code::SeparatorMissing), "{text:?}");
+    }
+    let ambiguous = [
+        "MAESTRO:\nMAESTRO:\nAGENTE:\n".to_owned(),
+        "MAESTRO:\nAGENTE:\nAGENTE:\n".into(),
+        // Two renderings of the agent's line are two agent's lines.
+        "MAESTRO:\nAGENT:\nAGENTE:\n".into(),
+        // The old separator with a line that opens a part, wherever either stands.
+        format!("MAESTRO:\nAGENTE:\n{MARKER}\n"),
+        format!("MAESTRO:\n{b}"),
+        format!("{b}\nAGENTE:\n"),
+    ];
+    for text in &ambiguous {
+        assert_eq!(split(text), Err(Code::SeparatorAmbiguous), "{text:?}");
+    }
+    assert_eq!(split("AGENTE:\nMAESTRO:\n"), Err(Code::SeparatorDamaged));
+    assert_eq!(split("AGENTE:\nx\nMAESTRO:\n1. y\n"), Err(Code::SeparatorDamaged));
+    // The old form is found as before, its maintainer's part from the file's start.
+    let old = format!("# F\n\n1. One.\n\n{b}");
+    let parts = split(&old).unwrap();
+    assert!(parts.old && parts.input_start == 0 && parts.input(&old) == "# F\n\n1. One.\n\n");
+}
+
+const PARTS: &[&str] = &[
+    "```",
+    "~~~",
+    "    ```",
+    "```a`b",
+    "text",
+    "",
+    "1. point",
+    "MAESTRO:",
+    "AGENT:",
+    "AGENTE:",
+    " MAESTRO:",
+    "AGENTE: ",
+    "maestro:",
+    "> AGENT:",
+    MARKER,
+];
+
+proptest! {
+    #[test]
+    fn formula_1c_the_parts_are_found_where_a_reference_says(
+        lines in proptest::collection::vec(proptest::sample::select(PARTS), 0..20),
+        end in any::<bool>(),
+    ) {
+        let owned: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+        let text = owned.join("\n") + if end && !owned.is_empty() { "\n" } else { "" };
+        let out = outside(&owned);
+        let at = |set: &[&str]| -> Vec<usize> {
+            (0..owned.len()).filter(|&i| out[i] && set.contains(&owned[i].as_str())).collect()
+        };
+        let (m, a, k) = (at(&["MAESTRO:"]), at(&["AGENT:", "AGENTE:"]), at(&[MARKER]));
+        // Where each line starts, in bytes: the parts are cut there.
+        let start = |i: usize| owned[..i].iter().map(|l| l.len() + 1).sum::<usize>().min(text.len());
+        let got = split(&text);
+        match (k.len(), &m[..], &a[..]) {
+            // No block stands around a marker here: alone it is damaged, never found.
+            (1, [], []) => prop_assert_eq!(got, Err(Code::SeparatorDamaged)),
+            (0, [], _) | (0, _, []) => prop_assert_eq!(got, Err(Code::SeparatorMissing)),
+            (0, [m], [a]) if m < a => {
+                let parts = got.unwrap();
+                prop_assert_eq!((parts.input_start, parts.input_end, parts.after), (start(m + 1), start(*a), start(a + 1)));
+                prop_assert!(!parts.old);
+            }
+            (0, [_], [_]) => prop_assert_eq!(got, Err(Code::SeparatorDamaged)),
+            _ => prop_assert_eq!(got, Err(Code::SeparatorAmbiguous)),
+        }
+    }
+}
+
 fn numbered(points: &[Point]) -> Vec<(u32, String)> {
     points.iter().map(|p| (p.number, p.text.clone())).collect()
 }
@@ -323,18 +436,25 @@ fn req_fer_4_the_answer_is_generated_from_the_events_in_the_maintainers_language
         "{en}"
     );
     assert!(en.contains("**2. About 2**"));
-    // The proposal shows its state and the command that discards it first, its identifier only in that command and
-    // after the text, as a reference; the drafted text is fenced by a fence longer than any backticks it holds.
+    // Formula 1c point 4: the proposal in prose, what it changes and then what approving it does, with the two short
+    // commands that decide it and no flag; its identifier only in them. The drafted text is fenced by a fence longer
+    // than any backticks it holds.
     let proposal = &en[en.find("### Proposals for a maestro").unwrap()..];
-    assert!(proposal.contains("**Point 2, a proposal for the alambique (pending)**\n\nTo approve it, a maestro runs this, saying why with --say:\n\n    fabrewk approve p-1234abcd\n\nTo discard it, a maestro runs this, saying why with --say:\n\n    fabrewk discard p-1234abcd\n\n"), "{proposal}");
-    // PD-32: the command is printed without words, so running it as printed refuses.
-    assert!(!proposal.contains("--say \"") && !proposal.contains("<your words>"), "{proposal}");
     assert!(
-        proposal.contains("Point 6.1, replaced whole:\n\n````\n**6.1.** New text with ``` inside.\n````\n\n"),
+        proposal.contains(
+            "**Point 2: a proposal for the alambique**\n\nWhat it changes:\n\n\
+             Point 6.1, replaced whole:\n\n````\n**6.1.** New text with ``` inside.\n````\n\n\
+             The status key of point 6.1 becomes [decidido].\n\n\
+             Approving it puts this text in the alambique in place of what it replaces, and records the maestro's \
+             decision with their words and signature. To approve it, a maestro runs the first of these commands; to \
+             discard it, the second. Each asks for their words.\n\n    fabrewk approve p-1234abcd\n    \
+             fabrewk discard p-1234abcd\n\n"
+        ),
         "{proposal}"
     );
-    assert!(proposal.contains("Status key: point 6.1 becomes [decidido].\n\nReference: p-1234abcd\n\n"), "{proposal}");
-    assert_eq!(en.matches("p-1234abcd").count(), 3);
+    // PD-32 and 1c: no command carries a flag or words to copy.
+    assert!(!proposal.contains(" --") && !proposal.contains("<your words>"), "{proposal}");
+    assert_eq!(en.matches("p-1234abcd").count(), 2);
     // The skills come from the event: the names, a warning for a name an approved skill bears, and `unknown`.
     let skills = &en[en.find("### Skills the tools load").unwrap()..];
     assert!(skills.contains("- claude: fermento, zeta\n  - claude loads a skill named fermento, which is also an approved skill of this project.\n"), "{skills}");
@@ -349,13 +469,18 @@ fn req_fer_4_the_answer_is_generated_from_the_events_in_the_maintainers_language
         "{es}"
     );
     assert!(
-        es.contains("Para descartarla, un maestro corre esto, diciendo por qué con --say:")
-            && es.contains("Para aprobarla, un maestro corre esto, diciendo por qué con --say:")
-            && es.contains("pendiente"),
+        es.contains(
+            "**Punto 2: una propuesta para el alambique**\n\nLo que cambia:\n\nEl punto 6.1, reemplazado completo:"
+        ) && es.contains(
+            "Aprobarla pone este texto en el alambique en lugar de lo que reemplaza, y registra la decisión del \
+             maestro con sus palabras y su firma. Para aprobarla, un maestro corre el primero de estos comandos; para \
+             descartarla, el segundo. Cada uno le pide sus palabras.\n\n    fabrewk approve p-1234abcd\n"
+        ),
         "{es}"
     );
-    // No generated line is the separator's marker, so the next sweep finds it once.
-    assert!(!en.lines().any(|l| l == MARKER) && !es.lines().any(|l| l == MARKER));
+    // No generated line is the old separator's marker or a line that opens a part, so the next sweep splits as before.
+    let opens = |l: &str| l == MARKER || ["MAESTRO:", "AGENT:", "AGENTE:"].contains(&l);
+    assert!(!en.lines().any(opens) && !es.lines().any(opens));
     // Another maintainer's fermento has nothing to show.
     assert_eq!(
         fermento::answer(&record, "ana", "en"),
@@ -379,13 +504,18 @@ fn req_fer_4_a_stale_proposal_and_a_decided_one() {
     // A later sweep read the second point changed: its proposal is stale, the other still pending.
     write(&f, "fermento-xel", &[sweep(vec![recommendation(1, one), recommendation(2, "2. Changed.")], json!([]))]);
     let en = fermento::answer(&f.replay(), "xel", "en");
+    assert!(en.contains("**Point 2: a proposal for the alambique, out of date**\n\nWhat it changes:"), "{en}");
+    assert!(en.contains("**Point 1: a proposal for the alambique**\n\nWhat it changes:"), "{en}");
+    // A stale proposal can only be discarded: approving it would be refused, and the answer says why.
+    assert!(en.contains("fabrewk approve p-bbbbbbbb") && !en.contains("fabrewk approve p-aaaaaaaa"), "{en}");
     assert!(
-        en.contains("Point 2, a proposal for the alambique (stale: the point changed since it was drafted)"),
+        en.contains(
+            "It can no longer be approved: the point changed since it was drafted. A maestro discards it with this \
+             command, which asks for their words; a later sweep can draft it again for the point as it stands.\n\n    \
+             fabrewk discard p-aaaaaaaa\n\n"
+        ),
         "{en}"
     );
-    assert!(en.contains("**Point 1, a proposal for the alambique (pending)**"), "{en}");
-    // A stale proposal can only be discarded: approving it would be refused.
-    assert!(en.contains("fabrewk approve p-bbbbbbbb") && !en.contains("fabrewk approve p-aaaaaaaa"), "{en}");
     // Discarded, a proposal leaves the answer; the order is by point, then identifier.
     write(&f, "fermento-xel", &[person("proposal-discarded", json!({"id": "p-aaaaaaaa"}))]);
     let record = f.replay();

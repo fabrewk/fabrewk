@@ -88,8 +88,14 @@ pub fn policy_text(keys: &Path) -> String {
 /// The input of the fixtures' fermento: two points.
 pub const INPUT: &str = "# Fermento\n\n## Proposals\n\n1. First point.\n\n2. Second point,\n   on two lines.\n\n";
 
-/// A fermento made of `input` and the separator block of the catalogue's `en` (REQ-FER-1).
+/// A fermento made of `input` under the line `MAESTRO:` and over the line `AGENTE:`, as `xel`'s `es-MX` writes them
+/// (formula 1c point 1).
 pub fn fermento(input: &str) -> String {
+    format!("MAESTRO:\n{input}AGENTE:\n")
+}
+
+/// A fermento of the form before formula 1c: `input` and the separator block of the catalogue's `en` (REQ-FER-1).
+pub fn old_fermento(input: &str) -> String {
     format!("{input}{}", fabrewk_core::fermento::block("en", "xel"))
 }
 
@@ -364,7 +370,8 @@ impl Fx {
         let text = std::fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
         std::fs::write(fx.domain.join("settings.toml"), format!("{text}\n{models}")).unwrap();
         let (fermento, parts) = fabrewk_core::fermento::open(&fx.domain, "xel").unwrap();
-        std::fs::write(fx.domain.join("xel/fermento.md"), format!("{INPUT}{}", &fermento[parts.input_end..])).unwrap();
+        let (above, below) = (&fermento[..parts.input_start], &fermento[parts.input_end..]);
+        std::fs::write(fx.domain.join("xel/fermento.md"), format!("{above}{INPUT}{below}")).unwrap();
         let at = |dir: &Path| ["-C".to_owned(), dir.to_str().unwrap().to_owned()];
         let git = |dir: &Path, args: &[&str]| {
             let all: Vec<String> = at(dir).into_iter().chain(args.iter().map(|a| a.to_string())).collect();
