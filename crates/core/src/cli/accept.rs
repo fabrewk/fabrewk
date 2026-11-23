@@ -334,7 +334,10 @@ fn plan(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Plan<St
                            accepted its candidate";
                 return Err(refuse(Code::BoundExceeded, None, why).into());
             }
-            "BOUND_EXCEEDED" => who.within(record, &policy, &[&events[0].value["payload"]], None)?,
+            "BOUND_EXCEEDED" => {
+                let stage = format!("stage-{}", events[0].value["payload"]["stage"].as_str().unwrap_or_default());
+                who.within(record, &policy, (&stage, &[&stream]), true, None)?
+            }
             "REQ-GATE-7" => {
                 shown = acceptance(cx, record, &stream)?.map(|b| b.digest).unwrap_or_default();
                 if options.seen.as_deref() != Some(shown.as_str()) {
@@ -389,7 +392,8 @@ pub(super) fn finish(
     options: &Options,
 ) -> Result<Plan<()>, Failed> {
     let who = write::mover(cx, record, policy, "run-started", options)?;
-    who.within(record, policy, &[&record.streams[stream][0].value["payload"]], None)?;
+    let stage = format!("stage-{}", record.streams[stream][0].value["payload"]["stage"].as_str().unwrap_or_default());
+    who.within(record, policy, (&stage, &[stream]), true, None)?;
     let merge = plan_merge(cx, record, policy, stream)?;
     Ok(Plan {
         events: Vec::new(),

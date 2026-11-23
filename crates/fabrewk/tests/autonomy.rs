@@ -223,6 +223,52 @@ fn formula_1b_1_3_each_bound_exceeded_is_refused_naming_it() {
     ok(&fx.run(&["reject", &task, "--say", "No sigue.", "--json"]));
 }
 
+/// Points 1 and 3, after the third review pass: the task a stage's `--run` starts is held to the bounds (F1B-6); a task
+/// move holds its stage to the phase's current budget and checks (F1B-7); a widening the maestro signed is the agent's
+/// to use, never to make (F1B-8); a budget's sum does not overflow (F1B-9).
+#[test]
+fn formula_1b_1_3_a_task_move_holds_its_stage_and_the_grants_in_force() {
+    let fx = inside("f1b-stage-moves", BOUNDS);
+    // F1B-6: a task the maestro authorized alone, in a stage the agent authorizes with --run once the paths narrow.
+    let (stage, task) = proposed(&fx, json!({}), json!({}));
+    ok(&fx.run(&["authorize", &task, "--seen", &shown(&fx, &task), "--say", "Que corra.", "--json"]));
+    approve(&fx, &BOUNDS.replace("src/**", "docs/**"));
+    exceeds(&fx, &["authorize", &stage, "--seen", &shown(&fx, &stage), "--run"], "paths: src/**");
+    // F1B-7: the stage's reservation, within the phase when it was made, is held to the phase as it now is.
+    approve(&fx, BOUNDS);
+    let (stage, task) = proposed(&fx, json!({}), json!({}));
+    agent(&fx, &["authorize", &stage, "--seen", &shown(&fx, &stage)]);
+    approve(&fx, &BOUNDS.replace("12", "1").replace("240", "1"));
+    exceeds(&fx, &["run", &task], "dispatches: the stages agents authorized in the phase take 0; 12 more pass 1");
+    // And a check the stage defines, which the maestro authorized, is none of the phase's for the agent's run.
+    approve(&fx, &BOUNDS.replace("12", "99").replace("240", "9999"));
+    let check = json!({"lint": {"command": ["true"], "network": false, "minutes": 1, "tools": []}});
+    let (stage, task) = proposed(&fx, json!({"checks": check}), json!({}));
+    ok(&fx.run(&["authorize", &stage, "--seen", &shown(&fx, &stage), "--say", "Que corra.", "--json"]));
+    exceeds(&fx, &["run", &task], "checks: the stage defines lint");
+    // F1B-8: the maestro widens the build profile's minutes for a stage; the agent runs it with that grant.
+    let widening = json!({"settings": {"profiles.build.minutes": 2}});
+    let (stage, task) = proposed(&fx, json!({}), widening);
+    refused_env(&fx, &["authorize", &stage, "--seen", &shown(&fx, &stage)], &AGENT, "WIDENING_UNNAMED", 1, "es");
+    let widen = ["--widen", "profiles.build.minutes", "--say", "Dos minutos.", "--json"];
+    ok(&fx.run(&[&["authorize", &stage, "--seen", &shown(&fx, &stage)][..], &widen].concat()));
+    agent(&fx, &["run", &task]);
+    assert_eq!(kinds(&fx, &task).last().unwrap(), "task-verified");
+    // F1B-9: two reservations whose sum passes the largest count are refused, not taken as the bound.
+    let max = u64::MAX.to_string();
+    approve(&fx, &BOUNDS.replace("12", &max).replace("240", "9999"));
+    let budget = |d: &str| json!({"budget": {"dispatches": d.parse::<u64>().unwrap(), "minutes": 1}});
+    // The F1B-7 stage, which an agent authorized, takes twelve: this one takes the rest of the largest count.
+    let (whole, _) = proposed(&fx, budget(&(u64::MAX - 12).to_string()), json!({}));
+    agent(&fx, &["authorize", &whole, "--seen", &shown(&fx, &whole)]);
+    let (one, _) = proposed(&fx, budget("1"), json!({}));
+    exceeds(
+        &fx,
+        &["authorize", &one, "--seen", &shown(&fx, &one)],
+        "dispatches: the stages agents authorized in the phase take",
+    );
+}
+
 /// Points 3 and 4: an agent accepts only a verified task, and a task halted with no progress waits for the maestro,
 /// whose alternatives the formula names.
 #[test]
@@ -319,6 +365,16 @@ fn formula_1b_5_a_persons_move_asks_for_the_words_on_a_terminal() {
     let (status, out) = typed(&["authorize", &other, "--say", "Que siga."], "");
     assert_eq!(status, Some(0), "{out}");
     assert_eq!(fx.events(&format!("stage-{other}")).pop().unwrap()["payload"]["shown"], bound["digest"]);
+    // A binding the terminal could not show is not taken as seen (F1B-10): the move refuses, with nothing written.
+    let doc3 = fx.run(&["propose", &plan(&fx), "--json"]).doc();
+    let unseen = doc3["stage"]["id"].as_str().unwrap().to_owned();
+    let mut c = std::process::Command::new("python3");
+    isolate(&mut c, &fx.home, fx.path.as_deref());
+    let inner = format!("exec {} authorize {unseen} --say 'Que siga.' 2>/dev/full", env!("CARGO_BIN_EXE_fabrewk"));
+    c.current_dir(&fx.root).args(["-I", "-c", DRIVE, "/bin/sh", "-c", &inner]);
+    let out = c.stdin(std::process::Stdio::null()).output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert_eq!(fx.events(&format!("stage-{unseen}")).len(), 1);
     // An empty line is no words.
     let (status, out) = typed(&["reject", doc["tasks"][0]["id"].as_str().unwrap()], "  ");
     assert_eq!(status, Some(1), "{out}");
@@ -347,28 +403,35 @@ fn formula_1b_2_an_agents_move_cites_the_approval_and_a_persons_does_not() {
     };
     let write = |actor: &Value, p: Value| {
         let mut s = Session::begin(&fx.domain, None, &fabrewk_core::identity::PolicyVerifier).unwrap();
+        // A person's with their words and signature, so that only what is tested refuses it (F1B-11).
+        let person = actor["kind"] == "person";
+        let say = person.then(|| fabrewk_core::record::Say { text: "Lo decido.".into(), lang: "es-MX".into() });
+        let signer = person.then(|| fx.signer());
         let d = Draft {
             kind: "stage-authorized".into(),
             actor: actor.clone(),
             policy: policy.clone(),
             instance: "SHA256:fixture".into(),
-            say: None,
+            say,
             payload: p,
         };
         let stream = format!("stage-{stage}");
         let head = s.head(&stream).unwrap();
-        s.append(&stream, head.as_ref(), &d, None).map(drop)
+        s.append(&stream, head.as_ref(), &d, signer.as_ref().map(|k| k as _)).map(drop).map_err(|e| e.detail())
     };
     // Written as an event file, an agent's move without a citation is refused before it is written; a person's that
     // cites the formula, too.
-    assert!(write(&actor, payload(Value::Null)).is_err());
+    let refused = write(&actor, payload(Value::Null)).unwrap_err();
+    assert!(refused.contains("an agent's move cites the formula"), "{refused}");
     let person = json!({"kind": "person", "alias": "xel", "role": "maestro"});
     let cites = json!({"seq": 1, "digest": "0".repeat(64), "cut": "1a"});
-    assert!(write(&person, payload(cites.clone())).is_err());
+    let refused = write(&person, payload(cites.clone())).unwrap_err();
+    assert!(refused.contains("an agent's move cites the formula, and a person's does not"), "{refused}");
     // An agent's that names a widening, a person's extraordinary authorization, too (G1).
     let mut widened = payload(cites.clone());
     widened["widened"] = json!(["review.differentProvider"]);
-    assert!(write(&actor, widened).is_err());
+    let refused = write(&actor, widened).unwrap_err();
+    assert!(refused.contains("an agent's move names no widening"), "{refused}");
     // One that cites an approval the formula's stream does not hold is written, and the replay refuses it.
     write(&actor, payload(cites)).unwrap();
     let doc = fx.run(&["check", "--json"]).doc();

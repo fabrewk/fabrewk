@@ -410,8 +410,8 @@ fn ask(cx: &Cx, command: &Command, arg: Option<&str>, options: &mut Options) {
             "accept" => accept::acceptance(cx, record, &stream).ok().flatten().map(|b| (b.text, b.digest)),
             _ => None,
         };
-        if let Some((text, digest)) = shown {
-            let _ = writeln!(err, "{}", printable(&text));
+        // Taken as seen only once it was shown (F1B-10).
+        if let Some((_, digest)) = shown.filter(|(text, _)| writeln!(err, "{}", printable(text)).is_ok()) {
             options.seen = Some(digest);
         }
     }

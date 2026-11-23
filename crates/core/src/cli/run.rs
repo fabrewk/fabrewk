@@ -38,6 +38,16 @@ pub(super) fn open_attempt(events: &[Event]) -> Option<u64> {
     (!events[last..].iter().any(|e| e.kind == "attempt-ended")).then_some(events[last].seq)
 }
 
+/// The widenings a maestro named in the authorization in force for the task of `stream`, which a run reads its
+/// settings with (P9E-12).
+pub(super) fn granted(record: &Replay, stream: &str) -> Vec<String> {
+    let by = in_force(record, stream).map(|(by, _)| by);
+    let at =
+        by.and_then(|b| record.streams.get(b["stream"].as_str()?)?.get(usize::try_from(b["seq"].as_u64()?).ok()? - 1));
+    let widened = at.and_then(|e| e.value["payload"]["widened"].as_array().cloned()).unwrap_or_default();
+    widened.iter().filter_map(Value::as_str).map(str::to_owned).collect()
+}
+
 /// The authorization in force for the task of `stream` (P9E-3), as the replay holds a run to it: its last
 /// `task-authorized`, or its stage's last `stage-authorized` that binds it, whichever comes later in the task's events;
 /// with the place in them after which its limits count.
@@ -312,8 +322,11 @@ pub(super) fn start(
     let events = &record.streams[stream];
     let p = &events[0].value["payload"];
     let (mut base, mut d) = (String::new(), None);
+    let stage = format!("stage-{}", p["stage"].as_str().unwrap_or_default());
     table::evaluate(m, |g| -> Result<(), Failed> {
         match g.name {
+            // The task this run starts, whichever command chose it (formula 1b point 3, F1B-6).
+            "BOUND_EXCEEDED" => who.within(record, policy, (&stage, &[stream]), true, fresh)?,
             "DEPENDENCY_OPEN" => {
                 let deps = p["dependencies"].as_array().into_iter().flatten().filter_map(Value::as_str);
                 if let Some(t) = deps.map(|t| format!("task-{t}")).find(|t| state(t) != "integrated") {

@@ -169,31 +169,34 @@ impl Mover {
         payload
     }
 
-    /// Formula 1b points 1 and 3, for an agent (`BOUND_EXCEEDED`, naming the bound): each of `tasks` with its allowed
-    /// files inside the phase's paths, its profiles among its build and review profiles, their models' providers among
-    /// its providers, and the checks it requires (its own and its build profile's, read with its stage's and its own
-    /// layers) among its checks; with `stage`, a stage that defines no check of its own, and whose budget, with those
-    /// of the stages agents authorized in the same phase, stays within the phase's.
+    /// Formula 1b points 1 and 3, for an agent (`BOUND_EXCEEDED`, naming the bound): each task of `tasks` (its
+    /// stream), of the stage `stage` (its stream), with its allowed files inside the phase's paths, its profiles among
+    /// its build and review profiles, their models' providers among its providers, and the checks it requires (its own
+    /// and its build profile's) among its checks, each read with its stage's and its own layers and the widenings
+    /// `named` gives, or else those a maestro named in the authorization in force; the stage defining no check of its
+    /// own; and for a move that spends, the stage's budget, with those of the other stages agents authorized in the
+    /// same phase, within the phase's, no sum overflowing.
     pub fn within(
         &self,
         record: &Replay,
         policy: &Policy,
-        tasks: &[&Value],
-        stage: Option<&Value>,
+        (stage, tasks): (&str, &[&str]),
+        spend: bool,
+        named: Option<&[String]>,
     ) -> Result<(), Failed> {
         let Some(i) = &self.inside else { return Ok(()) };
         let bound = |why: String| -> Failed { refuse(Code::BoundExceeded, None, why).into() };
         let list = |k: &str| i.bounds.get(k).map(Vec::as_slice).unwrap_or_default();
         let has = |k: &str, v: &str| list(k).iter().any(|x| x == v);
-        for p in tasks {
-            let stage = record.streams.get(&format!("stage-{}", p["stage"].as_str().unwrap_or_default()));
-            let stage = stage.map(|s| &s[0].value["payload"]);
-            let of = |s: Option<&Value>| super::propose::layer(s.unwrap_or(&Value::Null));
+        let s = &record.streams[stage][0].value["payload"];
+        for t in tasks {
+            let p = &record.streams[*t][0].value["payload"];
             let layers = [
-                (settings::Source::Stage(String::new()), of(stage)),
-                (settings::Source::Task(String::new()), of(Some(p))),
+                (settings::Source::Stage(String::new()), super::propose::layer(s)),
+                (settings::Source::Task(String::new()), super::propose::layer(p)),
             ];
-            let eff = settings::effective(policy, None, None, &layers, &[])?;
+            let granted = named.map_or_else(|| super::run::granted(record, t), <[String]>::to_vec);
+            let eff = settings::effective(policy, None, None, &layers, &granted)?;
             let text = |k: String| crate::detect::text(&eff, &k).unwrap_or_default().to_owned();
             for a in p["allowed"].as_array().into_iter().flatten().filter_map(Value::as_str) {
                 let segs = crate::task::pattern(a)?;
@@ -222,25 +225,28 @@ impl Mover {
                 return Err(bound(format!("checks: {c} is none of the phase's")));
             }
         }
-        let Some(stage) = stage else { return Ok(()) };
-        if let Some(name) = stage["checks"].as_object().and_then(|c| c.keys().next()) {
+        if let Some(name) = s["checks"].as_object().and_then(|c| c.keys().next()) {
             return Err(bound(format!("checks: the stage defines {name}; a phase's checks are the project file's")));
         }
-        // The budgets of the stages an agent authorized in this phase, by the cut each authorization cites.
+        if !spend {
+            return Ok(());
+        }
+        // The budgets of the other stages an agent authorized in this phase, by the cut each authorization cites.
         let same = |cut: &Value| i.cuts.iter().any(|c| cut == c.id.as_str() && c.phase == i.phase);
-        let stages = record.streams.iter().filter(|(n, _)| n.starts_with("stage-"));
+        let other = record.streams.iter().filter(|(n, _)| n.starts_with("stage-") && n.as_str() != stage);
         let authorized =
             |e: &crate::record::Event| e.kind == "stage-authorized" && same(&e.value["payload"]["formula"]["cut"]);
         let theirs: Vec<&Value> =
-            stages.filter(|(_, e)| e.iter().any(authorized)).map(|(_, e)| &e[0].value["payload"]["budget"]).collect();
+            other.filter(|(_, e)| e.iter().any(authorized)).map(|(_, e)| &e[0].value["payload"]["budget"]).collect();
         for k in ["dispatches", "minutes", "tokens"] {
             let limit = list(k).first().and_then(|n| n.parse::<u64>().ok());
-            let spent: u64 = theirs.iter().filter_map(|b| b[k].as_u64()).sum();
-            match (limit, stage["budget"][k].as_u64()) {
+            let spent = theirs.iter().try_fold(0u64, |sum, b| sum.checked_add(b[k].as_u64().unwrap_or(0)));
+            match (limit, s["budget"][k].as_u64()) {
                 (None, _) if k == "tokens" => {}
                 (None, _) => return Err(bound(format!("{k}: the phase declares none"))),
                 (Some(_), None) => return Err(bound(format!("{k}: the stage's budget sets none, the phase's one"))),
-                (Some(l), Some(m)) if spent.saturating_add(m) > l => {
+                (Some(l), Some(m)) if spent.and_then(|s| s.checked_add(m)).is_none_or(|t| t > l) => {
+                    let spent = spent.map_or_else(|| "more than a count holds".to_owned(), |s| s.to_string());
                     let why = format!("{k}: the stages agents authorized in the phase take {spent}; {m} more pass {l}");
                     return Err(bound(why));
                 }

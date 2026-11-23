@@ -228,8 +228,8 @@ fn authorize_plan(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Resu
                     let why = format!("stage: {} is not authorized; an agent authorizes it whole", &stage[6..]);
                     return Err(refuse(Code::BoundExceeded, None, why).into());
                 }
-                let stage = (subject == "stage").then_some(stage_payload);
-                who.within(record, &policy, &payloads, stage)?;
+                let streams: Vec<&str> = b.tasks.iter().map(|(n, _)| n.as_str()).collect();
+                who.within(record, &policy, (&stage, &streams), true, Some(&options.widen))?;
                 // Two retries without progress bring the maestro alternatives (FORMULA.md, "Acceptance").
                 let stuck = |e: &Event| e.kind == "task-halted" && e.value["payload"]["code"] == "NO_PROGRESS";
                 let last = |e: &Vec<Event>| e.iter().rfind(|e| e.kind == "task-halted").is_some_and(stuck);
@@ -371,7 +371,8 @@ pub(super) fn reject(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed
         let m = table::step("task", table::current(record)?.get(&stream).copied(), "task-rejected")?;
         let who = write::mover(cx, record, &policy, "task-rejected", options)?;
         let events = &record.streams[&stream];
-        who.within(record, &policy, &[&events[0].value["payload"]], None)?;
+        let stage = format!("stage-{}", events[0].value["payload"]["stage"].as_str().unwrap_or_default());
+        who.within(record, &policy, (&stage, &[&stream]), false, None)?;
         let at = |kind: &str| events.iter().rposition(|e| e.kind == kind);
         let located = super::accept::located(cx, events)?;
         let (candidate, there) = located.map_or((None, false), |(c, at)| (Some(c), at));
@@ -431,7 +432,6 @@ pub(super) fn run(cx: &Cx, id: &str, options: &Options) -> Result<Out, Failed> {
             _ => first_to_run(record, &states, &stream["stage-".len()..])?,
         };
         let who = write::mover(cx, record, &policy, "run-started", options)?;
-        who.within(record, &policy, &[&record.streams[&task][0].value["payload"]], None)?;
         let (draft, then) = super::run::start(cx, record, (&policy, &states), &task, None, &who)?;
         let events = vec![(task, draft)];
         Ok(Plan { events, signer: who.signer, sealed: false, view: None, alambique: None, then: Some(then), out: () })
