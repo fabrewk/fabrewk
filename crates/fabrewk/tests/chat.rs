@@ -102,9 +102,9 @@ fn edit(m: u64, text: &str) -> Value {
            "units": [unit("point", 1, Some(m), text)]})
 }
 
-/// A stage of one task of the fixture's profiles whose settings `widen`, proposed by the agent; gives the stage's
-/// identifier.
-fn proposed(fx: &Fx, widen: Value) -> String {
+/// A stage of one task of the fixture's profiles whose settings `widen`, proposed by the agent; gives the stage's and
+/// the task's identifiers.
+fn proposed(fx: &Fx, widen: Value) -> (String, String) {
     let head = fx.git(&["rev-parse", "HEAD"]);
     let stage = json!({"lang": "en", "goal": "Build it.", "budget": {"dispatches": 12, "minutes": 240}, "checks": {}, "settings": {}});
     let task = json!({
@@ -116,7 +116,8 @@ fn proposed(fx: &Fx, widen: Value) -> String {
     let plan = outside(fx, "plan.json", &json!({"stage": stage, "tasks": [task]}));
     let ran = fx.run_env(&["propose", &plan, "--json"], &[AGENT]);
     ok(&ran);
-    ran.doc()["stage"]["id"].as_str().unwrap().to_owned()
+    let doc = ran.doc();
+    (doc["stage"]["id"].as_str().unwrap().to_owned(), doc["tasks"][0]["id"].as_str().unwrap().to_owned())
 }
 
 // ---- Points 1 to 3: the maestro's moves, carried by an agent and signed with a confirmation -------------------------
@@ -147,7 +148,7 @@ fn formula_1d_1_3_each_move_carried_by_an_agent_is_recorded_once_confirmed_and_r
         let ran = fx.run_env(&[&all[..], &["--json"]].concat(), &[AGENT, ("SSH_AUTH_SOCK", yes_sock.as_str())]);
         ok(&ran);
         assert!(yes.asked() > asked, "{args:?}: the use of the key asked for its confirmation");
-        let e = fx.events(stream).pop().unwrap();
+        let e = fx.events(stream).into_iter().rev().find(|e| e["actor"]["kind"] == "person").unwrap();
         let carrier = json!({"tool": "claude-code", "provider": "anthropic"});
         let actor = json!({"kind": "person", "alias": "xel", "role": "maestro", "carrier": carrier});
         assert_eq!((&e["actor"], &e["say"]["text"]), (&actor, &json!(words)), "{args:?}: {e}");
@@ -176,14 +177,30 @@ fn formula_1d_1_3_each_move_carried_by_an_agent_is_recorded_once_confirmed_and_r
     let e = carried(&["adopt"], "Adopto el límite de dos rondas.", "project");
     assert_eq!(e["kind"], "policy-adopted");
     // An extraordinary authorization: a widening.
-    let stage = proposed(&fx, json!({"profiles.build.minutes": 2}));
-    let shown = shown(&fx, &stage);
-    let widen = ["authorize", &stage, "--seen", &shown, "--widen", "profiles.build.minutes"];
+    let (stage, task) = proposed(&fx, json!({"profiles.build.minutes": 2}));
+    let seen = shown(&fx, &stage);
+    let widen = ["authorize", &stage, "--seen", &seen, "--widen", "profiles.build.minutes"];
     let e = carried(&widen, "Le doy dos minutos más.", &format!("stage-{stage}"));
     assert_eq!(
         (e["kind"].as_str(), &e["payload"]["widened"]),
         (Some("stage-authorized"), &json!(["profiles.build.minutes"]))
     );
+    // The moves the formula delegates, made with the maestro's words: a run, an acceptance, a rejection and a close
+    // (F1D-2). A run refused dispatches nothing: its events are signed before it starts.
+    let e = carried(&["run", &task], "Que corra.", &format!("task-{task}"));
+    assert_eq!(e["kind"], "run-started");
+    assert_eq!(kinds(&fx, &task).last().unwrap(), "task-verified");
+    let e = carried(&["accept", &task, "--seen", &accepting(&fx, &task)], "La acepto.", &format!("task-{task}"));
+    assert_eq!(e["kind"], "task-accepted");
+    assert_eq!(kinds(&fx, &task).last().unwrap(), "task-integrated");
+    let (other, dropped) = proposed(&fx, json!({}));
+    let shown_other = shown(&fx, &other);
+    carried(&["authorize", &other, "--seen", &shown_other], "Autorizada.", &format!("stage-{other}"));
+    let e = carried(&["reject", &dropped], "Ya no hace falta.", &format!("task-{dropped}"));
+    assert_eq!(e["kind"], "task-rejected");
+    ok(&fx.run_env(&["sweep", "xel", "--answer", &common::flow::answer(&fx, "xel", &[]), "--json"], &[AGENT]));
+    let e = carried(&["close", &stage], "Se cierra.", &format!("stage-{stage}"));
+    assert_eq!(e["kind"], "stage-closed");
     // Accepting, rejecting and asking for changes at a cut, which the integrator opens and reports.
     let integrator = |args: &[&str]| ok(&fx.run_env(args, &[AGENT]));
     for (verdict, words) in [("changes", "Le falta un caso."), ("reject", "No, así no."), ("accept", "Lo acepto.")] {
@@ -197,6 +214,32 @@ fn formula_1d_1_3_each_move_carried_by_an_agent_is_recorded_once_confirmed_and_r
     ok(&fx.run(&["check"]));
     let ran = fx.run(&["status", &stage]);
     assert!(ran.stdout.contains("xel (maestro), llevado por un agente (claude-code)"), "{ran:?}");
+}
+
+/// F1D-1: the file Git's signing key names, when it is the private key's, is never opened by a carried move: only the
+/// public key beside it is read, and only the SSH agent signs.
+#[test]
+fn formula_1d_2_a_carried_move_never_opens_the_private_key() {
+    let fx = Fx::new("d1-private", "published");
+    let private = fx.keys.join("xel");
+    let yes = SshAgent::start(&fx, true, Some(&private));
+    fx.git(&["config", "user.signingkey", private.to_str().unwrap()]);
+    fs::write(fx.domain.join("FORMULA.md"), FORMULA).unwrap();
+    let trace = fx.root.parent().unwrap().join("trace");
+    let mut c = Command::new("strace");
+    isolate(&mut c, &fx.home, None);
+    c.env(AGENT.0, AGENT.1).env("SSH_AUTH_SOCK", yes.sock());
+    c.args(["-f", "-qq", "-e", "trace=execve,open,openat,openat2", "-o"])
+        .arg(&trace)
+        .arg(env!("CARGO_BIN_EXE_fabrewk"));
+    let out = c.args(["approve", "formula", "--say", SAY]).current_dir(&fx.root).output().expect("strace is needed");
+    assert!(out.status.success(), "{out:?}");
+    let text = fs::read_to_string(trace).unwrap();
+    assert!(text.contains(&format!("execve(\"{}\"", env!("CARGO_BIN_EXE_fabrewk"))) && text.contains("ssh-keygen"));
+    let named = format!("\"{}\"", private.display());
+    assert!(!text.lines().any(|l| l.contains("open") && l.contains(&named)), "the private key was opened");
+    assert!(text.contains(&format!("{}.pub", private.display())), "its public key is read");
+    assert_eq!(yes.asked(), 1);
 }
 
 /// A move carried without the maestro's words has none to record, and no extension carries one.

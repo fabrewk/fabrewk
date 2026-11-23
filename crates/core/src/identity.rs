@@ -203,14 +203,16 @@ pub fn key_named(root: &Path, named: String) -> Option<GitKey> {
         s.push(".pub");
         std::path::PathBuf::from(s)
     };
-    let public = match public_in(&path) {
+    // Which file it is goes by its name, or its link's target's, never by its content: a file not named `.pub` is a
+    // private key's, which is never opened (formula 1d point 2, F1D-1).
+    let real = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+    let public = match real.to_str().and_then(|p| p.strip_suffix(".pub")).map(Path::new) {
         // The public key file: its private key, if beside it, must be acceptable too, or absent (in the agent).
-        Some(public) => {
-            let private = path.to_str().and_then(|p| p.strip_suffix(".pub")).map(Path::new);
-            if private.is_some_and(|p| !absent(p) && !acceptable(p)) {
+        Some(private) => {
+            if !absent(private) && !acceptable(private) {
                 return None;
             }
-            public
+            public_in(&path)?
         }
         // The private key file, acceptable, with its public key beside it.
         None if acceptable(&path) => public_in(&with_pub(&path))?,
