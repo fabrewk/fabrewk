@@ -126,8 +126,9 @@ as effective or cooperative.
 2. Inside an agent, only the SSH agent signs the move (`ssh-keygen -Y sign -U`), with the key Git signs with: Fabrewk
    opens no key file, and never asks for, reads or passes a passphrase. Git's `user.signingkey` names the public key
    file, whose name (or its link's target's) ends in `.pub`, or the private key file, whose public key Fabrewk reads
-   beside it without ever opening the private one; of a file that may hold the public key, Fabrewk reads more than
-   its first bytes only once they begin one. A `key::` literal is signed by the SSH agent alone, in the terminal too. The maestro confirms each use of the key
+   beside it without ever opening the private one; of a file that may hold the public key, Fabrewk reads it one byte
+   at a time and stops at the first that cannot begin a public key, so that of a private key only its first byte is
+   read. A `key::` literal is signed by the SSH agent alone, in the terminal too. The maestro confirms each use of the key
    outside the chat and the terminal: the SSH agent asks in a window of their system, or a hardware key asks for a
    touch. A move the SSH agent does not sign is refused with nothing written (`SIGNATURE_UNCONFIRMED`): no SSH agent
    is reachable, it does not hold the key, or the use was denied.

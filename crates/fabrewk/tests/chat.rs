@@ -228,25 +228,27 @@ fn traced(fx: &Fx, args: &[&str], env: &[(&str, &str)]) -> (std::process::Output
     (out, fs::read_to_string(trace).unwrap())
 }
 
-/// The most bytes one read took from `file` while open, in a trace of [`traced`].
+/// The most bytes read from `file` in any one opening of it, in a trace of [`traced`].
 fn read_of(trace: &str, file: &Path) -> usize {
     let named = format!("\"{}\"", file.display());
-    let (mut fd, mut most) = (None, 0);
+    let (mut fd, mut now, mut most) = (None, 0, 0);
     for line in trace.lines() {
         let call = line.split_once(' ').map_or(line, |x| x.1);
         let result = call.rsplit_once("= ").and_then(|x| x.1.split(' ').next()?.parse::<i64>().ok());
         match fd {
-            None if call.starts_with("openat(") && call.contains(&named) => fd = result.filter(|r| *r >= 0),
-            Some(n) if call.starts_with(&format!("read({n},")) => most = most.max(result.unwrap_or(0) as usize),
-            Some(n) if call.starts_with(&format!("close({n})")) => fd = None,
+            None if call.starts_with("openat(") && call.contains(&named) => {
+                (fd, now) = (result.filter(|r| *r >= 0), 0);
+            }
+            Some(n) if call.starts_with(&format!("read({n},")) => now += result.unwrap_or(0).max(0) as usize,
+            Some(n) if call.starts_with(&format!("close({n})")) => (fd, most) = (None, most.max(now)),
             _ => {}
         }
     }
     most
 }
 
-/// F1D-5: a file named `.pub` that holds a private key is read no further than the first bytes of its armor, and the
-/// move is refused: no public key is named. F1D-6: a `key::` literal is signed by the SSH agent alone, even in the
+/// F1D-5: a file named `.pub` that holds a private key, in OpenSSH's armor or in PEM's, is read no further than its
+/// first byte, and the move is refused: no public key is named. F1D-6: a `key::` literal is signed by the SSH agent alone, even in the
 /// terminal, so a private key put beside its temporary public key is never taken.
 #[test]
 fn formula_1d_2_no_private_key_body_is_read_and_a_literal_signs_through_the_agent() {
@@ -256,10 +258,15 @@ fn formula_1d_2_no_private_key_body_is_read_and_a_literal_signs_through_the_agen
     fs::copy(fx.keys.join("xel"), &secret).unwrap();
     fs::copy(fx.keys.join("xel.pub"), fx.keys.join("secret.pub.pub")).unwrap();
     fx.git(&["config", "user.signingkey", secret.to_str().unwrap()]);
-    let (out, text) = traced(&fx, &["approve", "formula", "--say", SAY], &[AGENT]);
-    assert!(!out.status.success() && String::from_utf8_lossy(&out.stderr).contains("ROLE_FORBIDDEN"), "{out:?}");
-    let most = read_of(&text, &secret);
-    assert!((1..=64).contains(&most), "a read took {most} bytes of the private key named .pub");
+    let pem = fx.keys.join("pem.pub");
+    fx.program("ssh-keygen", &["-q", "-t", "ecdsa", "-m", "PEM", "-N", "", "-f", pem.to_str().unwrap()]);
+    for key in [&secret, &pem] {
+        fx.git(&["config", "user.signingkey", key.to_str().unwrap()]);
+        let (out, text) = traced(&fx, &["approve", "formula", "--say", SAY], &[AGENT]);
+        assert!(!out.status.success() && String::from_utf8_lossy(&out.stderr).contains("ROLE_FORBIDDEN"), "{out:?}");
+        let read = read_of(&text, key);
+        assert!(text.contains(&format!("\"{}\"", key.display())) && read == 1, "{} bytes of {key:?} were read", read);
+    }
     // The literal, with the maestro's private key beside the temporary file it is written to.
     let literal = format!("key::{}", fs::read_to_string(fx.keys.join("xel.pub")).unwrap().trim());
     fx.git(&["config", "user.signingkey", &literal]);

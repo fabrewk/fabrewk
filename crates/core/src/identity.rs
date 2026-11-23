@@ -194,19 +194,21 @@ pub fn key_named(root: &Path, named: String) -> Option<GitKey> {
     let inside = |p: &Path| crate::code::in_domain(p, root);
     let acceptable = |p: &Path| !inside(p) && std::fs::metadata(p).is_ok_and(|m| m.is_file());
     let absent = |p: &Path| std::fs::symlink_metadata(p).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
-    // A file is read whole only once its first bytes begin a public key's line, an algorithm's name and a space: of a
-    // private key, only the first bytes of its armor are read, never its body (formula 1d point 2, F1D-5).
+    // A file is read whole only once its first bytes begin a public key's line: an algorithm's name, which starts with
+    // a letter, and a space. They are read one at a time, unbuffered, and the first that cannot be one ends the read:
+    // of a private key, in any armor, only its first byte is read, never its body (formula 1d point 2, F1D-5).
     let public_in = |p: &Path| -> Option<String> {
         use std::io::Read;
         let mut file = acceptable(p).then(|| std::fs::File::open(p).ok()).flatten()?;
         let mut head = Vec::new();
-        file.by_ref().take(64).read_to_end(&mut head).ok()?;
-        let name = head.iter().position(|b| *b == b' ').filter(|n| *n > 0)?;
-        let algorithm = &head[..name];
-        if !algorithm[0].is_ascii_alphabetic()
-            || !algorithm.iter().all(|b| b.is_ascii_alphanumeric() || b"@.-".contains(b))
-        {
-            return None;
+        while head.last() != Some(&b' ') {
+            let mut byte = [0u8; 1];
+            let named = |b: u8| b.is_ascii_alphanumeric() || b"@.-".contains(&b);
+            match (file.read(&mut byte).ok()?, byte[0]) {
+                (1, b) if head.is_empty() && b.is_ascii_alphabetic() => head.push(b),
+                (1, b) if !head.is_empty() && head.len() < 64 && (named(b) || b == b' ') => head.push(b),
+                _ => return None,
+            }
         }
         file.read_to_end(&mut head).ok()?;
         String::from_utf8(head).ok().filter(|t| key_blob(t.trim()).is_some())

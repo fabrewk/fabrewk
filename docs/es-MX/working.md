@@ -134,7 +134,8 @@ control, marcado como efectivo o cooperativo.
    Git: Fabrewk no abre ningún archivo de llave, y nunca pide, lee ni pasa una frase de paso. El `user.signingkey` de
    Git nombra el archivo de la llave pública, cuyo nombre (o el del destino de su enlace) termina en `.pub`, o el de
    la privada, cuya llave pública Fabrewk lee al lado sin abrir nunca la privada; de un archivo que puede tener la llave
-   pública, Fabrewk lee más que sus primeros bytes solo cuando estos la empiezan. Una literal `key::` la firma solo el
+   pública, Fabrewk lee de a un byte y se detiene en el primero que no puede empezarla, así que de una llave privada
+   solo lee su primer byte. Una literal `key::` la firma solo el
    agente SSH, también en la terminal. El maestro confirma cada
    uso de la llave fuera del chat y de la terminal: el agente SSH pregunta en una ventana de su sistema, o una llave
    física pide un toque. Un movimiento que el agente SSH no firma se rechaza sin escribir nada
