@@ -499,7 +499,6 @@ pub(crate) fn sync_index(repo: &Repo) -> Result<(), Error> {
     if head_of(repo, "HEAD")?.is_none() {
         return Ok(());
     }
-    untracked_fermentos(repo)?;
     let events = repo.events();
     let mut args = os(&["diff-index", "--cached", "--no-renames", "--name-only", "-z", "HEAD", "--"]);
     args.push(events.as_os_str());
@@ -530,54 +529,33 @@ pub(crate) fn sync_index(repo: &Repo) -> Result<(), Error> {
     Ok(())
 }
 
-/// Takes out of the person's index every maintainer's fermento it holds and the tip does not, its file kept on disk:
-/// what a record commit that took one out of the tree left there when it stopped before the index (formula 1e point
-/// 2; F1E-5). A fermento never reaches a commit.
-fn untracked_fermentos(repo: &Repo) -> Result<(), Error> {
-    let glob = format!(":(glob){}", repo.prefix.join("*").join("fermento.md").display());
+/// The `--index-info` lines that take out of an index (the person's, or `index`) every maintainer's fermento it holds,
+/// whatever directory it stands in on disk (formula 1e point 2; F1E-11, F1E-14, F1E-15): no record commit holds one,
+/// and the person's index loses each before a branch moves, its file kept on disk.
+fn fermento_removals(repo: &Repo, index: Option<&Path>) -> Result<String, Error> {
+    let under = format!(":(literal){}", repo.prefix.display());
+    let scope: Vec<&str> = if repo.prefix.as_os_str().is_empty() { vec![] } else { vec![under.as_str()] };
+    let listed = git(repo, &os(&[&["ls-files", "-s", "-z", "--"][..], &scope].concat()), b"", index)?;
     let mut out = String::new();
-    for entry in git(repo, &os(&["ls-files", "-s", "-z", "--", &glob]), b"", None)?.split(|b| *b == 0) {
-        let Some((meta, path)) = std::str::from_utf8(entry).ok().and_then(|e| e.split_once('\t')) else { continue };
-        // Only a maintainer's directory's: another document of that name is the person's (F1E-7).
-        let dir = Path::new(path).strip_prefix(&repo.prefix).ok().and_then(|p| p.parent()).and_then(Path::to_str);
-        if !dir.is_some_and(crate::fermento::maintainer) {
-            continue;
-        }
-        let tip = git(repo, &os(&["ls-tree", "-z", "HEAD", "--", &format!(":(literal){path}")]), b"", None)?;
+    for entry in listed.split(|b| *b == 0).filter_map(|e| std::str::from_utf8(e).ok()) {
+        let Some((meta, path)) = entry.split_once('\t') else { continue };
+        let rel = Path::new(path).strip_prefix(&repo.prefix).ok();
+        let parts: Vec<&str> = rel.into_iter().flat_map(Path::iter).filter_map(OsStr::to_str).collect();
         let id = meta.split(' ').nth(1).unwrap_or_default();
-        if tip.is_empty() && !id.is_empty() {
+        if matches!(parts[..], [dir, "fermento.md"] if crate::fermento::maintainer(dir)) && !id.is_empty() {
             out += &format!("0 {}\t{path}\0", "0".repeat(id.len()));
         }
     }
+    Ok(out)
+}
+
+/// Applies `fermento_removals` to an index.
+fn untrack_fermentos(repo: &Repo, index: Option<&Path>) -> Result<(), Error> {
+    let out = fermento_removals(repo, index)?;
     if out.is_empty() {
         return Ok(());
     }
-    git(repo, &os(&["update-index", "-z", "--index-info"]), out.as_bytes(), None).map(drop)
-}
-
-/// Every maintainer's fermento the person's index or the tip holds, absolute, whether its file or its directory is on
-/// disk or not (formula 1e point 2; F1E-6, F1E-11, F1E-12): a record commit takes each out of both.
-pub(crate) fn held_fermentos(repo: &Repo) -> Result<Vec<PathBuf>, Error> {
-    let under = format!(":(literal){}", repo.prefix.display());
-    let scope: Vec<&str> = if repo.prefix.as_os_str().is_empty() { vec![] } else { vec![under.as_str()] };
-    let mut listed = git(repo, &os(&[&["ls-files", "-z", "--"][..], &scope].concat()), b"", None)?;
-    if head_of(repo, "HEAD")?.is_some() {
-        listed.extend(git(
-            repo,
-            &os(&[&["ls-tree", "-r", "-z", "--name-only", "HEAD", "--"][..], &scope].concat()),
-            b"",
-            None,
-        )?);
-    }
-    let mut out = std::collections::BTreeSet::new();
-    for path in listed.split(|b| *b == 0).filter_map(|p| std::str::from_utf8(p).ok()) {
-        let rel = Path::new(path).strip_prefix(&repo.prefix).ok();
-        let parts: Vec<&str> = rel.into_iter().flat_map(Path::iter).filter_map(OsStr::to_str).collect();
-        if matches!(parts[..], [dir, "fermento.md"] if crate::fermento::maintainer(dir)) {
-            out.insert(repo.root.join(path));
-        }
-    }
-    Ok(out.into_iter().collect())
+    git(repo, &os(&["update-index", "-z", "--index-info"]), out.as_bytes(), index).map(drop)
 }
 
 /// Stages, of `entries` (`--index-info`'s lines), those at `paths` whose index entry equals the entry of `base` (or is
@@ -638,15 +616,16 @@ pub(crate) fn record_message(digests: &[String]) -> String {
 /// carries no staged change (equal to the base's entry, or absent where the base has none), and are not touched
 /// after; the others are brought to the commit once the branch has moved (D-097 point 7). A path of `guarded`, relative to
 /// the repository's root, is watched as the commit's files are: a branch moved to a commit that changes anything under
-/// it is a race, never the commit's parent (D-113 point 6). A file of `removed` leaves the commit's tree and the
-/// person's index, and stays on disk (formula 1e point 2).
+/// it is a race, never the commit's parent (D-113 point 6). No maintainer's fermento is, once the branch moves, in the
+/// person's index, nor, unless the commit is `alone` (a document's, which changes it alone), in the commit's tree; its
+/// file stays on disk (formula 1e point 2).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn commit_record(
     repo: &Repo,
     domain: &Path,
     branch: &str,
     start: Option<&str>,
-    (files, staged, guarded, removed): (&[PathBuf], &[PathBuf], &[String], &[PathBuf]),
+    (files, staged, guarded, alone): (&[PathBuf], &[PathBuf], &[String], bool),
     message: &str,
     notes: &mut Vec<String>,
 ) -> Result<String, Error> {
@@ -675,25 +654,12 @@ pub(crate) fn commit_record(
     }
     stage_unchanged(repo, start, &entries, staged.iter().filter_map(|f| f.strip_prefix(&repo.root).ok()))?;
     // Mode 0 takes an entry out of an index (`update-index --index-info`), with an identifier of the repository's length.
-    // The person's index loses them before the branch moves, so that no stop leaves one there for their own commit
-    // (F1E-5, F1E-12); the file stays on disk, and a stop before the move leaves the next commit to take it out.
-    let zeros = "0".repeat(blobs.split('\n').next().filter(|b| !b.is_empty()).map_or(40, str::len));
-    let mut out = String::new();
-    for r in removed.iter().filter_map(|f| f.strip_prefix(&repo.root).ok().and_then(Path::to_str)) {
-        out += &format!("0 {zeros}\t{r}\0");
-        rel.push(r);
-    }
-    if !out.is_empty() {
-        entries.push_str(&out);
-        fault::point();
-        git(repo, &os(&["update-index", "-z", "--index-info"]), out.as_bytes(), None)?;
-    }
     let tmp = domain.join("local/tmp");
     std::fs::create_dir_all(&tmp).map_err(io_at(&tmp))?;
     let index = tmp.join("record-index");
     let mut earlier = Vec::new();
     let watched: Vec<&str> = rel.iter().copied().chain(guarded.iter().map(String::as_str)).collect();
-    let result = attempt(repo, branch, start, &watched, (&entries, &own), message, &index, &mut earlier);
+    let result = attempt(repo, branch, start, &watched, (&entries, &own, alone), message, &index, &mut earlier);
     let _ = std::fs::remove_file(&index);
     match result {
         Ok(commit) => {
@@ -721,7 +687,7 @@ fn attempt(
     branch: &str,
     start: Option<&str>,
     rel: &[&str],
-    (entries, own): (&str, &str),
+    (entries, own, alone): (&str, &str, bool),
     message: &str,
     index: &Path,
     earlier: &mut Vec<String>,
@@ -735,6 +701,10 @@ fn attempt(
         };
         git(repo, &read, b"", Some(index))?;
         git(repo, &os(&["update-index", "-z", "--index-info"]), entries.as_bytes(), Some(index))?;
+        // Whatever fermento this round's parent holds leaves its tree, and the person's index before the branch moves.
+        if !alone {
+            untrack_fermentos(repo, Some(index))?;
+        }
         let tree = line(git(repo, &os(&["write-tree"]), b"", Some(index))?);
         let mut args = vec!["commit-tree", &tree, "-F", "-"];
         if let Some(b) = &base {
@@ -742,6 +712,8 @@ fn attempt(
         }
         fault::point();
         let commit = line(git(repo, &os(&args), message.as_bytes(), None)?);
+        fault::point();
+        untrack_fermentos(repo, None)?;
         fault::point();
         let old = base.clone().unwrap_or_default();
         let update = os(&["update-ref", "-m", "fabrewk: record", branch, &commit, &old]);

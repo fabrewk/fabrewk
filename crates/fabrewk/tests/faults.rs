@@ -1837,3 +1837,63 @@ fn f1e_5_a_fermento_left_in_the_index_by_a_stopped_sweep_leaves_it_at_the_next_w
     fx.git(&["commit", "-q", "--allow-empty", "-m", "ordinary staged work"]);
     assert!(!fx.git(&["log", "-p", "--all"]).contains("NEW-PRIVATE-STAGED-IDEA"));
 }
+
+/// F1E-14: an approval of the alambique moves the branch twice, the document's commit first; stopped once that one
+/// moved, the person's index already holds no fermento, so their own commit carries none.
+#[test]
+fn f1e_14_an_approval_stopped_after_the_documents_commit_leaves_no_fermento_staged() {
+    let fx = Fx::new("approval-stopped", "published");
+    let rel = ".brewstillery/xel/fermento.md";
+    fs::write(fx.domain.join(".gitignore"), "local/\n").unwrap();
+    fs::write(fx.domain.join("xel/fermento.md"), lines_fermento("Old private idea.\n")).unwrap();
+    fx.commit("before 1e");
+    fs::write(fx.domain.join("xel/fermento.md"), lines_fermento("NEW PRIVATE STAGED INPUT\n")).unwrap();
+    fx.git(&["add", rel]);
+    fs::write(fx.domain.join("ALAMBIQUE.md"), "# Project\n").unwrap();
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let mut child = paused(&fx, &["approve", "alambique", "--say", SAY, "--json"], "record-moved", &steps);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    // The document's commit changed the alambique alone; the index lost the fermento before it moved.
+    assert_eq!(fx.git(&["show", "--name-only", "--format=", "HEAD"]), ".brewstillery/ALAMBIQUE.md");
+    assert_eq!(fx.git(&["ls-files", "--", rel]), "");
+    fx.git(&["commit", "-q", "--allow-empty", "-m", "ordinary work after the stop"]);
+    assert!(!fx.git(&["log", "-p", "--all"]).contains("NEW PRIVATE STAGED INPUT"));
+}
+
+/// F1E-15: the branch moves, while a sweep runs, to a commit that holds a fermento: the record commit made on it, the
+/// retry's, holds none, nor does the person's index.
+#[test]
+fn f1e_15_a_record_commit_on_a_new_tip_takes_the_fermento_it_brought_out() {
+    let fx = Fx::new("new-tip-fermento", "published");
+    let rel = ".brewstillery/xel/fermento.md";
+    let base = fx.git(&["rev-parse", "HEAD"]);
+    let incoming = fx.root.parent().unwrap().join("incoming-index");
+    let other = |args: &[&str]| {
+        let mut c = Command::new("git");
+        isolate(&mut c, &fx.home, None);
+        let out = c.current_dir(&fx.root).env("GIT_INDEX_FILE", &incoming).args(args).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap().trim_end().to_owned()
+    };
+    other(&["read-tree", "HEAD"]);
+    other(&["add", "-f", rel]);
+    let tree = other(&["write-tree"]);
+    let tip = fx.git(&["commit-tree", &tree, "-p", &base, "-m", "a branch that holds a fermento"]);
+    let answer = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "m"}, "ideas": []});
+    fs::write(fx.root.join("answer.json"), answer.to_string()).unwrap();
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let child = paused(&fx, &["sweep", "xel", "--answer", "answer.json", "--json"], "before-commit", &steps);
+    fx.git(&["update-ref", "refs/heads/main", &tip, &base]);
+    fx.git(&["read-tree", &tip]);
+    let ran = resume(child, "before-commit", &steps);
+    assert_eq!(ran.status, 0, "{ran:?}");
+    assert_eq!(fx.git(&["rev-parse", "HEAD^"]), tip);
+    assert_eq!(
+        (fx.git(&["ls-tree", "HEAD", "--", rel]), fx.git(&["ls-files", "--", rel])),
+        (String::new(), String::new())
+    );
+    assert!(fx.domain.join("xel/fermento.md").is_file());
+}

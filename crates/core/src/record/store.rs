@@ -47,9 +47,6 @@ pub struct Session {
     staged: Vec<PathBuf>,
     /// The paths the record commit watches besides its own files (see [`Session::guard`]).
     guarded: Vec<String>,
-    /// The files the record commit takes out of the tree and the person's index, kept on disk (see
-    /// [`Session::untrack`]).
-    removed: Vec<PathBuf>,
 }
 
 /// Ending a session releases the lock on its open file description, not only this descriptor: a process another
@@ -129,18 +126,7 @@ impl Session {
             fs::remove_file(leftover).map_err(io_at(leftover))?;
         }
         let (appended, notes, staged, guarded) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        let removed = Vec::new();
-        Ok(Session {
-            domain: domain.to_path_buf(),
-            _lock: lock,
-            appended,
-            git,
-            record,
-            notes,
-            staged,
-            guarded,
-            removed,
-        })
+        Ok(Session { domain: domain.to_path_buf(), _lock: lock, appended, git, record, notes, staged, guarded })
     }
 
     /// The record as replayed when the command began, or at its last [`Session::refresh`]; `None` if there was none.
@@ -308,7 +294,7 @@ impl Session {
                 &self.domain,
                 branch,
                 start,
-                (&files, &self.staged, &self.guarded, &self.removed),
+                (&files, &self.staged, &self.guarded, false),
                 &message,
                 notes,
             );
@@ -368,16 +354,6 @@ impl Session {
         self.guarded = paths;
     }
 
-    /// Every maintainer's fermento the tip or the person's index holds, which the record commit takes out of both, its
-    /// file kept on disk: a fermento never reaches a remote (formula 1e point 2). Read when called, so that a command
-    /// calls it before it writes anything; nothing where the mode does not commit.
-    pub fn untrack_fermentos(&mut self) -> Result<(), Error> {
-        if let Some((repo, ..)) = &self.git {
-            self.removed = git::held_fermentos(repo)?;
-        }
-        Ok(())
-    }
-
     /// What failed in Git that this session's commits went on from, taken (D-089).
     pub fn take_notes(&mut self) -> Vec<String> {
         std::mem::take(&mut self.notes)
@@ -410,7 +386,7 @@ impl Session {
             &self.domain,
             branch,
             start.as_deref(),
-            (&files, &[], &[], &[]),
+            (&files, &[], &[], true),
             message,
             &mut self.notes,
         )?;
@@ -452,7 +428,7 @@ impl Session {
         }
         let message = git::record_message(&digests);
         let (base, notes) = (start.as_deref(), &mut self.notes);
-        let commit = git::commit_record(repo, &self.domain, branch, base, (&files, &[], &[], &[]), &message, notes)?;
+        let commit = git::commit_record(repo, &self.domain, branch, base, (&files, &[], &[], false), &message, notes)?;
         *start = Some(commit.clone());
         Ok(Some(commit))
     }

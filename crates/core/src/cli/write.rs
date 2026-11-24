@@ -614,10 +614,6 @@ fn held<T>(
         crate::record::fault::pause("before-view");
         fermento::current(&cx.domain, &v.alias, &v.digest, v.lang)?;
     }
-    // Every maintainer's fermento a commit or the person's index holds, whatever the command: the record commit takes
-    // each out of both (formula 1e point 2; F1E-6), read before anything is written so that Git failing here writes
-    // nothing.
-    session.untrack_fermentos()?;
     if let Some(pending) = pending {
         pending.install()?;
     }

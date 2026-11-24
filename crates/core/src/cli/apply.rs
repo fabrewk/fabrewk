@@ -345,8 +345,6 @@ fn install(
         Publication::Unpublished => false,
     });
     session.install(commits.map(|r| cx.root.join(r)).collect())?;
-    // A fermento the parent commit holds, as an imported bootstrap's, leaves the tree and the index (F1E-12).
-    session.untrack_fermentos()?;
     // The record commit's parent holds the import's files as the plan found them (P11O-1): checked now, and a branch
     // moved after to a commit that changes anything in `bootstrap/` is refused as the plan changed (point 6).
     if import {
