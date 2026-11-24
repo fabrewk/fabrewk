@@ -1897,3 +1897,94 @@ fn f1e_15_a_record_commit_on_a_new_tip_takes_the_fermento_it_brought_out() {
     );
     assert!(fx.domain.join("xel/fermento.md").is_file());
 }
+
+/// The fixture of before 1e: the ignore file of then, and `xel`'s fermento in `text`, committed with the rest.
+fn before_1e(fx: &Fx, text: &str) {
+    fs::write(fx.domain.join(".gitignore"), "local/\n").unwrap();
+    fs::write(fx.domain.join("xel/fermento.md"), text).unwrap();
+    fx.commit("before 1e");
+}
+
+fn empty_answer(fx: &Fx) {
+    let answer = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "m"}, "ideas": []});
+    fs::write(fx.root.join("answer.json"), answer.to_string()).unwrap();
+}
+
+/// F1E-16: a sweep stopped after it converted the ignore file on disk and before its commit; the next write command,
+/// whatever it is, commits the conversion, so a clone ignores the fermento.
+#[test]
+fn f1e_16_a_conversion_of_the_ignore_file_a_stop_left_is_committed_by_the_next_write_command() {
+    let fx = Fx::new("ignore-stopped", "published");
+    before_1e(&fx, &lines_fermento("Old.\n"));
+    empty_answer(&fx);
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let mut child = paused(&fx, &["sweep", "xel", "--answer", "answer.json", "--json"], "before-commit", &steps);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    fs::write(fx.domain.join("ALAMBIQUE.md"), "# Project\n").unwrap();
+    let ran = fx.run(&["approve", "alambique", "--say", SAY, "--json"]);
+    assert_eq!(ran.status, 0, "{ran:?}");
+    assert_eq!(fx.git(&["show", "HEAD:.brewstillery/.gitignore"]), fabrewk_core::domain::GITIGNORE.trim_end());
+    // A clone ignores a fermento written in it, so its maintainer's commit of everything takes none.
+    let clone = fx.root.parent().unwrap().join("clone");
+    fx.program("git", &["clone", "-q", fx.root.to_str().unwrap(), clone.to_str().unwrap()]);
+    fs::write(clone.join(".brewstillery/xel/fermento.md"), fermento("WRITTEN IN THE CLONE\n")).unwrap();
+    fx.git(&["-C", clone.to_str().unwrap(), "add", "-A"]);
+    assert_eq!(fx.git(&["-C", clone.to_str().unwrap(), "diff", "--cached", "--name-only"]), "");
+}
+
+/// F1E-16: the branch moves, while a sweep runs, to a commit whose ignore file is the one of before 1e: the record
+/// commit made on it holds the one Fabrewk writes, or the race is refused.
+#[test]
+fn f1e_16_a_record_commit_on_a_new_tip_keeps_the_ignore_file_fabrewk_writes() {
+    let fx = Fx::new("ignore-new-tip", "published");
+    let base = fx.git(&["rev-parse", "HEAD"]);
+    let incoming = fx.root.parent().unwrap().join("incoming-index");
+    let other = |args: &[&str]| {
+        let mut c = Command::new("git");
+        isolate(&mut c, &fx.home, None);
+        let out = c.current_dir(&fx.root).env("GIT_INDEX_FILE", &incoming).args(args).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap().trim_end().to_owned()
+    };
+    other(&["read-tree", "HEAD"]);
+    fs::write(fx.domain.join(".gitignore"), "local/\n").unwrap();
+    other(&["add", ".brewstillery/.gitignore"]);
+    let tip = fx.git(&["commit-tree", &other(&["write-tree"]), "-p", &base, "-m", "an old ignore file"]);
+    fs::write(fx.domain.join(".gitignore"), fabrewk_core::domain::GITIGNORE).unwrap();
+    empty_answer(&fx);
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let child = paused(&fx, &["sweep", "xel", "--answer", "answer.json", "--json"], "before-commit", &steps);
+    fx.git(&["update-ref", "refs/heads/main", &tip, &base]);
+    fx.git(&["read-tree", &tip]);
+    let ran = resume(child, "before-commit", &steps);
+    if ran.status == 0 {
+        assert_eq!(fx.git(&["show", "HEAD:.brewstillery/.gitignore"]), fabrewk_core::domain::GITIGNORE.trim_end());
+    } else {
+        assert!(ran.all().contains("RECORD_COMMIT_RACE"), "{ran:?}");
+    }
+}
+
+/// F1E-17: a record commit refused because the branch moved leaves the person's index as it was, their staged
+/// fermento included.
+#[test]
+fn f1e_17_a_refused_race_leaves_the_persons_index_as_it_was() {
+    let fx = Fx::new("race-index", "published");
+    let rel = ".brewstillery/xel/fermento.md";
+    before_1e(&fx, &lines_fermento("OLD\n"));
+    fs::write(fx.domain.join("xel/fermento.md"), lines_fermento("NEW STAGED\n")).unwrap();
+    fx.git(&["add", rel]);
+    empty_answer(&fx);
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let child = paused(&fx, &["sweep", "xel", "--answer", "answer.json"], "before-commit", &steps);
+    fs::write(fx.domain.join("STATUS.md"), "Someone else's view\n").unwrap();
+    fx.git(&["add", ".brewstillery/STATUS.md"]);
+    fx.git(&["commit", "-q", "-m", "someone", "--only", ".brewstillery/STATUS.md"]);
+    let before = fx.git(&["ls-files", "-s"]);
+    let ran = resume(child, "before-commit", &steps);
+    assert!(ran.status == 1 && ran.stderr.contains("RECORD_COMMIT_RACE"), "{ran:?}");
+    assert_eq!(fx.git(&["ls-files", "-s"]), before);
+}

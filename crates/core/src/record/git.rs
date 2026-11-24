@@ -532,11 +532,11 @@ pub(crate) fn sync_index(repo: &Repo) -> Result<(), Error> {
 /// The `--index-info` lines that take out of an index (the person's, or `index`) every maintainer's fermento it holds,
 /// whatever directory it stands in on disk (formula 1e point 2; F1E-11, F1E-14, F1E-15): no record commit holds one,
 /// and the person's index loses each before a branch moves, its file kept on disk.
-fn fermento_removals(repo: &Repo, index: Option<&Path>) -> Result<String, Error> {
+fn fermento_removals(repo: &Repo, index: Option<&Path>) -> Result<(String, String), Error> {
     let under = format!(":(literal){}", repo.prefix.display());
     let scope: Vec<&str> = if repo.prefix.as_os_str().is_empty() { vec![] } else { vec![under.as_str()] };
     let listed = git(repo, &os(&[&["ls-files", "-s", "-z", "--"][..], &scope].concat()), b"", index)?;
-    let mut out = String::new();
+    let (mut out, mut held) = (String::new(), String::new());
     for entry in listed.split(|b| *b == 0).filter_map(|e| std::str::from_utf8(e).ok()) {
         let Some((meta, path)) = entry.split_once('\t') else { continue };
         let rel = Path::new(path).strip_prefix(&repo.prefix).ok();
@@ -544,18 +544,20 @@ fn fermento_removals(repo: &Repo, index: Option<&Path>) -> Result<String, Error>
         let id = meta.split(' ').nth(1).unwrap_or_default();
         if matches!(parts[..], [dir, "fermento.md"] if crate::fermento::maintainer(dir)) && !id.is_empty() {
             out += &format!("0 {}\t{path}\0", "0".repeat(id.len()));
+            held += &format!("{entry}\0");
         }
     }
-    Ok(out)
+    Ok((out, held))
 }
 
-/// Applies `fermento_removals` to an index.
-fn untrack_fermentos(repo: &Repo, index: Option<&Path>) -> Result<(), Error> {
-    let out = fermento_removals(repo, index)?;
-    if out.is_empty() {
-        return Ok(());
+/// Applies `fermento_removals` to an index; gives the entries it took out, as `--index-info` reads them, so that a
+/// refusal can put them back (F1E-17).
+fn untrack_fermentos(repo: &Repo, index: Option<&Path>) -> Result<String, Error> {
+    let (out, held) = fermento_removals(repo, index)?;
+    if !out.is_empty() {
+        git(repo, &os(&["update-index", "-z", "--index-info"]), out.as_bytes(), index)?;
     }
-    git(repo, &os(&["update-index", "-z", "--index-info"]), out.as_bytes(), index).map(drop)
+    Ok(held)
 }
 
 /// Stages, of `entries` (`--index-info`'s lines), those at `paths` whose index entry equals the entry of `base` (or is
@@ -713,11 +715,18 @@ fn attempt(
         fault::point();
         let commit = line(git(repo, &os(&args), message.as_bytes(), None)?);
         fault::point();
-        untrack_fermentos(repo, None)?;
+        let held = untrack_fermentos(repo, None)?;
         fault::point();
         let old = base.clone().unwrap_or_default();
         let update = os(&["update-ref", "-m", "fabrewk: record", branch, &commit, &old]);
         let moved = run(command(repo, &update), b"")?;
+        // A branch that did not move leaves the person's index as it was: a refusal changes nothing (F1E-17).
+        if !moved.status.success()
+            && !held.is_empty()
+            && let Err(e) = git(repo, &os(&["update-index", "-z", "--index-info"]), held.as_bytes(), None)
+        {
+            earlier.push(e.detail());
+        }
         if moved.status.success() {
             fault::point();
             fault::pause("record-moved");

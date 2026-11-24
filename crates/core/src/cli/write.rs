@@ -672,8 +672,10 @@ fn held<T>(
         std::fs::create_dir_all(cx.domain.join(&v.alias)).map_err(crate::code::io_at(&cx.domain.join(&v.alias)))?;
         crate::record::write_atomic(&cx.domain.join(&path), &bytes)?;
     }
-    // The ignore file of before 1e is converted, in every mode (F1E-10).
-    views.extend(crate::domain::convert_gitignore(&cx.domain)?.then(|| ".gitignore".into()));
+    // The ignore file of before 1e is converted, in every mode (F1E-10), and the one Fabrewk writes is committed with
+    // every record commit, so that a conversion a stop left uncommitted is not left so (F1E-16).
+    crate::domain::convert_gitignore(&cx.domain)?;
+    views.extend(crate::domain::check_gitignore(&cx.domain).is_ok().then(|| ".gitignore".into()));
     views.extend(view::write(&cx.domain, &record).map_err(late_view)?);
     let commit = session.finish_held(&PolicyVerifier, &views)?;
     caches(cx, session, machine.as_ref(), &used)?;
