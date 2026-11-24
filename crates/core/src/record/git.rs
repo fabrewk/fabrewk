@@ -555,6 +555,31 @@ fn untracked_fermentos(repo: &Repo) -> Result<(), Error> {
     git(repo, &os(&["update-index", "-z", "--index-info"]), out.as_bytes(), None).map(drop)
 }
 
+/// Every maintainer's fermento the person's index or the tip holds, absolute, whether its file or its directory is on
+/// disk or not (formula 1e point 2; F1E-6, F1E-11, F1E-12): a record commit takes each out of both.
+pub(crate) fn held_fermentos(repo: &Repo) -> Result<Vec<PathBuf>, Error> {
+    let under = format!(":(literal){}", repo.prefix.display());
+    let scope: Vec<&str> = if repo.prefix.as_os_str().is_empty() { vec![] } else { vec![under.as_str()] };
+    let mut listed = git(repo, &os(&[&["ls-files", "-z", "--"][..], &scope].concat()), b"", None)?;
+    if head_of(repo, "HEAD")?.is_some() {
+        listed.extend(git(
+            repo,
+            &os(&[&["ls-tree", "-r", "-z", "--name-only", "HEAD", "--"][..], &scope].concat()),
+            b"",
+            None,
+        )?);
+    }
+    let mut out = std::collections::BTreeSet::new();
+    for path in listed.split(|b| *b == 0).filter_map(|p| std::str::from_utf8(p).ok()) {
+        let rel = Path::new(path).strip_prefix(&repo.prefix).ok();
+        let parts: Vec<&str> = rel.into_iter().flat_map(Path::iter).filter_map(OsStr::to_str).collect();
+        if matches!(parts[..], [dir, "fermento.md"] if crate::fermento::maintainer(dir)) {
+            out.insert(repo.root.join(path));
+        }
+    }
+    Ok(out.into_iter().collect())
+}
+
 /// Stages, of `entries` (`--index-info`'s lines), those at `paths` whose index entry equals the entry of `base` (or is
 /// absent where `base` has none): an entry that differs carries the person's staged change and is kept (D-097 point 7).
 fn stage_unchanged<'p>(
@@ -650,12 +675,18 @@ pub(crate) fn commit_record(
     }
     stage_unchanged(repo, start, &entries, staged.iter().filter_map(|f| f.strip_prefix(&repo.root).ok()))?;
     // Mode 0 takes an entry out of an index (`update-index --index-info`), with an identifier of the repository's length.
+    // The person's index loses them before the branch moves, so that no stop leaves one there for their own commit
+    // (F1E-5, F1E-12); the file stays on disk, and a stop before the move leaves the next commit to take it out.
     let zeros = "0".repeat(blobs.split('\n').next().filter(|b| !b.is_empty()).map_or(40, str::len));
+    let mut out = String::new();
     for r in removed.iter().filter_map(|f| f.strip_prefix(&repo.root).ok().and_then(Path::to_str)) {
-        let entry = format!("0 {zeros}\t{r}\0");
-        entries.push_str(&entry);
-        own.push_str(&entry);
+        out += &format!("0 {zeros}\t{r}\0");
         rel.push(r);
+    }
+    if !out.is_empty() {
+        entries.push_str(&out);
+        fault::point();
+        git(repo, &os(&["update-index", "-z", "--index-info"]), out.as_bytes(), None)?;
     }
     let tmp = domain.join("local/tmp");
     std::fs::create_dir_all(&tmp).map_err(io_at(&tmp))?;

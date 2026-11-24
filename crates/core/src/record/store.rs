@@ -368,10 +368,14 @@ impl Session {
         self.guarded = paths;
     }
 
-    /// A file of the domain (relative to it) that the record commit takes out of the tree and the person's index, its
-    /// file kept on disk: a fermento a commit holds, which never reaches a remote (formula 1e point 2).
-    pub fn untrack(&mut self, path: &Path) {
-        self.removed.push(self.domain.join(path));
+    /// Every maintainer's fermento the tip or the person's index holds, which the record commit takes out of both, its
+    /// file kept on disk: a fermento never reaches a remote (formula 1e point 2). Read when called, so that a command
+    /// calls it before it writes anything; nothing where the mode does not commit.
+    pub fn untrack_fermentos(&mut self) -> Result<(), Error> {
+        if let Some((repo, ..)) = &self.git {
+            self.removed = git::held_fermentos(repo)?;
+        }
+        Ok(())
     }
 
     /// What failed in Git that this session's commits went on from, taken (D-089).

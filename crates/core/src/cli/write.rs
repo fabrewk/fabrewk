@@ -617,14 +617,7 @@ fn held<T>(
     // Every maintainer's fermento a commit or the person's index holds, whatever the command: the record commit takes
     // each out of both (formula 1e point 2; F1E-6), read before anything is written so that Git failing here writes
     // nothing.
-    let mut tracked = Vec::new();
-    if let Some(r) = &repo {
-        for path in fermento::all(&cx.domain) {
-            if crate::record::committed(r, &path)?.is_some() || crate::record::staged(r, &path)?.is_some() {
-                tracked.push(path);
-            }
-        }
-    }
+    session.untrack_fermentos()?;
     if let Some(pending) = pending {
         pending.install()?;
     }
@@ -683,9 +676,7 @@ fn held<T>(
         std::fs::create_dir_all(cx.domain.join(&v.alias)).map_err(crate::code::io_at(&cx.domain.join(&v.alias)))?;
         crate::record::write_atomic(&cx.domain.join(&path), &bytes)?;
     }
-    // The fermentos read above leave the tree and the index, and the ignore file of before 1e is converted, in every
-    // mode (F1E-6, F1E-10).
-    tracked.iter().for_each(|path| session.untrack(path));
+    // The ignore file of before 1e is converted, in every mode (F1E-10).
     views.extend(crate::domain::convert_gitignore(&cx.domain)?.then(|| ".gitignore".into()));
     views.extend(view::write(&cx.domain, &record).map_err(late_view)?);
     let commit = session.finish_held(&PolicyVerifier, &views)?;

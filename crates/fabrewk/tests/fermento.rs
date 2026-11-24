@@ -917,3 +917,30 @@ fn f1e_10_the_ignore_file_of_before_1e_is_converted_in_every_mode() {
     assert_eq!(fs::read_to_string(fx.domain.join(".gitignore")).unwrap(), fabrewk_core::domain::GITIGNORE);
     ok(&fx.run(&["check"]));
 }
+
+#[test]
+fn f1e_11_a_fermento_whose_directory_is_gone_leaves_the_tree_too() {
+    let fx = published("gone-directory");
+    let rel = ".brewstillery/xel/fermento.md";
+    before_1e(&fx, &lines_fermento("Old private idea.\n"));
+    fs::write(fermento_path(&fx), lines_fermento("NEW PRIVATE INPUT\n")).unwrap();
+    fx.git(&["add", rel]);
+    fs::remove_dir_all(fx.domain.join("xel")).unwrap();
+    fs::write(fx.domain.join("ALAMBIQUE.md"), "# The project\n").unwrap();
+    ok(&fx.run(&["approve", "alambique", "--say", SAY, "--json"]));
+    assert_eq!(
+        (fx.git(&["ls-tree", "HEAD", "--", rel]), fx.git(&["ls-files", "--", rel])),
+        (String::new(), String::new())
+    );
+    fx.git(&["commit", "-q", "--allow-empty", "-m", "ordinary work"]);
+    assert!(!fx.git(&["log", "-p", "--all"]).contains("NEW PRIVATE INPUT"));
+}
+
+#[test]
+fn f1e_13_an_answer_that_is_no_object_is_refused_by_its_code() {
+    let fx = published("answer-shape");
+    for doc in ["1", "true", "\"a\"", "[]", "null"] {
+        fs::write(fx.root.join("answer.json"), doc).unwrap();
+        refused(&fx, &["sweep", "xel", "--answer", "answer.json"], "ANSWER_INVALID", 1, "es");
+    }
+}

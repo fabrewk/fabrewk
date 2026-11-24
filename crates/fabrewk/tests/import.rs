@@ -9,6 +9,7 @@ use common::*;
 use fabrewk_core::cli::say;
 use fabrewk_core::record::sha256_hex;
 use serde_json::{Value, json};
+use std::fs;
 
 fn assess(fx: &Fx, options: &[String], more: &[&str]) -> Value {
     let all: Vec<&str> = options.iter().map(String::as_str).chain(more.iter().copied()).collect();
@@ -463,4 +464,25 @@ fn p11a_7_a_directory_of_bootstrap_that_cannot_be_read_is_unknown_and_nothing_un
     assert!(!found.iter().any(|f| f.0 == "BOOTSTRAP_CHANGED"), "{found:?}");
     assert!(found.iter().any(|f| f.0 == "CHECK_UNKNOWN" && f.1 == ".brewstillery/bootstrap"), "{found:?}");
     assert_eq!(fx.run(&["check"]).status, 0);
+}
+
+/// F1E-12: the bootstrap's commit holds the maestro's fermento; the installation that imports it takes it out of the
+/// tree and the index, its file kept on disk, so that the maestro's own commit never carries their input.
+#[test]
+fn f1e_12_the_import_takes_an_inherited_fermento_out_of_the_tree() {
+    let (fx, options) = importable("import-fermento", false);
+    let rel = ".brewstillery/xel/fermento.md";
+    assert!(fx.git(&["ls-tree", "HEAD", "--", rel]).contains("fermento.md"));
+    let options: Vec<&str> = options.iter().map(String::as_str).collect();
+    let digest = fx.run(&[&["assess", "--json"][..], &options].concat()).doc()["digest"].as_str().unwrap().to_owned();
+    let ran = fx.run(&[&["apply", digest.as_str(), "--say", "Lo aplico.", "--json"][..], &options].concat());
+    assert_eq!(ran.status, 0, "{ran:?}");
+    assert_eq!(
+        (fx.git(&["ls-tree", "HEAD", "--", rel]), fx.git(&["ls-files", "--", rel])),
+        (String::new(), String::new())
+    );
+    assert!(fx.domain.join("xel/fermento.md").is_file());
+    fs::write(fx.domain.join("xel/fermento.md"), old_fermento("NEW PRIVATE INPUT AFTER IMPORT\n")).unwrap();
+    fx.commit("ordinary work");
+    assert!(!fx.git(&["log", "-p", "--all"]).contains("NEW PRIVATE INPUT AFTER IMPORT"));
 }

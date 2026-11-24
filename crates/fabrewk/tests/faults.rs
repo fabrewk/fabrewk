@@ -1805,8 +1805,9 @@ fn formula_1b_finishing_an_integration_inside_an_agent_stays_within_the_bounds()
     assert!(e["detail"].as_str().unwrap().starts_with("paths: src/**"), "{e}");
 }
 
-/// F1E-5: a sweep that takes a fermento out of the tree and stops once the branch moved, before the person's index:
-/// the next write command of any kind takes it out of the index, so that the person's own commit never carries it.
+/// F1E-5, F1E-12: a sweep that takes a fermento out of the tree and stops once the branch moved, before the person's
+/// index is brought to it: the fermento left the index before the branch moved, so the person's own commit never
+/// carries it, and the next write command of any kind leaves it so.
 #[test]
 fn f1e_5_a_fermento_left_in_the_index_by_a_stopped_sweep_leaves_it_at_the_next_write_command() {
     let fx = Fx::new("untrack-stopped", "published");
@@ -1823,8 +1824,10 @@ fn f1e_5_a_fermento_left_in_the_index_by_a_stopped_sweep_leaves_it_at_the_next_w
     let mut child = paused(&fx, &["sweep", "xel", "--answer", "answer.json"], "record-moved", &steps);
     child.kill().unwrap();
     child.wait().unwrap();
-    assert_eq!(fx.git(&["ls-tree", "HEAD", "--", rel]), "");
-    assert!(fx.git(&["show", &format!(":{rel}")]).contains("NEW-PRIVATE-STAGED-IDEA"));
+    assert_eq!(
+        (fx.git(&["ls-tree", "HEAD", "--", rel]), fx.git(&["ls-files", "--", rel])),
+        (String::new(), String::new())
+    );
     // Another write command: the index is brought to the tip, the file stays on disk.
     fs::write(fx.domain.join("ALAMBIQUE.md"), "# The project\n").unwrap();
     let ran = fx.run(&["approve", "alambique", "--say", SAY, "--json"]);

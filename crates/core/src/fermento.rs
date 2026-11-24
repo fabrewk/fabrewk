@@ -370,7 +370,8 @@ pub fn check_answer(given: &Value) -> Result<(), Error> {
     let mut v = given.clone();
     // Only a text is left out, so that an idea of another type is still refused by the shape (F1E-9).
     let text = |t: &mut Value| t.is_string().then(|| *t = json!("idea"));
-    v["ideas"].as_array_mut().into_iter().flatten().for_each(|i| _ = i.get_mut("idea").and_then(text));
+    let ideas = v.get_mut("ideas").and_then(Value::as_array_mut);
+    ideas.into_iter().flatten().for_each(|i| _ = i.get_mut("idea").and_then(text));
     let v = &v;
     // At a command a file of the wrong shape is as invalid as one of the wrong content.
     content(&ANSWER, "answer", v).map_err(|e| match e {
@@ -673,17 +674,6 @@ pub fn skills(modules: &[Program], home: Option<&Path>, domain: &Path) -> Value 
         out.push(json!({"tool": module.executable, "listed": listed, "names": found, "shadows": shadows}));
     }
     json!(out)
-}
-
-/// Each maintainer's fermento the domain may hold, relative to it: `<alias>/fermento.md` for every directory at its top
-/// whose name is an alias and not reserved (F1E-6, F1E-7).
-pub fn all(domain: &Path) -> Vec<std::path::PathBuf> {
-    let dirs =
-        std::fs::read_dir(domain).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir()));
-    let names = dirs.filter_map(|e| e.file_name().into_string().ok());
-    let mut out: Vec<_> = names.filter(|n| maintainer(n)).map(|n| Path::new(&n).join("fermento.md")).collect();
-    out.sort();
-    out
 }
 
 /// Whether a directory at the domain's top, by its name, is a maintainer's: an alias, not a reserved name.

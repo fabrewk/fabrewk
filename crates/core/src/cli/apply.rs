@@ -132,6 +132,11 @@ fn targets(root: &Path, plan: &Value, record: Option<&Replay>) -> Result<(), Err
     Ok(())
 }
 
+/// Whether `rel`, relative to the repository's root, is a maintainer's fermento, which no commit takes.
+fn fermento(rel: &str) -> bool {
+    rel.strip_prefix(".brewstillery/").and_then(|r| r.split_once('/')).is_some_and(|f| f.1 == "fermento.md")
+}
+
 /// The committed state an import relies on (D-113 points 2 and 6): the plan's `import.files`, every file it keeps, and
 /// `STATUS.md` while it holds what the plan found, each raw in `HEAD`'s tree, the index and the working tree, and
 /// `HEAD`'s tree listing exactly the imported files under `bootstrap/` (`PLAN_CHANGED` otherwise).
@@ -139,7 +144,13 @@ fn committed(root: &Path, plan: &Value) -> Result<(), Error> {
     let digest = |f: &Value| Some((f["path"].as_str()?.to_owned(), f["digest"].as_str()?.to_owned()));
     let now = |f: &Value| fs::read(root.join(f["path"].as_str().unwrap_or_default())).ok().map(|b| sha256_hex(&b));
     let found = |f: &&Value| f["action"] == "keep" || (f["action"] == "replace" && f["digest"] == json!(now(f)));
-    let files = plan["files"].as_array().into_iter().flatten().filter(found);
+    // A fermento kept is not committed: it leaves the tree and the index in the installation's commit (F1E-12).
+    let files = plan["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(found)
+        .filter(|f| !fermento(f["path"].as_str().unwrap_or_default()));
     let set = files.chain(plan["import"]["files"].as_array().into_iter().flatten()).filter_map(digest).collect();
     match crate::bootstrap::uncommitted(root, None, &set, crate::bootstrap::DIR)?.first() {
         Some(p) => Err(changed(&format!("{p} is not, raw, what HEAD and the index hold as the plan found it"))),
@@ -328,15 +339,14 @@ fn install(
     let kept = plan["files"].as_array().into_iter().flatten().filter(|f| f["action"] == "keep");
     let kept: Vec<String> = kept.filter_map(|f| f["path"].as_str().map(str::to_owned)).collect();
     // A fermento is written and never committed (formula 1e point 2; F1E-1).
-    let fermento = |r: &str| {
-        r.strip_prefix(".brewstillery/").and_then(|r| r.split_once('/')).is_some_and(|f| f.1 == "fermento.md")
-    };
     let commits = receipt.iter().chain(&kept).filter(|r| !fermento(r)).filter(|r| match mode {
         Publication::Published => true,
         Publication::OwnRepository => r.starts_with(".brewstillery/"),
         Publication::Unpublished => false,
     });
     session.install(commits.map(|r| cx.root.join(r)).collect())?;
+    // A fermento the parent commit holds, as an imported bootstrap's, leaves the tree and the index (F1E-12).
+    session.untrack_fermentos()?;
     // The record commit's parent holds the import's files as the plan found them (P11O-1): checked now, and a branch
     // moved after to a commit that changes anything in `bootstrap/` is refused as the plan changed (point 6).
     if import {

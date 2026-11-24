@@ -430,6 +430,13 @@ fn the_crash_suite_over_the_bootstrap_s_import() {
         for (path, blob) in rel.iter().zip(disk.lines()) {
             assert_eq!(held.get(path.as_str()), Some(&blob), "{what}: {path}");
         }
+        // And no fermento in the tip or the index, the one the bootstrap's commit held included (F1E-12).
+        assert!(
+            held.keys()
+                .chain([fx.git(&["ls-files", "--", ".brewstillery"]).as_str()].iter())
+                .all(|p| !p.contains("fermento.md")),
+            "{what}"
+        );
         // Once the stream's first two events were covered whole, to an entry in its middle; from there, to its last.
         let jump = match phase {
             0 if k == 2 => Some(middle - 2),
