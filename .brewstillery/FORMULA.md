@@ -159,7 +159,43 @@ Criterion: a test renders every printed command and parses it in sh and fish; th
 Fabrewk command but the installation's, and the onboarding instructions Fabrewk prints name only commands that exist and
 leave every person's move to the maestro.
 
-### 1g. Checks that build Rust, and the profiles
+### 1g. Global and team extensions
+
+The extensions the alambique now holds (section 2, 6.38, 6.51) and rule R1 are built into Fabrewk.
+
+1. An extension is whatever an agent tool loads besides its model: skills, MCP servers, plugins, hooks, direct
+   installations and any other. The global ones are the project's, each pinned to the version a maestro approved: the
+   skills in `.brewstillery/skills/`, and every other one declared in the project file with its source and, by name
+   only, what it needs on a machine. Neither holds a credential or a machine's data.
+2. At onboarding and in each sweep, the integrator proposes the global extensions the alambique and the formula call
+   for, each with its permissions, provenance, version and effects. The proposal is recorded as an alambique edit is
+   and shown in the fermento's answer; approving it, a maestro's signed move from the chat (1d), writes the skill into
+   `.brewstillery/skills/` or the declaration into the project file, and adopts it. No agent edits the project file
+   (base rule 6).
+3. From the domain, Fabrewk writes, in the place each supported tool (Claude Code and Codex) requires, the files with
+   which that tool loads the adopted global extensions: declared, minimal, holding nothing of a machine. A clone loads
+   them with nothing installed or configured by hand; Fabrewk never skips a confirmation the tool asks for on its own,
+   such as trusting a folder, and says when a tool cannot load one. `check` reports such a file missing, changed by
+   hand, or not written by Fabrewk.
+4. A machine's own extensions are detected in each tool's user folders and shown with the effective configuration
+   (`config`, `check`, `status`), never touched or carried; Fabrewk warns when one bears a global's name or contradicts
+   the project's rules. This widens 1e point 5 from skills to every kind of extension.
+5. What a global extension needs on a machine (credentials, tokens, paths, installed versions, hardware limits) each
+   machine puts in the tool's own store or in its private folder; `check` says what this machine lacks without
+   reading or showing a secret.
+6. `verify-part` and `codex-review` are split: their method stays a global skill with no figure of this machine, and
+   this machine's memory, cores, limits, paths and toolchain go to its private folder, which Fabrewk reads and shows
+   the agent as this machine's limits, so that the agent never reads the folder (6.38).
+7. Rule R9 says that the tools load the approved skills themselves, through a rules proposal approved before the cut.
+
+Criterion: in a published fixture, a skill, an MCP server and a hook proposed, approved and adopted, the files each
+tool loads them from written, and a clean clone in which Claude Code and Codex find them with nothing set up by hand;
+such a file changed by hand, one missing and one foreign reported; a machine's extension that bears a global's name
+warned about and left as it was; a need missing reported, and a token in the private folder never printed;
+`verify-part` and `codex-review` holding no figure of this machine and run on it with the limits `config` shows; this
+repository's global extensions approved and adopted.
+
+### 1h. Checks that build Rust, and the profiles
 
 1. A confined check can build and test this workspace with no network, its dependencies available read-only.
 2. The project file declares the build and review profiles the phases name; the maestro adopts it (a signed move).
@@ -167,7 +203,7 @@ leave every person's move to the maestro.
 Criterion: `cargo test` of this workspace passes as a confined check on this machine; `fabrewk config` shows both
 profiles from the adopted policy.
 
-At 1g's cut, 0.3.0 is released and installed in this repository, as 0.2.0 was.
+At 1h's cut, 0.3.0 is released and installed in this repository, as 0.2.0 was.
 
 ## Phase 2: the pilot, Fabrewk builds itself
 
