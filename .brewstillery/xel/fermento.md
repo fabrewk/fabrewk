@@ -15,6 +15,21 @@ Destino: La regla R1 del proyecto y la fórmula, una propuesta cada una; la terc
 
 ### Propuestas para un maestro
 
+**Punto 1: una propuesta para las reglas del proyecto**
+
+Lo que cambia:
+
+La regla R1, con este texto:
+
+```
+**Domain of this repository.** Fabrewk's own code is the product and lives at the root, outside `.brewstillery/`: a Cargo workspace with one crate per ring under `crates/`, development tools under `tools/`, the licence files and a root `.gitignore` holding `/target` (D-041); and the product's own files, `install.sh`, `README.md`, `README.es-MX.md` and the manuals in `docs/en/` and `docs/es-MX/` (D-097). Besides these, only the files the tools require stand outside the domain: the entry files `AGENTS.md` and `CLAUDE.md` and, in the place each tool requires, the files with which it loads the global extensions a maestro approved (alambique section 2 and 6.38). Fabrewk writes those from the domain and no one edits them by hand; none holds a credential or a machine's data.
+```
+
+Aprobarla cambia las reglas del proyecto como se muestra, regenera RULES.md, y registra la decisión del maestro con sus palabras y su firma. Para aprobarla, un maestro corre el primero de estos comandos; para descartarla, el segundo. Cada uno le pide sus palabras.
+
+    fabrewk approve p-971785db
+    fabrewk discard p-971785db
+
 **Punto 1: una propuesta para el alambique**
 
 Lo que cambia:
