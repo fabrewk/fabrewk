@@ -159,8 +159,8 @@ pub fn block(lang: &str, alias: &str) -> String {
 /// Splits a fermento into its parts (6.7; formulas 1c and 1e point 1): the heading of the maintainer's part and then
 /// the agent's, as a catalogue renders them, each alone on its line and once outside fenced code blocks; or, until a
 /// sweep converts it, the lines of 1c, as the headings are found; or the separator of REQ-FER-1, the marker exactly
-/// once outside fences inside one of the catalogue's renderings. The first form whose opener stands is the form read;
-/// anything else stops the command with nothing written.
+/// once outside fences inside one of the catalogue's renderings. The openers of two forms outside fences are
+/// ambiguous, whichever stands in the other's part (F1E-8); anything else stops the command with nothing written.
 pub fn split(text: &str, alias: &str) -> Result<Parts, (Code, &'static str)> {
     let all = lines(text);
     let texts: Vec<&str> = all.iter().map(|l| l.1).collect();
@@ -169,8 +169,13 @@ pub fn split(text: &str, alias: &str) -> Result<Parts, (Code, &'static str)> {
         (0..texts.len()).filter(|&i| !fenced[i] && set.iter().any(|s| s == texts[i])).collect()
     };
     let start = |i: usize| all.get(i).map_or(text.len(), |l| l.0);
-    for form in [Form::Headings, Form::Lines] {
-        let (maestro, agent) = (outside(&openers("maestro", form)), outside(&openers("agent", form)));
+    let marks = outside(&[MARKER.to_owned()]);
+    let found = |f: Form| [openers("maestro", f), openers("agent", f)].map(|o| outside(&o));
+    let forms = [found(Form::Headings), found(Form::Lines), [marks.clone(), vec![]]];
+    if forms.iter().filter(|[m, a]| !m.is_empty() || !a.is_empty()).count() > 1 {
+        return Err((Code::SeparatorAmbiguous, "the openers of two forms of the fermento stand outside code blocks"));
+    }
+    for (form, [maestro, agent]) in [Form::Headings, Form::Lines].into_iter().zip(forms) {
         return match (&maestro[..], &agent[..]) {
             ([], []) => continue,
             ([], _) | (_, []) => {
@@ -189,7 +194,6 @@ pub fn split(text: &str, alias: &str) -> Result<Parts, (Code, &'static str)> {
             }
         };
     }
-    let marks = outside(&[MARKER.to_owned()]);
     let [at] = marks[..] else {
         return Err(match marks.len() {
             0 => (Code::SeparatorMissing, "no Maestro heading, or no Agent heading, outside code blocks"),
@@ -364,7 +368,9 @@ pub fn check_answer(given: &Value) -> Result<(), Error> {
     // An idea's text is the maintainer's, held against their input and never written: the checks of what the answer
     // writes leave it out (formula 1e point 3).
     let mut v = given.clone();
-    v["ideas"].as_array_mut().into_iter().flatten().for_each(|i| _ = i.get_mut("idea").map(|t| *t = json!("idea")));
+    // Only a text is left out, so that an idea of another type is still refused by the shape (F1E-9).
+    let text = |t: &mut Value| t.is_string().then(|| *t = json!("idea"));
+    v["ideas"].as_array_mut().into_iter().flatten().for_each(|i| _ = i.get_mut("idea").and_then(text));
     let v = &v;
     // At a command a file of the wrong shape is as invalid as one of the wrong content.
     content(&ANSWER, "answer", v).map_err(|e| match e {
@@ -667,6 +673,22 @@ pub fn skills(modules: &[Program], home: Option<&Path>, domain: &Path) -> Value 
         out.push(json!({"tool": module.executable, "listed": listed, "names": found, "shadows": shadows}));
     }
     json!(out)
+}
+
+/// Each maintainer's fermento the domain may hold, relative to it: `<alias>/fermento.md` for every directory at its top
+/// whose name is an alias and not reserved (F1E-6, F1E-7).
+pub fn all(domain: &Path) -> Vec<std::path::PathBuf> {
+    let dirs =
+        std::fs::read_dir(domain).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir()));
+    let names = dirs.filter_map(|e| e.file_name().into_string().ok());
+    let mut out: Vec<_> = names.filter(|n| maintainer(n)).map(|n| Path::new(&n).join("fermento.md")).collect();
+    out.sort();
+    out
+}
+
+/// Whether a directory at the domain's top, by its name, is a maintainer's: an alias, not a reserved name.
+pub(crate) fn maintainer(name: &str) -> bool {
+    crate::settings::is_alias(name) && !crate::settings::RESERVED.contains(&name)
 }
 
 /// The text of a fermento at `path` (REQ-FER-9): a regular file reached by no link, valid UTF-8.

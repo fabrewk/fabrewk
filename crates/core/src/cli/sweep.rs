@@ -50,12 +50,9 @@ fn plan(cx: &Cx, alias: &str, answer: &Value, path: &Path, record: &Replay) -> R
     for (i, g) in given.iter().enumerate() {
         let idea = g["idea"].as_str().unwrap_or_default();
         // Once, counting the occurrences that overlap (F1E-3): the first, and none starting after its first character.
-        let first = input.find(idea);
-        let again = first.is_some_and(|i| {
-            let next = i + idea.chars().next().map_or(1, char::len_utf8);
-            input[next..].contains(idea)
-        });
-        if idea.trim().is_empty() || first.is_none() || again {
+        let first = input.find(idea).filter(|_| !idea.trim().is_empty());
+        let again = first.zip(idea.chars().next()).is_some_and(|(i, c)| input[i + c.len_utf8()..].contains(idea));
+        if first.is_none() || again {
             let why = format!("idea {} of the answer does not stand once in the fermento's input", i + 1);
             return Err(refuse(Code::PointChanged, Some(path), why).into());
         }

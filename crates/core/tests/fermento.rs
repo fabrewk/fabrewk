@@ -237,9 +237,6 @@ fn formula_1e_1_the_maintainers_part_is_under_its_heading_and_the_agents_under_t
             f("MAESTRO: \nAGENTE:\n"),
             f("MAESTRO:\n> AGENTE:\n"),
             f("MAESTRO :\nAGENTE :\n"),
-            // An opener of the form with the old separator: the form's opener stands, so the form is read.
-            format!("{}\n{b}", f("MAESTRO:")),
-            format!("{b}\n{}\n", f("AGENTE:")),
         ];
         for text in &missing {
             assert_eq!(split(text), Err(Code::SeparatorMissing), "{text:?}");
@@ -249,21 +246,30 @@ fn formula_1e_1_the_maintainers_part_is_under_its_heading_and_the_agents_under_t
             f("MAESTRO:\nAGENTE:\nAGENTE:\n"),
             // Two renderings of the agent's opener are two agent's openers.
             f("MAESTRO:\nAGENT:\nAGENTE:\n"),
+            // F1E-8: an opener of the form with the old separator, or the marker in the form's input.
+            format!("{}\n{b}", f("MAESTRO:")),
+            format!("{b}\n{}\n", f("AGENTE:")),
+            f(&format!("MAESTRO:\n{MARKER}\nAGENTE:\n")),
         ];
         for text in &ambiguous {
             assert_eq!(split(text), Err(Code::SeparatorAmbiguous), "{text:?}");
         }
         assert_eq!(split(&f("AGENTE:\nMAESTRO:\n")), Err(Code::SeparatorDamaged));
         assert_eq!(split(&f("AGENTE:\nx\nMAESTRO:\n1. y\n")), Err(Code::SeparatorDamaged));
-        // The form's openers with the old marker in the input: the marker is the maintainer's text.
-        let with_marker = f(&format!("MAESTRO:\n{MARKER}\nAGENTE:\n"));
-        assert_eq!(split(&with_marker).unwrap().form, form);
     }
-    // The headings stand first: the lines of 1c in a fermento of 1e are the maintainer's text, whatever they say.
-    let both = "## Maestro [input]\nMAESTRO:\nAGENT:\n## Agent [output]\n";
-    let parts = split(both).unwrap();
-    assert!(parts.form == Form::Headings && parts.input(both) == "MAESTRO:\nAGENT:\n");
-    assert_eq!(split("## Maestro [input]\nAGENT:\n"), Err(Code::SeparatorMissing));
+    // F1E-8: the openers of two forms are ambiguous, whichever stands in the other's part, so that no conversion
+    // shortens a maintainer's part; inside a fence they are an example.
+    for both in [
+        "## Maestro [input]\nMAESTRO:\nAGENT:\n## Agent [output]\n",
+        "MAESTRO:\nBefore.\n## Maestro [input]\nExample.\n## Agent [output]\nKEEP THIS\nAGENTE:\n",
+        "## Maestro [input]\nAGENT:\n",
+    ] {
+        assert_eq!(split(both), Err(Code::SeparatorAmbiguous), "{both:?}");
+    }
+    let old = format!("Before.\n## Maestro [input]\nExample.\n## Agent [output]\nKEEP THIS\n{}", block("xel"));
+    assert_eq!(split(&old), Err(Code::SeparatorAmbiguous));
+    let example = "MAESTRO:\n```\n## Maestro [input]\n## Agent [output]\n```\nAGENTE:\n";
+    assert_eq!(split(example).unwrap().form, Form::Lines);
     assert_eq!(split("Maestro:\nagente:\n## maestro [input]\n"), Err(Code::SeparatorMissing));
     // A new fermento: the header, then an empty part, under the headings of the maintainer's language.
     let new = fermento::empty("es", "# Fermento de xel\n\n");
@@ -346,8 +352,11 @@ proptest! {
         let got = split(&text);
         // The first form whose opener stands is the form read; with none, the marker, which no block stands around
         // here, so that alone it is damaged, never found.
+        let stand = [&headings, &lines].iter().filter(|(m, a, _)| !m.is_empty() || !a.is_empty()).count();
         let read = [headings, lines].into_iter().find(|(m, a, _)| !m.is_empty() || !a.is_empty());
         match read {
+            // F1E-8: the openers of two forms are ambiguous.
+            _ if stand + usize::from(!k.is_empty()) > 1 => prop_assert_eq!(got, Err(Code::SeparatorAmbiguous)),
             None => prop_assert_eq!(got, Err(match k.len() { 0 => Code::SeparatorMissing, 1 => Code::SeparatorDamaged, _ => Code::SeparatorAmbiguous })),
             Some((m, a, form)) => match (&m[..], &a[..]) {
                 ([], _) | (_, []) => prop_assert_eq!(got, Err(Code::SeparatorMissing)),

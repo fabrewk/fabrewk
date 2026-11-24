@@ -501,14 +501,14 @@ fn formula_1e_1_the_conversion_is_in_the_maintainers_language_and_stops_when_the
         "{}",
         text(&fx)
     );
-    // An input that holds a heading of 1e, outside code blocks, would not convert into one split: the sweep stops
-    // with nothing written. Inside a fence the same heading is only an example.
+    // An input that holds a heading of 1e, outside code blocks, is ambiguous (F1E-8): the sweep stops with nothing
+    // written. Inside a fence the same heading is only an example.
     let fx = published("convert-ambiguous");
     fs::write(fermento_path(&fx), lines_fermento(&format!("{INPUT}## Agente [output]\n\n"))).unwrap();
     let rows: Vec<Value> = ideas_in(INPUT).iter().map(|p| row(p, &[])).collect();
     let file = write_answer(&fx, rows);
     let before = fx.snapshot();
-    refused(&fx, &["sweep", "xel", "--answer", file], "SEPARATOR_MISSING", 1, "es");
+    refused(&fx, &["sweep", "xel", "--answer", file], "SEPARATOR_AMBIGUOUS", 1, "es");
     assert!(fx.snapshot() == before);
     let example = format!("{INPUT}```\n## Maestro [input]\n## Agente [output]\n```\n\n");
     fs::write(fermento_path(&fx), lines_fermento(&example)).unwrap();
@@ -859,4 +859,61 @@ fn f1e_3_an_idea_that_stands_twice_overlapping_is_not_once() {
         refused(&fx, &["sweep", "xel", "--answer", file], "POINT_CHANGED", 1, "es");
     }
     ok(&sweep(&fx, write_answer(&fx, vec![json!({"idea": "go go go", "recommendation": rec})])));
+}
+
+#[test]
+fn f1e_6_any_write_command_takes_a_fermento_a_commit_holds_out_of_the_tree() {
+    let fx = published("untrack-any-command");
+    let rel = ".brewstillery/xel/fermento.md";
+    before_1e(&fx, &lines_fermento("Old private idea.\n"));
+    fs::write(fermento_path(&fx), lines_fermento("NEW-PRIVATE-STAGED-IDEA\n")).unwrap();
+    fx.git(&["add", rel]);
+    // A write command that is no sweep: the record commit takes the fermento out, and converts the ignore file.
+    fs::write(fx.domain.join("ALAMBIQUE.md"), "# The project\n").unwrap();
+    ok(&fx.run(&["approve", "alambique", "--say", SAY, "--json"]));
+    assert_eq!(
+        (fx.git(&["ls-tree", "HEAD", "--", rel]), fx.git(&["ls-files", "--", rel])),
+        (String::new(), String::new())
+    );
+    assert_eq!(fs::read_to_string(fx.domain.join(".gitignore")).unwrap(), fabrewk_core::domain::GITIGNORE);
+    assert!(text(&fx).contains("NEW-PRIVATE-STAGED-IDEA"));
+    fx.git(&["commit", "-q", "--allow-empty", "-m", "ordinary work"]);
+    assert!(!fx.git(&["log", "-p", "--all"]).contains("NEW-PRIVATE-STAGED-IDEA"));
+}
+
+#[test]
+fn f1e_7_a_document_named_fermento_outside_a_maintainers_directory_is_the_persons() {
+    let fx = published("other-fermento");
+    let rel = ".brewstillery/skills/fermento.md";
+    fs::create_dir_all(fx.domain.join("skills")).unwrap();
+    fs::write(fx.domain.join("skills/fermento.md"), "A reference.\n").unwrap();
+    fx.git(&["add", "-f", rel]);
+    fs::write(fx.domain.join("ALAMBIQUE.md"), "# The project\n").unwrap();
+    ok(&fx.run(&["approve", "alambique", "--say", SAY, "--json"]));
+    assert_eq!(fx.git(&["ls-files", "--", rel]), rel);
+}
+
+#[test]
+fn f1e_9_an_idea_that_is_empty_or_no_text_is_refused_by_its_code() {
+    let rec = json!({"point": "x", "clarify": "x", "destination": "chat"});
+    for input in ["", "é\n"] {
+        let fx = published(&format!("empty-idea-{}", input.len()));
+        fs::write(fermento_path(&fx), fermento(input)).unwrap();
+        let file = write_answer(&fx, vec![json!({"idea": "", "recommendation": rec})]);
+        refused(&fx, &["sweep", "xel", "--answer", file], "POINT_CHANGED", 1, "es");
+        for idea in [json!(null), json!(2), json!([]), json!({"a": "b"})] {
+            let file = write_answer(&fx, vec![json!({"idea": idea, "recommendation": rec})]);
+            refused(&fx, &["sweep", "xel", "--answer", file], "ANSWER_INVALID", 1, "es");
+        }
+    }
+}
+
+#[test]
+fn f1e_10_the_ignore_file_of_before_1e_is_converted_in_every_mode() {
+    let fx = Fx::new("unpublished-ignore", "unpublished");
+    fs::write(fx.domain.join(".gitignore"), "local/\n").unwrap();
+    fs::write(fermento_path(&fx), lines_fermento(INPUT)).unwrap();
+    ok(&sweep(&fx, answer(&fx, &[])));
+    assert_eq!(fs::read_to_string(fx.domain.join(".gitignore")).unwrap(), fabrewk_core::domain::GITIGNORE);
+    ok(&fx.run(&["check"]));
 }

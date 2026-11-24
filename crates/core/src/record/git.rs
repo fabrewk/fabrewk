@@ -538,6 +538,11 @@ fn untracked_fermentos(repo: &Repo) -> Result<(), Error> {
     let mut out = String::new();
     for entry in git(repo, &os(&["ls-files", "-s", "-z", "--", &glob]), b"", None)?.split(|b| *b == 0) {
         let Some((meta, path)) = std::str::from_utf8(entry).ok().and_then(|e| e.split_once('\t')) else { continue };
+        // Only a maintainer's directory's: another document of that name is the person's (F1E-7).
+        let dir = Path::new(path).strip_prefix(&repo.prefix).ok().and_then(|p| p.parent()).and_then(Path::to_str);
+        if !dir.is_some_and(crate::fermento::maintainer) {
+            continue;
+        }
         let tip = git(repo, &os(&["ls-tree", "-z", "HEAD", "--", &format!(":(literal){path}")]), b"", None)?;
         let id = meta.split(' ').nth(1).unwrap_or_default();
         if tip.is_empty() && !id.is_empty() {
