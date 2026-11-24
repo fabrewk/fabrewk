@@ -676,7 +676,7 @@ next = "Move it out of .brewstillery/ if it is not Fabrewk's."
 [code.GITIGNORE_CHANGED]
 about = "The domain's ignore file differs from what Fabrewk writes"
 reason = "The file .brewstillery/.gitignore differs from what Fabrewk writes."
-next = "Restore it to the single line local/."
+next = "Restore it to the two lines local/ and /*/fermento.md; the one Fabrewk wrote before 0.3.0, the single line local/, is converted by the next sweep."
 
 [code.BOOTSTRAP_CHANGED]
 about = "An entry in bootstrap/ changed, was added or was removed after the import (REQ-INS-9)"

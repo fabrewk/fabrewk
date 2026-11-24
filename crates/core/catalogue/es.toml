@@ -603,7 +603,7 @@ next = "Sácala de .brewstillery/ si no es de Fabrewk."
 
 [code.GITIGNORE_CHANGED]
 reason = "El archivo .brewstillery/.gitignore difiere de lo que Fabrewk escribe."
-next = "Restáuralo a la sola línea local/."
+next = "Restáuralo a las dos líneas local/ y /*/fermento.md; el que Fabrewk escribía antes de 0.3.0, la sola línea local/, lo convierte el siguiente barrido."
 
 [code.BOOTSTRAP_CHANGED]
 reason = "El contenido de bootstrap/ difiere de la importación. Este directorio es de solo lectura después de importar."
