@@ -1804,3 +1804,33 @@ fn formula_1b_finishing_an_integration_inside_an_agent_stays_within_the_bounds()
     let e = refused_env(&fx, &["run", &id], &agent, "BOUND_EXCEEDED", 1, "es");
     assert!(e["detail"].as_str().unwrap().starts_with("paths: src/**"), "{e}");
 }
+
+/// F1E-5: a sweep that takes a fermento out of the tree and stops once the branch moved, before the person's index:
+/// the next write command of any kind takes it out of the index, so that the person's own commit never carries it.
+#[test]
+fn f1e_5_a_fermento_left_in_the_index_by_a_stopped_sweep_leaves_it_at_the_next_write_command() {
+    let fx = Fx::new("untrack-stopped", "published");
+    let rel = ".brewstillery/xel/fermento.md";
+    fs::write(fx.domain.join(".gitignore"), "local/\n").unwrap();
+    fs::write(fx.domain.join("xel/fermento.md"), lines_fermento("Old private idea.\n")).unwrap();
+    fx.commit("before 1e");
+    fs::write(fx.domain.join("xel/fermento.md"), lines_fermento("NEW-PRIVATE-STAGED-IDEA\n")).unwrap();
+    fx.git(&["add", rel]);
+    let answer = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "m"}, "ideas": []});
+    fs::write(fx.root.join("answer.json"), answer.to_string()).unwrap();
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let mut child = paused(&fx, &["sweep", "xel", "--answer", "answer.json"], "record-moved", &steps);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!(fx.git(&["ls-tree", "HEAD", "--", rel]), "");
+    assert!(fx.git(&["show", &format!(":{rel}")]).contains("NEW-PRIVATE-STAGED-IDEA"));
+    // Another write command: the index is brought to the tip, the file stays on disk.
+    fs::write(fx.domain.join("ALAMBIQUE.md"), "# The project\n").unwrap();
+    let ran = fx.run(&["approve", "alambique", "--say", SAY, "--json"]);
+    assert_eq!(ran.status, 0, "{ran:?}");
+    assert_eq!(fx.git(&["ls-files", "--", rel]), "");
+    assert!(fs::read_to_string(fx.domain.join("xel/fermento.md")).unwrap().contains("NEW-PRIVATE-STAGED-IDEA"));
+    fx.git(&["commit", "-q", "--allow-empty", "-m", "ordinary staged work"]);
+    assert!(!fx.git(&["log", "-p", "--all"]).contains("NEW-PRIVATE-STAGED-IDEA"));
+}

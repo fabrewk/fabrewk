@@ -499,6 +499,7 @@ pub(crate) fn sync_index(repo: &Repo) -> Result<(), Error> {
     if head_of(repo, "HEAD")?.is_none() {
         return Ok(());
     }
+    untracked_fermentos(repo)?;
     let events = repo.events();
     let mut args = os(&["diff-index", "--cached", "--no-renames", "--name-only", "-z", "HEAD", "--"]);
     args.push(events.as_os_str());
@@ -527,6 +528,26 @@ pub(crate) fn sync_index(repo: &Repo) -> Result<(), Error> {
     fault::point();
     git(repo, &os(&["update-index", "-z", "--index-info"]), &entries, None)?;
     Ok(())
+}
+
+/// Takes out of the person's index every maintainer's fermento it holds and the tip does not, its file kept on disk:
+/// what a record commit that took one out of the tree left there when it stopped before the index (formula 1e point
+/// 2; F1E-5). A fermento never reaches a commit.
+fn untracked_fermentos(repo: &Repo) -> Result<(), Error> {
+    let glob = format!(":(glob){}", repo.prefix.join("*").join("fermento.md").display());
+    let mut out = String::new();
+    for entry in git(repo, &os(&["ls-files", "-s", "-z", "--", &glob]), b"", None)?.split(|b| *b == 0) {
+        let Some((meta, path)) = std::str::from_utf8(entry).ok().and_then(|e| e.split_once('\t')) else { continue };
+        let tip = git(repo, &os(&["ls-tree", "-z", "HEAD", "--", &format!(":(literal){path}")]), b"", None)?;
+        let id = meta.split(' ').nth(1).unwrap_or_default();
+        if tip.is_empty() && !id.is_empty() {
+            out += &format!("0 {}\t{path}\0", "0".repeat(id.len()));
+        }
+    }
+    if out.is_empty() {
+        return Ok(());
+    }
+    git(repo, &os(&["update-index", "-z", "--index-info"]), out.as_bytes(), None).map(drop)
 }
 
 /// Stages, of `entries` (`--index-info`'s lines), those at `paths` whose index entry equals the entry of `base` (or is

@@ -334,6 +334,13 @@ pub fn check(kind: &str, p: &Value) -> Result<(), Error> {
     };
     content(schema, kind, p)?;
     match kind {
+        // Tied to a numbered point before formula 1e or to an idea since, never to both or neither (F1E-4).
+        "proposal-recorded" if p.get("point").is_some() == p.get("idea").is_some() => {
+            Err(invalid("proposal: tied to a point or to an idea, once"))
+        }
+        "sweep-recorded" if p.get("points").is_some() == p.get("ideas").is_some() => {
+            Err(invalid("sweep: its points or its ideas, once"))
+        }
         "sweep-recorded" => numbers(&p["points"], "number").and_then(|_| numbers(&p["ideas"], "idea")),
         "proposal-recorded" => edit(p),
         _ => Ok(()),
@@ -682,9 +689,19 @@ pub fn read(domain: &Path, alias: &str) -> Result<String, Error> {
 /// the fermento never reaches a remote (formula 1e point 2), it is a new one in `lang`, whose input is empty.
 pub fn open(domain: &Path, alias: &str, lang: &str) -> Result<(String, Parts), Error> {
     let path = domain.join(alias).join("fermento.md");
+    // A new one is written where the maintainer's directory is, which must be one of the domain's, reached by no link
+    // (F1E-2).
+    let dir = std::fs::symlink_metadata(domain.join(alias)).map_or(true, |m| m.is_dir());
     let text = match std::fs::symlink_metadata(&path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && dir && crate::code::unlinked(domain, alias) => {
             empty(lang, &say(lang, "install.fermento", &[("alias", alias)]))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(refuse(
+                Code::FermentoMissing,
+                Some(&path),
+                "the maintainer's directory is a link or no directory",
+            ));
         }
         _ => read(domain, alias)?,
     };

@@ -810,3 +810,53 @@ fn req_fer_4_two_maintainers_with_the_same_edit_have_two_proposals() {
     }
     assert_ne!(ids[0], ids[1]);
 }
+
+#[test]
+fn f1e_1_the_installation_writes_the_fermento_and_commits_it_in_no_mode() {
+    for mode in ["published", "own-repository"] {
+        let fx = product(&format!("install-fermento-{mode}"));
+        let key = fx.keys.join("ana.pub");
+        let opts = ["--alias", "ana", "--key", key.to_str().unwrap(), "--publication", mode, "--tool", "claude"];
+        let assess = fx.run(&[&["assess", "--json"][..], &opts].concat());
+        assert_eq!(assess.status, 0, "{assess:?}");
+        let digest = assess.doc()["digest"].as_str().unwrap().to_owned();
+        let applied = fx.run(&[&["apply", digest.as_str()][..], &opts, &["--say", "Lo aplico.", "--json"]].concat());
+        assert_eq!(applied.status, 0, "{applied:?}");
+        let (root, rel) = match mode {
+            "published" => (&fx.root, ".brewstillery/ana/fermento.md"),
+            _ => (&fx.domain, "ana/fermento.md"),
+        };
+        assert!(fx.domain.join("ana/fermento.md").is_file(), "{mode}");
+        let at = |args: &[&str]| fx.git(&[&["-C", root.to_str().unwrap()][..], args].concat());
+        assert_eq!(at(&["ls-tree", "HEAD", "--", rel]), "", "{mode}");
+        // The maintainer's own commit of everything does not take it either: the ignore file leaves it out.
+        fs::write(fx.domain.join("ana/fermento.md"), fermento("PRIVATE-INPUT\n")).unwrap();
+        at(&["add", "-A"]);
+        at(&["commit", "-q", "--allow-empty", "-m", "ordinary work"]);
+        assert!(!at(&["log", "-p", "--all"]).contains("PRIVATE-INPUT"), "{mode}");
+    }
+}
+
+#[test]
+fn f1e_2_a_maintainers_directory_reached_through_a_link_is_written_through_by_no_sweep() {
+    let fx = published("linked-maintainer");
+    let elsewhere = fx.root.parent().unwrap().join("elsewhere");
+    fs::create_dir(&elsewhere).unwrap();
+    fs::rename(fx.domain.join("xel"), fx.root.parent().unwrap().join("xel-saved")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, fx.domain.join("xel")).unwrap();
+    // The maintainer's own file went with the directory: they are spoken to in the default `en`.
+    refused(&fx, &["sweep", "xel", "--answer", write_answer(&fx, vec![])], "FERMENTO_MISSING", 1, "en");
+    assert!(!elsewhere.join("fermento.md").exists());
+}
+
+#[test]
+fn f1e_3_an_idea_that_stands_twice_overlapping_is_not_once() {
+    let fx = published("overlap");
+    fs::write(fermento_path(&fx), fermento("go go go\n\nñañaña\n")).unwrap();
+    let rec = json!({"point": "Title", "clarify": "Clarify.", "destination": "chat"});
+    for idea in ["go go", "ñaña"] {
+        let file = write_answer(&fx, vec![json!({"idea": idea, "recommendation": rec})]);
+        refused(&fx, &["sweep", "xel", "--answer", file], "POINT_CHANGED", 1, "es");
+    }
+    ok(&sweep(&fx, write_answer(&fx, vec![json!({"idea": "go go go", "recommendation": rec})])));
+}

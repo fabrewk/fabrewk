@@ -327,7 +327,11 @@ fn install(
     // domain's files are whole in the commit (point 6) and a later approval starts from the committed text.
     let kept = plan["files"].as_array().into_iter().flatten().filter(|f| f["action"] == "keep");
     let kept: Vec<String> = kept.filter_map(|f| f["path"].as_str().map(str::to_owned)).collect();
-    let commits = receipt.iter().chain(&kept).filter(|r| match mode {
+    // A fermento is written and never committed (formula 1e point 2; F1E-1).
+    let fermento = |r: &str| {
+        r.strip_prefix(".brewstillery/").and_then(|r| r.split_once('/')).is_some_and(|f| f.1 == "fermento.md")
+    };
+    let commits = receipt.iter().chain(&kept).filter(|r| !fermento(r)).filter(|r| match mode {
         Publication::Published => true,
         Publication::OwnRepository => r.starts_with(".brewstillery/"),
         Publication::Unpublished => false,

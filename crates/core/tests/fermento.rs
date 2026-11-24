@@ -569,6 +569,15 @@ fn req_reg_6_proposals_are_held_to_the_table_on_replay() {
         ("duplicate", vec![sweep(vec![recommendation(2, two), recommendation(2, two)], json!([]))], "fermento-xel"),
         ("duplicate-idea", vec![swept(vec![idea(two, "a"), idea(two, "b")])], "fermento-xel"),
         (
+            "untied",
+            vec![agent(
+                "proposal-recorded",
+                json!({"id": "p-bbbbbbbb", "target": "alambique", "base": H, "result": H, "keys": [],
+                       "units": [{"kind": "point", "n": 6, "m": 1, "text": "x"}]}),
+            )],
+            "fermento-xel",
+        ),
+        (
             "withdrawn-elsewhere",
             vec![fabrewk(agent("proposal-withdrawn", json!({"id": "p-aaaaaaaa", "why": "point-gone"})))],
             "fermento-ana",
@@ -672,6 +681,16 @@ fn refusal_answer_invalid_and_the_payloads_of_the_kinds() {
     let tied = json!({"id": "p-aaaaaaaa", "idea": H, "target": "alambique", "base": H, "keys": [], "result": H,
                       "units": [{"kind": "section", "n": 6, "text": "x"}]});
     fermento::check("proposal-recorded", &tied).unwrap();
+    // F1E-4: a proposal tied to neither a point nor an idea, or to both; a sweep of neither points nor ideas, or both.
+    let mut untied = tied.clone();
+    untied.as_object_mut().unwrap().remove("idea");
+    assert_eq!(fermento::check("proposal-recorded", &untied).unwrap_err().code(), invalid);
+    let mut both = tied.clone();
+    both["point"] = json!({"number": 1, "digest": H});
+    assert_eq!(fermento::check("proposal-recorded", &both).unwrap_err().code(), invalid);
+    assert_eq!(fermento::check("sweep-recorded", &json!({"input": H, "heads": {}})).unwrap_err().code(), invalid);
+    let both = json!({"input": H, "heads": {}, "points": [], "ideas": []});
+    assert_eq!(fermento::check("sweep-recorded", &both).unwrap_err().code(), invalid);
     fermento::check("proposal-withdrawn", &json!({"id": "p-aaaaaaaa", "why": "answer"})).unwrap();
     let mut twice = answer(good.clone());
     twice["ideas"] = json!([twice["ideas"][0].clone(), twice["ideas"][0].clone()]);

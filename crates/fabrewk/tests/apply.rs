@@ -112,9 +112,11 @@ fn req_dom_7_own_repository_commits_in_the_domain_s_repository_and_unpublished_c
             assert_eq!(git(&["status", "--porcelain"]), "");
             assert_eq!(git(&["symbolic-ref", "HEAD"]), "refs/heads/main");
             let files = git(&["ls-files"]);
-            for f in ["settings.toml", ".gitignore", "ALAMBIQUE.md", "STATUS.md", "RULES.md", "ana/fermento.md"] {
+            for f in ["settings.toml", ".gitignore", "ALAMBIQUE.md", "STATUS.md", "RULES.md"] {
                 assert!(files.lines().any(|l| l == f), "{f}: {files}");
             }
+            // The fermento is written and never committed (formula 1e point 2).
+            assert!(fx.domain.join("ana/fermento.md").is_file() && !files.contains("fermento.md"), "{files}");
         } else {
             assert_eq!(fx.events("project")[1]["payload"], json!({"mode": "unpublished", "warningShown": true}));
         }

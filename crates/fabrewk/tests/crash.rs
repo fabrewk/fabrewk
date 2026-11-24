@@ -459,6 +459,8 @@ fn domain_files(dir: &Path, out: &mut Vec<PathBuf>) {
         match entry.file_type().unwrap().is_dir() {
             true if name != "local" && name != ".git" => domain_files(&path, out),
             true => {}
+            // A maintainer's fermento is never committed (formula 1e point 2).
+            false if name == "fermento.md" => {}
             false => out.push(path),
         }
     }
