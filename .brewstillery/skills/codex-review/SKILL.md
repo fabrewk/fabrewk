@@ -5,7 +5,7 @@ description: Launches and records Codex's independent review of a part of Fabrew
 
 > **Fabrewk skill (part 7s, D-060).** Written by the integrator from what the bootstrap record already fixes (the
 > plan's rule for every phase, D-019, R-022 to R-029); it decides nothing new. `AGENTS.md` and the maestro's
-> authorization come first: the plan names the reviewer, model and effort of each part (Codex GPT-6.1 Sol, effort
+> authorization come first: the plan names the reviewer, model and effort of each part (Codex GPT-6.2 Sol, effort
 > high, for phase 7). Everything here runs under `target/`; nothing is installed.
 
 # Codex's review of a part
@@ -61,7 +61,7 @@ From `$d`, inside this repository (6.38: Codex is launched inside a repository, 
 
     cd $d
     systemd-run --user --scope -p MemoryMax=3G -p MemorySwapMax=0 -p OOMPolicy=continue \
-      codex exec --json -m gpt-6.1-sol -c model_reasoning_effort='"high"' -s workspace-write -C "$PWD" \
+      codex exec --json -m gpt-6.2-sol -c model_reasoning_effort='"high"' -s workspace-write -C "$PWD" \
       "$(cat prompt-<n>.md)" < /dev/null > pass-<n>.jsonl 2> pass-<n>.err
 
 Standard input is closed; `workspace-write` keeps Codex's writes inside `$d` and gives it no network. Run it in the
