@@ -26,7 +26,7 @@ each piece is known to be done. A change to it is the integrator's proposal, app
   progress bring the maestro alternatives (reduce scope, change the design, replace a component).
 - **Requirements.** `bootstrap/core-specification.md` stays the reference specification. Where a phase changes a
   requirement, the phase states the new one here with its criterion, and it supersedes the requirement it names.
-- **Who.** The integrator is Claude Code (Opus 5.5, effort high). The reviewer is Codex (GPT-6.1 Sol, effort high),
+- **Who.** The integrator is Claude Code (Opus 5.5, effort high). The reviewer is Codex (GPT-6.2 Sol, effort high),
   launched outside Fabrewk (skill `codex-review`) until Fabrewk dispatches its own reviews. Each subphase runs in its
   own chat, started from `STATUS.md`.
 
