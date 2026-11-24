@@ -9,8 +9,12 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The exact content of `.brewstillery/.gitignore` (REQ-DOM-4).
-pub const GITIGNORE: &str = "local/\n";
+/// The exact content of `.brewstillery/.gitignore` (REQ-DOM-4): the machine's folder, and each maintainer's fermento,
+/// which never reaches a remote (formula 1e point 2).
+pub const GITIGNORE: &str = "local/\n/*/fermento.md\n";
+
+/// The content Fabrewk wrote before formula 1e, which a sweep converts once to [`GITIGNORE`].
+const GITIGNORE_1D: &str = "local/\n";
 
 /// The line `apply` adds to the product's exclude file in `own-repository` and `unpublished` (REQ-DOM-7).
 pub const EXCLUDE: &str = "/.brewstillery/";
@@ -60,6 +64,18 @@ pub fn check_gitignore(domain: &Path) -> Result<(), Error> {
         return Err(refuse(Code::GitignoreChanged, Some(&path), "differs from what Fabrewk writes"));
     }
     Ok(())
+}
+
+/// Writes [`GITIGNORE`] where `.brewstillery/.gitignore` is the file Fabrewk wrote before formula 1e, and says whether
+/// it did; any other content is left as it is, for `check` to report.
+pub fn convert_gitignore(domain: &Path) -> Result<bool, Error> {
+    let path = domain.join(".gitignore");
+    let old = fs::symlink_metadata(&path).is_ok_and(|m| m.is_file())
+        && fs::read(&path).map_err(io_at(&path))? == GITIGNORE_1D.as_bytes();
+    if old {
+        record::write_atomic(&path, GITIGNORE.as_bytes())?;
+    }
+    Ok(old)
 }
 
 /// The publication mode in force: that of the last `publication-decided` (REQ-DOM-7); `None` before `apply`.

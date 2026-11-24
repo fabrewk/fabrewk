@@ -1,13 +1,13 @@
-//! Part 8a at the library's level (core-specification 12: REQ-FER-1, REQ-FER-2, REQ-FER-4, REQ-FER-10, section 4's
-//! proposals): the separator found once outside fences, the points, the payloads, the proposals' states derived from
-//! the record, the answer generated from it, and the skills a sweep lists.
+//! Part 8a at the library's level (core-specification 12: REQ-FER-1, REQ-FER-4, REQ-FER-10, section 4's proposals;
+//! formulas 1c and 1e): the parts found once outside fences in each form, the payloads, the proposals' states derived
+//! from the record, the answer generated from it, and the skills the tools load from outside the project.
 
 mod common;
 
 use common::*;
 use fabrewk_core::Code;
 use fabrewk_core::detect::Program;
-use fabrewk_core::fermento::{self, MARKER, Point};
+use fabrewk_core::fermento::{self, Form, MARKER};
 use fabrewk_core::record::{Draft, Say, Session, Sign, sha256_hex};
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -196,81 +196,107 @@ proptest! {
     }
 }
 
-#[test]
-fn formula_1c_the_maintainers_part_is_under_maestro_and_the_agents_under_agent() {
-    let header = "# Fermento\n\n1. Not a point: above MAESTRO:.\n\nWrite under `MAESTRO:`.\n\n";
-    let input = "\n1. A point.\n\n```\nMAESTRO:\nAGENTE:\n```\n\n";
-    for agent in ["AGENT:", "AGENTE:"] {
-        let text = format!("{header}MAESTRO:\n{input}{agent}\n\n## Answer\n");
-        let parts = split(&text).unwrap();
-        assert!(!parts.old);
-        assert_eq!(parts.input(&text), input);
-        assert_eq!(&text[..parts.input_end], format!("{header}MAESTRO:\n{input}"));
-        assert_eq!(&text[parts.after..], "\n## Answer\n");
-        // The points are the maintainer's part's, not the header's.
-        let point = "1. A point.\n\n```\nMAESTRO:\nAGENTE:\n```".to_owned();
-        assert_eq!(numbered(&fermento::points(parts.input(&text))), [(1, point)]);
+/// The fermento of formula 1e, and of 1c until a sweep converts it: `text` with the lines of 1c as the form writes them.
+fn in_form(text: &str, form: Form) -> String {
+    match form {
+        Form::Headings => text
+            .replace("MAESTRO:", "## Maestro [input]")
+            .replace("AGENTE:", "## Agente [output]")
+            .replace("AGENT:", "## Agent [output]"),
+        _ => text.to_owned(),
     }
-    // Lines broken by CRLF, and an agent's line that ends the file without a break.
-    let bare = "MAESTRO:\r\n1. x\r\nAGENTE:";
-    let parts = split(bare).unwrap();
-    assert_eq!((parts.input(bare), parts.after), ("1. x\r\n", bare.len()));
-    // A new fermento: the header, then an empty part with no point.
-    let new = fermento::empty("es", "# Fermento de xel\n\n");
-    assert_eq!(new, "# Fermento de xel\n\nMAESTRO:\n\nAGENTE:\n");
-    assert_eq!(fermento::empty("en", ""), "MAESTRO:\n\nAGENT:\n");
-    let parts = split(&new).unwrap();
-    assert!(parts.input(&new) == "\n" && fermento::points(parts.input(&new)).is_empty());
-    let b = block("xel");
-    let missing = [
-        String::new(),
-        "MAESTRO:\n".into(),
-        "AGENTE:\n".into(),
-        // Only inside a fence, or in a fence never closed; indented, with anything else on its line, or not as the
-        // catalogue writes it.
-        "```\nMAESTRO:\n```\nAGENTE:\n".into(),
-        "MAESTRO:\n```\nAGENTE:\n".into(),
-        " MAESTRO:\nAGENTE:\n".into(),
-        "MAESTRO: \nAGENTE:\n".into(),
-        "MAESTRO:\n> AGENTE:\n".into(),
-        "Maestro:\nagente:\n".into(),
-        "MAESTRO :\nAGENTE :\n".into(),
-    ];
-    for text in &missing {
-        assert_eq!(split(text), Err(Code::SeparatorMissing), "{text:?}");
-    }
-    let ambiguous = [
-        "MAESTRO:\nMAESTRO:\nAGENTE:\n".to_owned(),
-        "MAESTRO:\nAGENTE:\nAGENTE:\n".into(),
-        // Two renderings of the agent's line are two agent's lines.
-        "MAESTRO:\nAGENT:\nAGENTE:\n".into(),
-        // The old separator with a line that opens a part, wherever either stands.
-        format!("MAESTRO:\nAGENTE:\n{MARKER}\n"),
-        format!("MAESTRO:\n{b}"),
-        format!("{b}\nAGENTE:\n"),
-    ];
-    for text in &ambiguous {
-        assert_eq!(split(text), Err(Code::SeparatorAmbiguous), "{text:?}");
-    }
-    assert_eq!(split("AGENTE:\nMAESTRO:\n"), Err(Code::SeparatorDamaged));
-    assert_eq!(split("AGENTE:\nx\nMAESTRO:\n1. y\n"), Err(Code::SeparatorDamaged));
-    // The old form is found as before, its maintainer's part from the file's start.
-    let old = format!("# F\n\n1. One.\n\n{b}");
-    let parts = split(&old).unwrap();
-    assert!(parts.old && parts.input_start == 0 && parts.input(&old) == "# F\n\n1. One.\n\n");
 }
 
 #[test]
-fn formula_1c_3_composed_keeps_the_maintainers_part_or_gives_nothing() {
+fn formula_1e_1_the_maintainers_part_is_under_its_heading_and_the_agents_under_the_agents() {
+    for form in [Form::Headings, Form::Lines] {
+        let f = |text: &str| in_form(text, form);
+        let header = f("# Fermento\n\n1. Not an idea: above MAESTRO:.\n\nWrite under `MAESTRO:`.\n\n");
+        let input = f("\nAn idea, unnumbered.\n\n```\nMAESTRO:\nAGENTE:\n```\n\n");
+        for agent in ["AGENT:", "AGENTE:"] {
+            let text = format!("{header}{}\n{input}{}\n\n## Answer\n", f("MAESTRO:"), f(agent));
+            let parts = split(&text).unwrap();
+            assert_eq!((parts.form, parts.head), (form, header.len()));
+            assert_eq!(parts.input(&text), input);
+            assert_eq!(&text[..parts.input_end], format!("{header}{}\n{input}", f("MAESTRO:")));
+            assert_eq!(&text[parts.after..], "\n## Answer\n");
+        }
+        // Lines broken by CRLF, and an agent's line that ends the file without a break.
+        let bare = f("MAESTRO:\r\n1. x\r\nAGENTE:");
+        let parts = split(&bare).unwrap();
+        assert_eq!((parts.input(&bare), parts.after), ("1. x\r\n", bare.len()));
+        let b = block("xel");
+        let missing = [
+            f("MAESTRO:\n"),
+            f("AGENTE:\n"),
+            // Only inside a fence, or in a fence never closed; indented, with anything else on its line, or not as the
+            // catalogue writes it.
+            f("```\nMAESTRO:\n```\nAGENTE:\n"),
+            f("MAESTRO:\n```\nAGENTE:\n"),
+            f(" MAESTRO:\nAGENTE:\n"),
+            f("MAESTRO: \nAGENTE:\n"),
+            f("MAESTRO:\n> AGENTE:\n"),
+            f("MAESTRO :\nAGENTE :\n"),
+            // An opener of the form with the old separator: the form's opener stands, so the form is read.
+            format!("{}\n{b}", f("MAESTRO:")),
+            format!("{b}\n{}\n", f("AGENTE:")),
+        ];
+        for text in &missing {
+            assert_eq!(split(text), Err(Code::SeparatorMissing), "{text:?}");
+        }
+        let ambiguous = [
+            f("MAESTRO:\nMAESTRO:\nAGENTE:\n"),
+            f("MAESTRO:\nAGENTE:\nAGENTE:\n"),
+            // Two renderings of the agent's opener are two agent's openers.
+            f("MAESTRO:\nAGENT:\nAGENTE:\n"),
+        ];
+        for text in &ambiguous {
+            assert_eq!(split(text), Err(Code::SeparatorAmbiguous), "{text:?}");
+        }
+        assert_eq!(split(&f("AGENTE:\nMAESTRO:\n")), Err(Code::SeparatorDamaged));
+        assert_eq!(split(&f("AGENTE:\nx\nMAESTRO:\n1. y\n")), Err(Code::SeparatorDamaged));
+        // The form's openers with the old marker in the input: the marker is the maintainer's text.
+        let with_marker = f(&format!("MAESTRO:\n{MARKER}\nAGENTE:\n"));
+        assert_eq!(split(&with_marker).unwrap().form, form);
+    }
+    // The headings stand first: the lines of 1c in a fermento of 1e are the maintainer's text, whatever they say.
+    let both = "## Maestro [input]\nMAESTRO:\nAGENT:\n## Agent [output]\n";
+    let parts = split(both).unwrap();
+    assert!(parts.form == Form::Headings && parts.input(both) == "MAESTRO:\nAGENT:\n");
+    assert_eq!(split("## Maestro [input]\nAGENT:\n"), Err(Code::SeparatorMissing));
+    assert_eq!(split("Maestro:\nagente:\n## maestro [input]\n"), Err(Code::SeparatorMissing));
+    // A new fermento: the header, then an empty part, under the headings of the maintainer's language.
+    let new = fermento::empty("es", "# Fermento de xel\n\n");
+    assert_eq!(new, "# Fermento de xel\n\n## Maestro [input]\n\n## Agente [output]\n");
+    assert_eq!(fermento::empty("en", ""), "## Maestro [input]\n\n## Agent [output]\n");
+    let parts = split(&new).unwrap();
+    assert!(parts.form == Form::Headings && parts.input(&new) == "\n");
+    // The old separator is found as before, its maintainer's part from the file's start.
+    let old = format!("# F\n\n1. One.\n\n{}", block("xel"));
+    let parts = split(&old).unwrap();
+    assert!(parts.form == Form::Marker && parts.input_start == 0 && parts.input(&old) == "# F\n\n1. One.\n\n");
+}
+
+#[test]
+fn formula_1e_1_composed_converts_each_old_form_once_keeping_the_maintainers_part_or_gives_nothing() {
     // F1C-4: what a sweep writes is composed and split before anything is written.
-    let input = "# F\n\n1. One.\n\n";
-    for text in [format!("{input}{}", block("xel")), format!("Head\n\nMAESTRO:\n{input}AGENT:\n\n## Old\n")] {
+    let input = "# F\n\n1. One.\n\nAnother, unnumbered.\n\n";
+    let forms = [
+        (format!("{input}{}", block("xel")), String::new()),
+        (format!("Head\n\nMAESTRO:\n{input}AGENT:\n\n## Old\n"), "Head\n\n".to_owned()),
+        (format!("Head\n\n## Maestro [input]\n{input}## Agent [output]\n\n## Old\n"), "Head\n\n".to_owned()),
+    ];
+    for (text, head) in forms {
         let parts = split(&text).unwrap();
         let out = fermento::composed(&text, &parts, "xel", "es", "## Answer\n").unwrap();
         let again = split(&out).unwrap();
-        assert!(!again.old && again.input(&out) == input && out.ends_with("\n## Answer\n"), "{out}");
-        // An answer that would open a part, or leave the agent's line inside a fence it opens before it, gives none.
-        for answer in ["x\nAGENTE:\n", "x\nMAESTRO:\n", "```\nopen\n"] {
+        assert!(again.form == Form::Headings && again.input(&out) == input && out.ends_with("\n## Answer\n"), "{out}");
+        // The conversion puts the maintainer's language's headings in place of the old openers, the rest as it was;
+        // a fermento of 1e keeps its own.
+        let agent = if parts.form == Form::Headings { "## Agent [output]" } else { "## Agente [output]" };
+        assert_eq!(out, format!("{head}## Maestro [input]\n{input}{agent}\n\n## Answer\n"));
+        // An answer that would open a part, or leave the agent's heading inside a fence it opens before it, gives none.
+        for answer in ["x\n## Agente [output]\n", "x\n## Maestro [input]\n", "```\nopen\n"] {
             let composed = fermento::composed(&text, &parts, "xel", "es", answer);
             assert_eq!(composed.is_none(), answer != "```\nopen\n", "{answer:?}");
         }
@@ -285,6 +311,11 @@ const PARTS: &[&str] = &[
     "text",
     "",
     "1. point",
+    "## Maestro [input]",
+    "## Agent [output]",
+    "## Agente [output]",
+    "## maestro [input]",
+    " ## Agent [output]",
     "MAESTRO:",
     "AGENT:",
     "AGENTE:",
@@ -297,7 +328,7 @@ const PARTS: &[&str] = &[
 
 proptest! {
     #[test]
-    fn formula_1c_the_parts_are_found_where_a_reference_says(
+    fn formula_1e_the_parts_are_found_where_a_reference_says(
         lines in proptest::collection::vec(proptest::sample::select(PARTS), 0..20),
         end in any::<bool>(),
     ) {
@@ -307,85 +338,29 @@ proptest! {
         let at = |set: &[&str]| -> Vec<usize> {
             (0..owned.len()).filter(|&i| out[i] && set.contains(&owned[i].as_str())).collect()
         };
-        let (m, a, k) = (at(&["MAESTRO:"]), at(&["AGENT:", "AGENTE:"]), at(&[MARKER]));
+        let headings = (at(&["## Maestro [input]"]), at(&["## Agent [output]", "## Agente [output]"]), Form::Headings);
+        let lines = (at(&["MAESTRO:"]), at(&["AGENT:", "AGENTE:"]), Form::Lines);
+        let k = at(&[MARKER]);
         // Where each line starts, in bytes: the parts are cut there.
         let start = |i: usize| owned[..i].iter().map(|l| l.len() + 1).sum::<usize>().min(text.len());
         let got = split(&text);
-        match (k.len(), &m[..], &a[..]) {
-            // No block stands around a marker here: alone it is damaged, never found.
-            (1, [], []) => prop_assert_eq!(got, Err(Code::SeparatorDamaged)),
-            (0, [], _) | (0, _, []) => prop_assert_eq!(got, Err(Code::SeparatorMissing)),
-            (0, [m], [a]) if m < a => {
-                let parts = got.unwrap();
-                prop_assert_eq!((parts.input_start, parts.input_end, parts.after), (start(m + 1), start(*a), start(a + 1)));
-                prop_assert!(!parts.old);
-            }
-            (0, [_], [_]) => prop_assert_eq!(got, Err(Code::SeparatorDamaged)),
-            _ => prop_assert_eq!(got, Err(Code::SeparatorAmbiguous)),
+        // The first form whose opener stands is the form read; with none, the marker, which no block stands around
+        // here, so that alone it is damaged, never found.
+        let read = [headings, lines].into_iter().find(|(m, a, _)| !m.is_empty() || !a.is_empty());
+        match read {
+            None => prop_assert_eq!(got, Err(match k.len() { 0 => Code::SeparatorMissing, 1 => Code::SeparatorDamaged, _ => Code::SeparatorAmbiguous })),
+            Some((m, a, form)) => match (&m[..], &a[..]) {
+                ([], _) | (_, []) => prop_assert_eq!(got, Err(Code::SeparatorMissing)),
+                ([m], [a]) if m < a => {
+                    let parts = got.unwrap();
+                    prop_assert_eq!((parts.head, parts.input_start, parts.input_end, parts.after), (start(*m), start(m + 1), start(*a), start(a + 1)));
+                    prop_assert_eq!(parts.form, form);
+                }
+                ([_], [_]) => prop_assert_eq!(got, Err(Code::SeparatorDamaged)),
+                _ => prop_assert_eq!(got, Err(Code::SeparatorAmbiguous)),
+            },
         }
     }
-}
-
-fn numbered(points: &[Point]) -> Vec<(u32, String)> {
-    points.iter().map(|p| (p.number, p.text.clone())).collect()
-}
-
-#[test]
-fn req_fer_2_points_are_the_top_level_numbered_items_outside_fences() {
-    let input = "\
-# Fermento
-
-## Proposals
-
-1. First point,
-   on two lines.
-
-9. Ninth.
-10. Tenth, after nine.
-
-```
-11. inside a fence
-```
-
-   2. indented, so nested
-- 3. a list item
-2. Second, with code:
-
-   ```text
-   4. not a point
-   ```
-
-## Another heading
-
-Text under a heading is no point.
-12.no space
-13. After a heading
-";
-    let got = numbered(&fermento::points(input));
-    let want: Vec<(u32, String)> = vec![
-        (1, "1. First point,\n   on two lines.".into()),
-        (9, "9. Ninth.".into()),
-        (
-            10,
-            "10. Tenth, after nine.\n\n```\n11. inside a fence\n```\n\n   2. indented, so nested\n- 3. a list item"
-                .into(),
-        ),
-        (2, "2. Second, with code:\n\n   ```text\n   4. not a point\n   ```".into()),
-        (13, "13. After a heading".into()),
-    ];
-    assert_eq!(got, want);
-    // A point's digest is its text's, and the same words under another number are another point.
-    let points = fermento::points(input);
-    assert_eq!(points[0].digest, sha256_hex("1. First point,\n   on two lines.".as_bytes()));
-    assert_eq!(fermento::points("1. same\n2. same\n")[0].digest, sha256_hex(b"1. same"));
-    assert_ne!(fermento::points("1. same\n2. same\n")[1].digest, sha256_hex(b"1. same"));
-    // Trailing blank lines are not part of the text, and a tab or the end of the line follows the dot.
-    assert_eq!(numbered(&fermento::points("1.\n\n\n2.\tx\n")), [(1, "1.".into()), (2, "2.\tx".into())]);
-    assert!(fermento::points("").is_empty() && fermento::points("text only\n").is_empty());
-    assert!(fermento::points("1234567890. ten digits\n").is_empty());
-    // A heading ends a point's text when a space or a tab follows its hashes, and a hash that starts a word does not.
-    let headed = fermento::points("1. a\n#tag\n#\tTitle\n2. b\n");
-    assert_eq!(numbered(&headed), [(1, "1. a\n#tag".into()), (2, "2. b".into())]);
 }
 
 fn agent(kind: &str, payload: Value) -> Draft {
@@ -399,15 +374,18 @@ fn person(kind: &str, payload: Value) -> Draft {
     Draft { kind: kind.into(), actor, policy: H.into(), instance: "i".into(), say, payload }
 }
 
+/// A numbered point a sweep answered before formula 1e.
 fn recommendation(n: u32, text: &str) -> Value {
     let rec = json!({"point": format!("About {n}"), "clarify": "Say it in one line.", "destination": "alambique 6.1"});
     json!({"number": n, "digest": sha256_hex(text.as_bytes()), "recommendation": rec})
 }
 
+/// A sweep as Fabrewk recorded it before formula 1e.
 fn sweep(points: Vec<Value>, skills: Value) -> Draft {
     agent("sweep-recorded", json!({"input": H, "points": points, "heads": {}, "skills": skills}))
 }
 
+/// A proposal tied to a numbered point, as recorded before formula 1e.
 fn proposal(id: &str, n: u32, text: &str, unit_text: &str) -> Draft {
     let unit = json!({"kind": "point", "n": 6, "m": 1, "text": unit_text});
     let key = json!({"point": "6.1", "key": "[decidido]"});
@@ -415,6 +393,28 @@ fn proposal(id: &str, n: u32, text: &str, unit_text: &str) -> Draft {
         "proposal-recorded",
         json!({"id": id, "point": {"number": n, "digest": sha256_hex(text.as_bytes())}, "target": "alambique",
                "base": H, "units": [unit], "keys": [key], "result": H}),
+    )
+}
+
+/// An idea a sweep answers (formula 1e point 3): the digest of the maintainer's text, and a recommendation titled
+/// `title`.
+fn idea(text: &str, title: &str) -> Value {
+    let rec = json!({"point": title, "clarify": "Say it in one line.", "destination": "alambique 6.1"});
+    json!({"idea": sha256_hex(text.as_bytes()), "recommendation": rec})
+}
+
+fn swept(ideas: Vec<Value>) -> Draft {
+    agent("sweep-recorded", json!({"input": H, "ideas": ideas, "heads": {}}))
+}
+
+/// A proposal tied to the idea whose text is `text` (formula 1e point 3).
+fn proposal_for(id: &str, text: &str, unit_text: &str) -> Draft {
+    let unit = json!({"kind": "point", "n": 6, "m": 1, "text": unit_text});
+    let key = json!({"point": "6.1", "key": "[decidido]"});
+    agent(
+        "proposal-recorded",
+        json!({"id": id, "idea": sha256_hex(text.as_bytes()), "target": "alambique", "base": H, "units": [unit],
+               "keys": [key], "result": H}),
     )
 }
 
@@ -432,34 +432,31 @@ fn write(f: &Fixture, stream: &str, drafts: &[Draft]) {
 #[test]
 fn req_fer_4_the_answer_is_generated_from_the_events_in_the_maintainers_language() {
     let f = Fixture::new("answer", false);
-    let (one, two) = ("1. First point.", "2. Second point.");
-    let skills = json!([{"tool": "claude", "listed": true, "names": ["fermento", "zeta"], "shadows": ["fermento"]},
-                        {"tool": "codex", "listed": false, "names": [], "shadows": []},
-                        {"tool": "other", "listed": true, "names": [], "shadows": []}]);
+    let (one, two) = ("An idea with no number.", "2. A numbered one.");
     write(
         &f,
         "fermento-xel",
         &[
-            sweep(vec![recommendation(1, one), recommendation(2, two)], skills),
-            proposal("p-1234abcd", 2, two, "**6.1.** New text with ``` inside."),
+            swept(vec![idea(two, "The second, first"), idea(one, "The first")]),
+            proposal_for("p-1234abcd", one, "**6.1.** New text with ``` inside."),
         ],
     );
     let record = f.replay();
     let en = fermento::answer(&record, "xel", "en");
+    // Formula 1e points 3 and 5: the ideas in the order the integrator answered them, numbered by that order, and
+    // nothing above them; no heading of its own, since the Agent heading opens the part.
     assert!(
-        en.starts_with(
-            "## Integrator's answer\n\n**1. About 1**\n\nSay it in one line.\n\nDestination: alambique 6.1\n\n"
-        ),
+        en.starts_with("**1. The second, first**\n\nSay it in one line.\n\nDestination: alambique 6.1\n\n"),
         "{en}"
     );
-    assert!(en.contains("**2. About 2**"));
-    // Formula 1c point 4: the proposal in prose, what it changes and then what approving it does, with the two short
-    // commands that decide it and no flag; its identifier only in them. The drafted text is fenced by a fence longer
-    // than any backticks it holds.
+    assert!(en.contains("**2. The first**"));
+    // Formula 1c point 4: the proposal in prose, titled by the idea it answers, what it changes and then what
+    // approving it does, with the two short commands that decide it and no flag; its identifier only in them. The
+    // drafted text is fenced by a fence longer than any backticks it holds.
     let proposal = &en[en.find("### Proposals for a maestro").unwrap()..];
     assert!(
         proposal.contains(
-            "**Point 2: a proposal for the alambique**\n\nWhat it changes:\n\n\
+            "**A proposal for the alambique, about: The first**\n\nWhat it changes:\n\n\
              Point 6.1, replaced whole:\n\n````\n**6.1.** New text with ``` inside.\n````\n\n\
              The status key of point 6.1 becomes [decidido].\n\n\
              Approving it puts this text in the alambique in place of what it replaces, and records the maestro's \
@@ -469,25 +466,17 @@ fn req_fer_4_the_answer_is_generated_from_the_events_in_the_maintainers_language
         ),
         "{proposal}"
     );
-    // PD-32 and 1c: no command carries a flag or words to copy.
+    // PD-32 and 1c: no command carries a flag or words to copy; formula 1e point 5: no skill of the machine.
     assert!(!proposal.contains(" --") && !proposal.contains("<your words>"), "{proposal}");
+    assert!(!en.contains("Skills") && en.ends_with("fabrewk discard p-1234abcd\n\n"), "{en}");
     assert_eq!(en.matches("p-1234abcd").count(), 2);
-    // The skills come from the event: the names, a warning for a name an approved skill bears, and `unknown`.
-    let skills = &en[en.find("### Skills the tools load").unwrap()..];
-    assert!(skills.contains("- claude: fermento, zeta\n  - claude loads a skill named fermento, which is also an approved skill of this project.\n"), "{skills}");
-    assert!(skills.contains("- codex: unknown, a folder could not be listed\n- other: none\n"), "{skills}");
     // The same record gives the same text, and Spanish for a Spanish catalogue; a tag with no catalogue falls to `en`.
     assert_eq!(en, fermento::answer(&record, "xel", "en"));
     let es = fermento::answer(&record, "xel", "es");
-    assert!(
-        es.starts_with(
-            "## Respuesta del integrador\n\n**1. About 1**\n\nSay it in one line.\n\nDestino: alambique 6.1\n\n"
-        ),
-        "{es}"
-    );
+    assert!(es.starts_with("**1. The second, first**\n\nSay it in one line.\n\nDestino: alambique 6.1\n\n"), "{es}");
     assert!(
         es.contains(
-            "**Punto 2: una propuesta para el alambique**\n\nLo que cambia:\n\nEl punto 6.1, reemplazado completo:"
+            "**Una propuesta para el alambique, sobre: The first**\n\nLo que cambia:\n\nEl punto 6.1, reemplazado completo:"
         ) && es.contains(
             "Aprobarla pone este texto en el alambique en lugar de lo que reemplaza, y registra la decisión del \
              maestro con sus palabras y su firma. Para aprobarla, un maestro corre el primero de estos comandos; para \
@@ -495,53 +484,67 @@ fn req_fer_4_the_answer_is_generated_from_the_events_in_the_maintainers_language
         ),
         "{es}"
     );
-    // No generated line is the old separator's marker or a line that opens a part, so the next sweep splits as before.
-    let opens = |l: &str| l == MARKER || ["MAESTRO:", "AGENT:", "AGENTE:"].contains(&l);
+    // No generated line is the old separator's marker or opens a part in any form, so the next sweep splits as before.
+    let opens = |l: &str| {
+        l == MARKER
+            || ["MAESTRO:", "AGENT:", "AGENTE:", "## Maestro [input]", "## Agent [output]", "## Agente [output]"]
+                .contains(&l)
+    };
     assert!(!en.lines().any(opens) && !es.lines().any(opens));
     // Another maintainer's fermento has nothing to show.
     assert_eq!(
         fermento::answer(&record, "ana", "en"),
-        "## Integrator's answer\n\nNo current recommendations: your input has no points, and nothing waits for a maestro.\n"
+        "No current recommendations: there are no ideas to answer, and nothing waits for a maestro.\n"
     );
 }
 
 #[test]
-fn req_fer_4_a_stale_proposal_and_a_decided_one() {
+fn formula_1e_4_a_proposal_waits_for_a_maestro_after_its_idea_is_gone() {
     let f = Fixture::new("stale", false);
-    let (one, two) = ("1. First point.", "2. Second point.");
+    let (one, two) = ("First idea.", "Second idea.");
     write(
         &f,
         "fermento-xel",
         &[
-            sweep(vec![recommendation(1, one), recommendation(2, two)], json!([])),
-            proposal("p-aaaaaaaa", 2, two, "**6.1.** A."),
-            proposal("p-bbbbbbbb", 1, one, "**6.1.** B."),
+            swept(vec![idea(one, "The first"), idea(two, "The second")]),
+            proposal_for("p-aaaaaaaa", two, "**6.1.** A."),
+            proposal_for("p-bbbbbbbb", one, "**6.1.** B."),
         ],
     );
-    // A later sweep read the second point changed: its proposal is stale, the other still pending.
-    write(&f, "fermento-xel", &[sweep(vec![recommendation(1, one), recommendation(2, "2. Changed.")], json!([]))]);
+    // A later sweep answered only the first idea: the maintainer cleared the second, or changed it. Both proposals
+    // still wait, each titled by its idea as the sweep that answered it gave it, and both can be approved.
+    write(&f, "fermento-xel", &[swept(vec![idea(one, "The first, again")])]);
     let en = fermento::answer(&f.replay(), "xel", "en");
-    assert!(en.contains("**Point 2: a proposal for the alambique, out of date**\n\nWhat it changes:"), "{en}");
-    assert!(en.contains("**Point 1: a proposal for the alambique**\n\nWhat it changes:"), "{en}");
-    // A stale proposal can only be discarded: approving it would be refused, and the answer says why.
-    assert!(en.contains("fabrewk approve p-bbbbbbbb") && !en.contains("fabrewk approve p-aaaaaaaa"), "{en}");
-    assert!(
-        en.contains(
-            "It can no longer be approved: the point changed since it was drafted. A maestro discards it with this \
-             command, which asks for their words; a later sweep can draft it again for the point as it stands.\n\n    \
-             fabrewk discard p-aaaaaaaa\n\n"
-        ),
-        "{en}"
-    );
-    // Discarded, a proposal leaves the answer; the order is by point, then identifier.
-    write(&f, "fermento-xel", &[person("proposal-discarded", json!({"id": "p-aaaaaaaa"}))]);
+    assert!(en.contains("**A proposal for the alambique, about: The second**\n\nWhat it changes:"), "{en}");
+    assert!(en.contains("**A proposal for the alambique, about: The first, again**\n\nWhat it changes:"), "{en}");
+    assert!(en.contains("fabrewk approve p-aaaaaaaa") && en.contains("fabrewk approve p-bbbbbbbb"), "{en}");
+    // Withdrawn by an answer, or discarded, a proposal leaves the answer; the order is by identifier.
+    let withdrawn = json!({"id": "p-aaaaaaaa", "why": "answer"});
+    write(&f, "fermento-xel", &[Draft { actor: json!({"kind": "fabrewk"}), ..agent("proposal-withdrawn", withdrawn) }]);
     let record = f.replay();
     let en = fermento::answer(&record, "xel", "en");
     assert!(!en.contains("p-aaaaaaaa") && en.contains("p-bbbbbbbb"), "{en}");
     let all = fermento::proposals(&record).unwrap();
-    assert_eq!((all["p-aaaaaaaa"].state, all["p-bbbbbbbb"].state), ("discarded", "pending"));
-    assert!(!fermento::stale(&all["p-bbbbbbbb"], fermento::last_sweep(&record, "xel")));
-    assert!(fermento::stale(&all["p-aaaaaaaa"], fermento::last_sweep(&record, "xel")));
+    assert_eq!((all["p-aaaaaaaa"].state, all["p-bbbbbbbb"].state), ("withdrawn", "pending"));
+}
+
+#[test]
+fn formula_1e_3_a_proposal_recorded_before_1e_is_titled_by_its_numbered_point() {
+    let f = Fixture::new("before-1e", false);
+    let two = "2. Second point.";
+    write(
+        &f,
+        "fermento-xel",
+        &[sweep(vec![recommendation(2, two)], json!([])), proposal("p-aaaaaaaa", 2, two, "**6.1.** A.")],
+    );
+    // The record of before 1e replays as it was; its proposal waits under the title its point was given, with the
+    // ideas of a sweep of 1e above it.
+    write(&f, "fermento-xel", &[swept(vec![idea("New.", "A new idea")])]);
+    let en = fermento::answer(&f.replay(), "xel", "en");
+    assert!(en.starts_with("**1. A new idea**"), "{en}");
+    assert!(
+        en.contains("**A proposal for the alambique, about: About 2**") && en.contains("fabrewk approve p-aaaaaaaa")
+    );
 }
 
 #[test]
@@ -564,6 +567,7 @@ fn req_reg_6_proposals_are_held_to_the_table_on_replay() {
     let fabrewk = |d: Draft| Draft { actor: json!({"kind": "fabrewk"}), say: None, ..d };
     let cases: Vec<(&str, Vec<Draft>, &str)> = vec![
         ("duplicate", vec![sweep(vec![recommendation(2, two), recommendation(2, two)], json!([]))], "fermento-xel"),
+        ("duplicate-idea", vec![swept(vec![idea(two, "a"), idea(two, "b")])], "fermento-xel"),
         (
             "withdrawn-elsewhere",
             vec![fabrewk(agent("proposal-withdrawn", json!({"id": "p-aaaaaaaa", "why": "point-gone"})))],
@@ -608,7 +612,7 @@ impl<T: std::fmt::Debug> ReplayError for Result<T, fabrewk_core::Error> {
 fn refusal_answer_invalid_and_the_payloads_of_the_kinds() {
     let answer = |edit: Value| {
         json!({"agent": {"tool": "t", "provider": "p", "model": "m"},
-               "points": [{"number": 1, "digest": H, "recommendation": {"point": "a", "clarify": "b", "destination": "c"}, "edit": edit}]})
+               "ideas": [{"idea": "An idea.", "recommendation": {"point": "a", "clarify": "b", "destination": "c"}, "edit": edit}]})
     };
     let good = json!({"target": "alambique", "base": H, "keys": [], "result": H,
                       "units": [{"kind": "section", "n": 6, "text": "## 6. New\n"}]});
@@ -658,12 +662,39 @@ fn refusal_answer_invalid_and_the_payloads_of_the_kinds() {
     let empty = json!({"id": "p-aaaaaaaa", "point": {"number": 1, "digest": H}, "target": "alambique", "base": H,
                        "units": [], "keys": [], "result": H});
     assert_eq!(fermento::check("proposal-recorded", &empty).unwrap_err().code(), invalid);
+    // Formula 1e: the ideas of a sweep as recorded, each its digest once; the withdrawals an answer names.
+    let ideas_of = |ideas: Value| json!({"input": H, "ideas": ideas, "heads": {}});
+    fermento::check("sweep-recorded", &ideas_of(json!([idea("a", "a"), idea("b", "a")]))).unwrap();
+    assert_eq!(
+        fermento::check("sweep-recorded", &ideas_of(json!([idea("a", "a"), idea("a", "b")]))).unwrap_err().code(),
+        invalid
+    );
+    let tied = json!({"id": "p-aaaaaaaa", "idea": H, "target": "alambique", "base": H, "keys": [], "result": H,
+                      "units": [{"kind": "section", "n": 6, "text": "x"}]});
+    fermento::check("proposal-recorded", &tied).unwrap();
+    fermento::check("proposal-withdrawn", &json!({"id": "p-aaaaaaaa", "why": "answer"})).unwrap();
     let mut twice = answer(good.clone());
-    twice["points"] = json!([twice["points"][0].clone(), twice["points"][0].clone()]);
+    twice["ideas"] = json!([twice["ideas"][0].clone(), twice["ideas"][0].clone()]);
     assert_eq!(fermento::check_answer(&twice).unwrap_err().code(), invalid);
+    let mut old = answer(good.clone());
+    old["points"] = old["ideas"].take();
+    assert_eq!(fermento::check_answer(&old).unwrap_err().code(), invalid);
+    let mut withdrawing = answer(good.clone());
+    withdrawing["withdraw"] = json!(["p-aaaaaaaa"]);
+    fermento::check_answer(&withdrawing).unwrap();
+    withdrawing["withdraw"] = json!(["not-an-id"]);
+    assert_eq!(fermento::check_answer(&withdrawing).unwrap_err().code(), invalid);
     let mut marked = answer(good);
-    marked["points"][0]["recommendation"]["clarify"] = json!(format!("one\n{MARKER}\ntwo"));
+    marked["ideas"][0]["recommendation"]["clarify"] = json!(format!("one\n{MARKER}\ntwo"));
     assert_eq!(fermento::check_answer(&marked).unwrap_err().code(), invalid);
+    // An idea's text is the maintainer's: a heading of a part in it is no break of the answer, never written there.
+    let mut heading = answer(json!(null));
+    heading["ideas"][0].as_object_mut().unwrap().remove("edit");
+    heading["ideas"][0]["recommendation"]["point"] = json!("x\n## Agent [output]");
+    assert_eq!(fermento::check_answer(&heading).unwrap_err().code(), invalid);
+    heading["ideas"][0]["recommendation"]["point"] = json!("x");
+    heading["ideas"][0]["idea"] = json!(format!("```\n## Agent [output]\nMAESTRO:\n{MARKER}\n```"));
+    fermento::check_answer(&heading).unwrap();
 }
 
 fn tool(skills: &'static [&'static str]) -> Program {
@@ -671,7 +702,7 @@ fn tool(skills: &'static [&'static str]) -> Program {
 }
 
 #[test]
-fn req_fer_10_a_sweep_lists_the_names_of_skills_outside_the_project() {
+fn req_fer_10_the_names_of_skills_outside_the_project_are_listed_for_check_and_status() {
     let base = tmp("skills");
     let (home, domain) = (base.join("home"), base.join("domain"));
     for dir in [
@@ -695,6 +726,17 @@ fn req_fer_10_a_sweep_lists_the_names_of_skills_outside_the_project() {
         got,
         json!([{"tool": "fake-tool", "listed": true, "names": ["alpha", "beta", "fermento", "linked"], "shadows": ["fermento"]},
                {"tool": "fake-tool", "listed": true, "names": [], "shadows": []}]),
+    );
+    // Formula 1e point 5: `check` and `status` show them, a name an approved skill bears with its warning, `unknown`
+    // for a folder that could not be listed.
+    let shown = json!([{"tool": "claude", "listed": true, "names": ["fermento", "zeta"], "shadows": ["fermento"]},
+                       {"tool": "codex", "listed": false, "names": [], "shadows": []},
+                       {"tool": "other", "listed": true, "names": [], "shadows": []}]);
+    assert_eq!(
+        fermento::skills_text("en", &shown),
+        "Skills the tools load from outside the project\n- claude: fermento, zeta\n  - claude loads a skill named \
+         fermento, which is also an approved skill of this project.\n- codex: unknown, a folder could not be listed\n\
+         - other: none\n"
     );
     // A folder that cannot be listed is `unknown`, never empty; so is any folder with no home to look under.
     let closed = home.join(".unreadable/skills");
@@ -765,10 +807,9 @@ fn sweep_with(payload: Value) -> Draft {
 }
 
 #[test]
-fn req_fer_4_a_proposal_waits_in_the_answer_though_the_sweep_names_no_point() {
+fn req_fer_4_a_proposal_waits_in_the_answer_though_the_sweep_names_no_idea() {
     let f = Fixture::new("waiting", false);
-    let two = "2. Second point.";
-    write(&f, "fermento-xel", &[sweep(vec![], json!([])), proposal("p-aaaaaaaa", 2, two, "**6.1.** A.")]);
+    write(&f, "fermento-xel", &[swept(vec![]), proposal_for("p-aaaaaaaa", "Gone.", "**6.1.** A.")]);
     let en = fermento::answer(&f.replay(), "xel", "en");
     assert!(en.contains("fabrewk discard p-aaaaaaaa"), "{en}");
 }
@@ -781,6 +822,11 @@ fn refusal_fermento_missing_is_only_for_a_file_that_is_not_there() {
     std::fs::write(domain.join("xel"), "not a directory").unwrap();
     let got = fermento::read(&domain, "xel").unwrap_err().code();
     assert_ne!(got, Some(Code::FermentoMissing));
+    // Formula 1e point 2: a fermento that is not there, as in a clone, opens as a new one in the maintainer's language.
+    let clone = tmp("clone");
+    let (text, parts) = fermento::open(&clone, "xel", "es").unwrap();
+    assert!(text.ends_with("## Maestro [input]\n\n## Agente [output]\n") && parts.input(&text) == "\n", "{text}");
+    assert!(!clone.join("xel").exists());
 }
 
 #[test]
@@ -792,6 +838,6 @@ fn req_fer_1_a_break_is_a_line_feed_or_a_carriage_return_and_a_line_feed() {
     // The same, a document broken only by CRLF, and a fence left open by it.
     let all = format!("# Fermento\n\n1. One.\n\n```\ncode\n```\n\n{marker}").replace('\n', "\r\n");
     let parts = fermento::split(&all, "xel").unwrap();
-    assert_eq!(fermento::points(&all[..parts.input_end]).len(), 1);
+    assert!(parts.input(&all).ends_with("```\r\n\r\n"));
     assert_eq!(split(&format!("```\r\ncode\r\n{marker}")), Err(Code::SeparatorMissing));
 }

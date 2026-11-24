@@ -9,7 +9,7 @@ pub const BEGIN: &str = "<!-- fabrewk:entry begin -->";
 pub const END: &str = "<!-- fabrewk:entry end -->";
 
 /// The domain's ignore file (REQ-DOM-4).
-pub const GITIGNORE: &str = "local/\n";
+pub const GITIGNORE: &str = fabrewk_core::domain::GITIGNORE;
 
 /// A missing `CLAUDE.md` (REQ-DOM-6).
 pub const CLAUDE: &str = "@AGENTS.md\n";

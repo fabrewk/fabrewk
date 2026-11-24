@@ -15,11 +15,15 @@ opciones y sus rechazos, en la [referencia de comandos](../../crates/fabrewk/doc
 - **La fórmula**, `.brewstillery/FORMULA.md`, es la hoja de ruta del proyecto: las fases, subfases y cortes que el
   integrador propone a partir del alambique, y que un maestro aprueba. Un proyecto no tiene ninguna hasta que su
   integrador propone una.
-- **Un fermento**, `.brewstillery/<alias>/fermento.md`, es el archivo propio de cada mantenedor, con lo que quiere
-  agregar, quitar o discutir. El mantenedor escribe debajo de su línea `MAESTRO:`; los agentes responden debajo de su
-  línea `AGENTE:`, como la escribe el idioma del mantenedor (`AGENT:` en inglés). Cada línea va sola y una sola vez
-  fuera de bloques de código, o el barrido se detiene sin escribir. Un fermento anterior a 0.3.0, con el separador que
-  Fabrewk escribía entonces, lo convierte una sola vez su primer barrido, con su entrada intacta byte por byte.
+- **Un fermento**, `.brewstillery/<alias>/fermento.md`, es el archivo propio de cada mantenedor, una extensión del
+  chat, con lo que quiere agregar, quitar o discutir, numerado o no. El mantenedor escribe debajo de su encabezado
+  `## Maestro [input]`; los agentes responden debajo de su encabezado `## Agente [output]`, como lo escribe el idioma
+  del mantenedor (`## Agent [output]` en inglés). Cada encabezado va solo y una sola vez fuera de bloques de código, o
+  el barrido se detiene sin escribir. El fermento nunca llega a un remoto: el archivo de ignorados del dominio lo deja
+  fuera de todo commit, y un clon recibe uno vacío en su primer barrido. Un fermento anterior a 0.3.0, con las líneas
+  `MAESTRO:` y `AGENTE:` o el separador que Fabrewk escribía entonces, lo convierte una sola vez su primer barrido, con
+  su entrada intacta byte por byte; si un commit lo tenía, sale del árbol en el commit de ese barrido y su archivo
+  queda en el disco.
 - **El registro**, en `.brewstillery/data/`, guarda cada evento como un archivo inmutable: propuestas,
   autorizaciones, intentos, verificaciones, revisiones, aceptaciones. El evento de una persona se firma con su llave
   SSH. `STATUS.md` y `RULES.md` son vistas generadas a partir de él; nunca las edites.
@@ -62,14 +66,18 @@ control, marcado como efectivo o cooperativo.
 
 ## El ciclo del alambique
 
-1. Un mantenedor escribe puntos numerados en su fermento, debajo de la línea `MAESTRO:`.
-2. El integrador, un agente, los lee y registra su respuesta con `fabrewk sweep <alias> --answer <archivo>`: lo que
-   recomienda para cada punto y, donde hay consenso, el texto del alambique que redacta. La respuesta se escribe debajo
-   de la línea `AGENTE:`, en prosa: cada edición redactada es una propuesta pendiente, con lo que cambia y lo que hace
-   aprobarla.
+1. Un mantenedor escribe sus ideas en su fermento, debajo del encabezado `## Maestro [input]`, numeradas o no, sin
+   necesidad de hacer commit.
+2. El integrador, un agente, las lee y registra su respuesta con `fabrewk sweep <alias> --answer <archivo>`: cada idea
+   que responde, dada como un pasaje del texto del mantenedor, en el orden que elige, lo que recomienda y, donde hay
+   consenso, el texto que redacta. El registro guarda el digest de cada idea, nunca su texto. La respuesta se escribe
+   debajo del encabezado `## Agente [output]`, en prosa, y solo lleva eso: cada edición redactada es una propuesta
+   pendiente, con lo que cambia y lo que hace aprobarla. Las skills que las herramientas cargan desde fuera del
+   proyecto las muestran `fabrewk check` y `fabrewk status`.
 3. Un maestro lee la propuesta en `fabrewk status` y la aprueba, `fabrewk approve <propuesta> --say '<palabras>'`, lo
    que aplica la edición y confirma solo el alambique, o la descarta, `fabrewk discard <propuesta> --say
-   '<palabras>'`. Una propuesta caduca cuando cambian su punto, el alambique o su texto.
+   '<palabras>'`. Una propuesta caduca cuando cambian el alambique, las reglas o la fórmula que edita; que su idea
+   siga o no en el fermento no importa. El integrador retira en su respuesta la que ya no aplica.
 4. Un alambique editado a mano no está aprobado hasta que un maestro lo aprueba tal como está: `fabrewk approve
    alambique --say '<palabras>'`. Mientras no está aprobado, no empieza ninguna ejecución ni se acepta ninguna tarea
    (`ALAMBIQUE_UNAPPROVED`).

@@ -1,7 +1,8 @@
-//! The fermento and its answer (REQ-FER-1 to REQ-FER-4, REQ-FER-8, REQ-FER-10; part 8a, D-072; formula 1c): the lines
-//! `MAESTRO:` and `AGENT:` found once each outside fenced code blocks, or the separator of before 1c until its first
-//! sweep converts it, the points of the maintainer's part, the payloads of the sweep and of the proposals, the
-//! proposals' states derived from the record, and the answer generated from the events alone. A fence is a top-level
+//! The fermento and its answer (REQ-FER-1 to REQ-FER-4, REQ-FER-8, REQ-FER-10; part 8a, D-072; formulas 1c and 1e):
+//! the headings `## Maestro [input]` and `## Agent [output]` found once each outside fenced code blocks, or the lines
+//! of 1c or the separator of before it until a first sweep converts them, the payloads of the sweep and of the
+//! proposals, the proposals' states derived from the record, the answer generated from the events alone, and the
+//! skills the tools load from outside the project, which `check` and `status` show. A fence is a top-level
 //! CommonMark fenced code block: one inside a list item or a quotation starts after a prefix this finder does not
 //! read, and a line that opens a part, at the start of a line, is never inside one.
 
@@ -18,16 +19,26 @@ use std::path::Path;
 /// The line of the separator a fermento had before formula 1c (REQ-FER-1), read until its first sweep converts it.
 pub const MARKER: &str = "<!-- fabrewk:fermento-separator v1 -->";
 
-/// What a fermento is split into. Its maintainer's part, whose points a sweep answers, runs from `input_start` to
-/// `input_end`, and everything above `input_end` is theirs; the line that opens the agent's part runs to `after`. In
-/// the form before formula 1c (`old`), the maintainer's part is everything above the separator's block, which runs to
-/// `after`.
+/// The form a fermento is in: the headings of formula 1e, the lines of 1c, or the separator of before 1c; a sweep
+/// converts the last two once (formula 1e point 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    Headings,
+    Lines,
+    Marker,
+}
+
+/// What a fermento is split into. Its maintainer's part, whose ideas a sweep answers, runs from `input_start` to
+/// `input_end`, and everything above `input_end` is theirs; the line that opens it starts at `head`, and the one that
+/// opens the agent's part runs to `after`. In the form before formula 1c, the maintainer's part is everything above
+/// the separator's block, which runs to `after`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Parts {
+    pub head: usize,
     pub input_start: usize,
     pub input_end: usize,
     pub after: usize,
-    pub old: bool,
+    pub form: Form,
 }
 
 impl Parts {
@@ -37,25 +48,30 @@ impl Parts {
     }
 }
 
-/// The line that opens the maintainer's part (`maestro`) or the agent's (`agent`), as `lang` renders it (formula 1c
-/// point 1).
+/// The heading that opens the maintainer's part (`maestro`) or the agent's (`agent`), as `lang` renders it (formula
+/// 1e point 1).
 pub fn line(lang: &str, part: &str) -> String {
     say(lang, &format!("fermento.{part}"), &[])
 }
 
-/// Every rendering a catalogue has of the line that opens `part`.
-fn openers(part: &str) -> Vec<String> {
-    let mut all: Vec<String> = CATALOGUES.iter().map(|(lang, _)| line(lang, part)).collect();
+/// Every rendering a catalogue has of the heading that opens `part`, or, for [`Form::Lines`], the lines 1c wrote.
+fn openers(part: &str, form: Form) -> Vec<String> {
+    let mut all: Vec<String> = match form {
+        Form::Headings => CATALOGUES.iter().map(|(lang, _)| line(lang, part)).collect(),
+        _ if part == "maestro" => vec!["MAESTRO:".into()],
+        _ => vec!["AGENTE:".into(), "AGENT:".into()],
+    };
     all.sort();
     all.dedup();
     all
 }
 
-/// Whether a text holds, as a line of its own, the line that opens a part of a fermento in any catalogue or the old
+/// Whether a text holds, as a line of its own, what opens a part of a fermento in any form and catalogue, or the old
 /// separator's marker. Its lines are read as [`lines`] reads a fermento's: a `\r` that ends the text is no line's
 /// own, since the answer writes a break after it (F1C-1).
 pub(crate) fn opens_a_part(text: &str) -> bool {
-    let all = [openers("maestro"), openers("agent"), vec![MARKER.to_owned()]].concat();
+    let all = [Form::Headings, Form::Lines].map(|f| [openers("maestro", f), openers("agent", f)].concat()).concat();
+    let all = [all, vec![MARKER.to_owned()]].concat();
     text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).any(|l| all.iter().any(|o| o == l))
 }
 
@@ -80,7 +96,8 @@ fn moved(record: &Replay, p: &Proposal) -> bool {
     }
 }
 
-/// A new fermento (formula 1c point 2): `header`, then the maintainer's part, empty, and the agent's line, in `lang`.
+/// A new fermento (formulas 1c point 2, 1e point 1): `header`, then the maintainer's part, empty, and the agent's,
+/// each under its heading in `lang`.
 pub fn empty(lang: &str, header: &str) -> String {
     format!("{header}{}\n\n{}\n", line(lang, "maestro"), line(lang, "agent"))
 }
@@ -139,10 +156,11 @@ pub fn block(lang: &str, alias: &str) -> String {
     say(lang, "fermento.separator", &[("alias", alias)])
 }
 
-/// Splits a fermento into its parts (6.7; formula 1c point 1): the line `MAESTRO:` and then the line `AGENT:`, as a
-/// catalogue renders them, each alone on its line and once outside fenced code blocks; or, before its first sweep,
-/// the separator of REQ-FER-1, the marker exactly once outside fences inside one of the catalogue's renderings, and
-/// no line that opens a part. Anything else stops the command with nothing written.
+/// Splits a fermento into its parts (6.7; formulas 1c and 1e point 1): the heading of the maintainer's part and then
+/// the agent's, as a catalogue renders them, each alone on its line and once outside fenced code blocks; or, until a
+/// sweep converts it, the lines of 1c, as the headings are found; or the separator of REQ-FER-1, the marker exactly
+/// once outside fences inside one of the catalogue's renderings. The first form whose opener stands is the form read;
+/// anything else stops the command with nothing written.
 pub fn split(text: &str, alias: &str) -> Result<Parts, (Code, &'static str)> {
     let all = lines(text);
     let texts: Vec<&str> = all.iter().map(|l| l.1).collect();
@@ -151,45 +169,41 @@ pub fn split(text: &str, alias: &str) -> Result<Parts, (Code, &'static str)> {
         (0..texts.len()).filter(|&i| !fenced[i] && set.iter().any(|s| s == texts[i])).collect()
     };
     let start = |i: usize| all.get(i).map_or(text.len(), |l| l.0);
-    let marks = outside(&[MARKER.to_owned()]);
-    let (maestro, agent) = (outside(&openers("maestro")), outside(&openers("agent")));
-    if marks.is_empty() {
+    for form in [Form::Headings, Form::Lines] {
+        let (maestro, agent) = (outside(&openers("maestro", form)), outside(&openers("agent", form)));
         return match (&maestro[..], &agent[..]) {
+            ([], []) => continue,
             ([], _) | (_, []) => {
-                Err((Code::SeparatorMissing, "no MAESTRO: line, or no AGENT: line, outside code blocks"))
+                Err((Code::SeparatorMissing, "no Maestro heading, or no Agent heading, outside code blocks"))
             }
-            ([m], [a]) if m < a => {
-                Ok(Parts { input_start: start(m + 1), input_end: all[*a].0, after: start(a + 1), old: false })
+            ([m], [a]) if m < a => Ok(Parts {
+                head: all[*m].0,
+                input_start: start(m + 1),
+                input_end: all[*a].0,
+                after: start(a + 1),
+                form,
+            }),
+            ([_], [_]) => Err((Code::SeparatorDamaged, "the Agent heading stands above the Maestro heading")),
+            _ => {
+                Err((Code::SeparatorAmbiguous, "a Maestro or Agent heading stands more than once outside code blocks"))
             }
-            ([_], [_]) => Err((Code::SeparatorDamaged, "the AGENT: line stands above the MAESTRO: line")),
-            _ => Err((Code::SeparatorAmbiguous, "a MAESTRO: or AGENT: line stands more than once outside code blocks")),
         };
     }
-    if !maestro.is_empty() || !agent.is_empty() {
-        return Err((
-            Code::SeparatorAmbiguous,
-            "the old separator and a MAESTRO: or AGENT: line stand outside code blocks",
-        ));
-    }
+    let marks = outside(&[MARKER.to_owned()]);
     let [at] = marks[..] else {
-        return Err((Code::SeparatorAmbiguous, "the marker stands on more than one line outside fenced code blocks"));
+        return Err(match marks.len() {
+            0 => (Code::SeparatorMissing, "no Maestro heading, or no Agent heading, outside code blocks"),
+            _ => (Code::SeparatorAmbiguous, "the marker stands on more than one line outside fenced code blocks"),
+        });
     };
     for lines in renderings(alias) {
         let Some(first) = lines.iter().position(|l| l == MARKER).and_then(|i| at.checked_sub(i)) else { continue };
         if texts.get(first..first + lines.len()).is_some_and(|t| t.iter().zip(&lines).all(|(a, b)| a == b)) {
             let (input_end, after) = (all[first].0, start(first + lines.len()));
-            return Ok(Parts { input_start: 0, input_end, after, old: true });
+            return Ok(Parts { head: 0, input_start: 0, input_end, after, form: Form::Marker });
         }
     }
     Err((Code::SeparatorDamaged, "the lines around the marker are none of the catalogue's renderings"))
-}
-
-/// A numbered item of the input (REQ-FER-2): its number, the digest of its text and the text.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Point {
-    pub number: u32,
-    pub digest: String,
-    pub text: String,
 }
 
 pub(crate) fn heading(line: &str) -> bool {
@@ -198,40 +212,6 @@ pub(crate) fn heading(line: &str) -> bool {
     line.len() - rest.len() <= 3
         && (1..=6).contains(&hashes)
         && rest[hashes..].chars().next().is_none_or(|c| c == ' ' || c == '\t')
-}
-
-fn number(line: &str) -> Option<u32> {
-    let digits = line.bytes().take_while(u8::is_ascii_digit).count();
-    let after = line.get(digits..)?.strip_prefix('.')?;
-    ((1..=9).contains(&digits) && after.chars().next().is_none_or(|c| c == ' ' || c == '\t'))
-        .then(|| line[..digits].parse().ok())?
-}
-
-/// The points of `input`, the text above the separator (REQ-FER-2): the top-level numbered items outside fences, each
-/// running to the next point or heading.
-pub fn points(input: &str) -> Vec<Point> {
-    let all: Vec<&str> = lines(input).into_iter().map(|l| l.1).collect();
-    let fenced = fenced(&all);
-    let (mut out, mut open): (Vec<Point>, Option<(u32, Vec<&str>)>) = (Vec::new(), None);
-    let mut close = |open: &mut Option<(u32, Vec<&str>)>| {
-        if let Some((number, mut text)) = open.take() {
-            while text.last().is_some_and(|l| l.trim().is_empty()) {
-                text.pop();
-            }
-            let text = text.join("\n");
-            out.push(Point { number, digest: sha256_hex(text.as_bytes()), text });
-        }
-    };
-    for (i, line) in all.iter().enumerate() {
-        if !fenced[i] && (heading(line) || number(line).is_some()) {
-            close(&mut open);
-            open = number(line).map(|n| (n, vec![*line]));
-        } else if let Some((_, text)) = &mut open {
-            text.push(line);
-        }
-    }
-    close(&mut open);
-    out
 }
 
 /// The unit kinds an edit replaces whole (REQ-FER-6): the formula's is its whole text (formula 1a).
@@ -249,18 +229,24 @@ const EDIT: T = T::Obj(&[
 ]);
 const RECOMMENDATION: T = T::Obj(&[("point", T::Text), ("clarify", T::Text), ("destination", T::Text)]);
 const SWEPT: T = T::Obj(&[("number", T::Count), ("digest", T::Hex(64)), ("recommendation", RECOMMENDATION)]);
+/// An idea a sweep answered (formula 1e point 3): the digest of the maintainer's text it was given as, never the text.
+const IDEA: T = T::Obj(&[("idea", T::Hex(64)), ("recommendation", RECOMMENDATION)]);
 const SKILLS: T =
     T::Obj(&[("tool", T::Text), ("listed", T::Bool), ("names", T::List(&T::Text)), ("shadows", T::List(&T::Text))]);
 const HEAD: T = T::Obj(&[("seq", T::Count), ("digest", T::Hex(64))]);
+/// A sweep's payload: before formula 1e, its numbered points and the skills it saw; since, the ideas it answered.
 const SWEEP: T = T::Obj(&[
     ("input", T::Hex(64)),
-    ("points", T::List(&SWEPT)),
+    ("?points", T::List(&SWEPT)),
+    ("?ideas", T::List(&IDEA)),
     ("heads", T::Map(&HEAD)),
-    ("skills", T::List(&SKILLS)),
+    ("?skills", T::List(&SKILLS)),
 ]);
+/// A proposal, tied before formula 1e to a numbered point and since to the digest of the idea it answers.
 const RECORDED: T = T::Obj(&[
     ("id", T::Id('p')),
-    ("point", POINT_REF),
+    ("?point", POINT_REF),
+    ("?idea", T::Hex(64)),
     ("target", T::One(TARGETS)),
     ("base", T::Hex(64)),
     ("units", T::List(&UNIT)),
@@ -279,20 +265,15 @@ const CUT: T =
 const AUDITED: T =
     T::Obj(&[("cut", T::Text), ("verdict", T::One(&["accept", "reject", "changes"])), ("formula", T::Hex(64))]);
 const INCORPORATED: T = T::Obj(&[("id", T::Id('p')), ("result", T::Hex(64)), ("?rules", T::Map(&T::Text))]);
-const WITHDRAWN: T = T::Obj(&[("id", T::Id('p')), ("why", T::One(&["point-gone"]))]);
+/// A proposal withdrawn: before formula 1e, because its point was gone; since, because the integrator's answer says so.
+const WITHDRAWN: T = T::Obj(&[("id", T::Id('p')), ("why", T::One(&["point-gone", "answer"]))]);
 const DISCARDED: T = T::Obj(&[("id", T::Id('p'))]);
-/// The integrator's answer to a sweep (REQ-FER-3), the file `sweep --answer` reads.
+/// The integrator's answer to a sweep (REQ-FER-3; formula 1e point 3), the file `sweep --answer` reads: each idea as
+/// a passage of the maintainer's text, in the order the integrator gives them, and the proposals it withdraws.
 pub(crate) const ANSWER: T = T::Obj(&[
     ("agent", T::Obj(&[("tool", T::Text), ("provider", T::Text), ("model", T::Text)])),
-    (
-        "points",
-        T::List(&T::Obj(&[
-            ("number", T::Count),
-            ("digest", T::Hex(64)),
-            ("recommendation", RECOMMENDATION),
-            ("?edit", EDIT),
-        ])),
-    ),
+    ("ideas", T::List(&T::Obj(&[("idea", T::Text), ("recommendation", RECOMMENDATION), ("?edit", EDIT)]))),
+    ("?withdraw", T::List(&T::Id('p'))),
 ]);
 
 fn invalid(why: impl Into<String>) -> Error {
@@ -353,7 +334,7 @@ pub fn check(kind: &str, p: &Value) -> Result<(), Error> {
     };
     content(schema, kind, p)?;
     match kind {
-        "sweep-recorded" => numbers(&p["points"]),
+        "sweep-recorded" => numbers(&p["points"], "number").and_then(|_| numbers(&p["ideas"], "idea")),
         "proposal-recorded" => edit(p),
         _ => Ok(()),
     }
@@ -365,9 +346,19 @@ pub(crate) fn shape(kind: &str, p: &Value) -> bool {
     check(kind, p).map_or_else(|e| e.code() != Some(Code::RecordVersionUnknown), |_| true)
 }
 
-/// The answer file's content: its shape and the content of [`check`], and each point named once; every failure is
+/// The answer file's content: its shape and the content of [`check`], and each idea given once; every failure is
 /// `ANSWER_INVALID`.
-pub fn check_answer(v: &Value) -> Result<(), Error> {
+pub fn check_answer(given: &Value) -> Result<(), Error> {
+    numbers(&given["ideas"], "idea")?;
+    let mut seen = BTreeSet::new();
+    if !given["withdraw"].as_array().into_iter().flatten().all(|id| seen.insert(id.to_string())) {
+        return Err(invalid("withdraw: a proposal given twice"));
+    }
+    // An idea's text is the maintainer's, held against their input and never written: the checks of what the answer
+    // writes leave it out (formula 1e point 3).
+    let mut v = given.clone();
+    v["ideas"].as_array_mut().into_iter().flatten().for_each(|i| _ = i.get_mut("idea").map(|t| *t = json!("idea")));
+    let v = &v;
     // At a command a file of the wrong shape is as invalid as one of the wrong content.
     content(&ANSWER, "answer", v).map_err(|e| match e {
         Error::Refused { code: Code::RecordVersionUnknown, path, detail } => {
@@ -375,7 +366,6 @@ pub fn check_answer(v: &Value) -> Result<(), Error> {
         }
         other => other,
     })?;
-    numbers(&v["points"])?;
     // No text opens a part of the fermento, which would make the next split ambiguous (formula 1c point 1). The record
     // holds this at the command only: events written before 1c are not read against it.
     let mut texts = Vec::new();
@@ -385,7 +375,7 @@ pub fn check_answer(v: &Value) -> Result<(), Error> {
     }
     // A recommendation, as the answer writes it, closes every fence it opens (F1C-4): `clarify` starts a paragraph,
     // while `point` and `destination` follow words on their first line, which therefore opens no fence (F1C-5).
-    let recommendations = v["points"].as_array().into_iter().flatten().map(|p| &p["recommendation"]);
+    let recommendations = v["ideas"].as_array().into_iter().flatten().map(|p| &p["recommendation"]);
     let written = |r: &Value| {
         [("", "clarify"), ("x", "point"), ("x", "destination")]
             .map(|(at, k)| format!("{at}{}", r[k].as_str().unwrap_or_default()))
@@ -393,7 +383,7 @@ pub fn check_answer(v: &Value) -> Result<(), Error> {
     if recommendations.flat_map(written).any(|t| unclosed(&t)) {
         return Err(invalid("answer: a recommendation leaves a fenced code block open"));
     }
-    v["points"].as_array().into_iter().flatten().filter_map(|p| p.get("edit")).try_for_each(edit)
+    v["ideas"].as_array().into_iter().flatten().filter_map(|p| p.get("edit")).try_for_each(edit)
 }
 
 fn content(schema: &T, what: &str, v: &Value) -> Result<(), Error> {
@@ -411,11 +401,12 @@ fn content(schema: &T, what: &str, v: &Value) -> Result<(), Error> {
     Ok(())
 }
 
-fn numbers(points: &Value) -> Result<(), Error> {
+/// Refuses a list in which two items give the same `field`: a point's number, or an idea.
+fn numbers(items: &Value, field: &str) -> Result<(), Error> {
     let mut seen = BTreeSet::new();
-    match points.as_array().into_iter().flatten().all(|p| seen.insert(p["number"].as_u64())) {
+    match items.as_array().into_iter().flatten().all(|p| seen.insert(p[field].to_string())) {
         true => Ok(()),
-        false => Err(invalid("points: a number is given twice")),
+        false => Err(invalid(format!("{field}: given twice"))),
     }
 }
 
@@ -503,14 +494,22 @@ pub fn first_complete<'a>(record: &'a Replay, alias: &str, tasks: &[&String]) ->
     events.iter().filter(|e| e.kind == "sweep-recorded").find(|s| saw(s)).filter(|_| !tasks.is_empty())
 }
 
-/// Whether a pending proposal no longer matches the input as its last sweep saw it (section 4): the point with its
-/// number is gone or its text differs; the same words under another number do not count.
-pub fn stale(p: &Proposal, sweep: Option<&Event>) -> bool {
-    let swept = sweep.map(|s| s.value["payload"]["points"].as_array().cloned().unwrap_or_default());
-    let held = swept.is_some_and(|pts| {
-        pts.iter().any(|q| q["number"] == p.payload["point"]["number"] && q["digest"] == p.payload["point"]["digest"])
-    });
-    !held
+/// The title of the idea `p` answers (formula 1e point 3): the recommendation the last sweep that answered that idea
+/// gave it, by the digest of its text, or, for a proposal recorded before 1e, by its numbered point.
+fn about(record: &Replay, alias: &str, p: &Proposal) -> String {
+    let events = record.streams.get(&format!("fermento-{alias}")).into_iter().flatten();
+    let (idea, point) = (&p.payload["idea"], &p.payload["point"]);
+    let given = |s: &Event| -> Option<String> {
+        let (ideas, points) = (&s.value["payload"]["ideas"], &s.value["payload"]["points"]);
+        let by_idea = ideas.as_array().into_iter().flatten().find(|i| !idea.is_null() && i["idea"] == *idea);
+        let by_point = points
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|q| !point.is_null() && q["number"] == point["number"] && q["digest"] == point["digest"]);
+        by_idea.or(by_point).and_then(|r| r["recommendation"]["point"].as_str()).map(one_line)
+    };
+    events.rev().filter(|e| e.kind == "sweep-recorded").find_map(given).unwrap_or_default()
 }
 
 /// A fence for `text` that no line of it can close: backticks, one more than its longest run, at least three.
@@ -519,28 +518,26 @@ fn fence(text: &str) -> String {
     "`".repeat((longest + 1).max(3))
 }
 
-/// The answer zone for `alias` generated from the record alone (REQ-FER-4, REQ-FER-8, PD-42), in the catalogue's
-/// language `lang`: the last sweep's recommendations, the proposals still waiting with their state and the commands
-/// that decide them, and the skills the tools load from outside the project.
+/// The answer zone for `alias` generated from the record alone (REQ-FER-4, REQ-FER-8, PD-42; formula 1e points 3 and
+/// 5), in the catalogue's language `lang`: the last sweep's recommendations, in the order it gave them, and the
+/// proposals still waiting with their state and the commands that decide them; nothing else.
 pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
     let t = |key: &str, params: &[(&str, &str)]| say(lang, &format!("fermento.{key}"), params);
     let sweep = last_sweep(record, alias);
     let waiting: Vec<Proposal> = {
         let all = proposals(record).unwrap_or_default();
         let mut mine: Vec<Proposal> = all.into_values().filter(|p| p.alias == alias && p.state == "pending").collect();
-        mine.sort_by_key(|p| (p.payload["point"]["number"].as_u64(), p.id.clone()));
+        mine.sort_by_key(|p| p.id.clone());
         mine
     };
-    let mut out = format!("## {}\n\n", t("heading", &[]));
-    let payload = sweep.map(|s| &s.value["payload"]);
     let empty = Vec::new();
-    let recommendations = payload.and_then(|p| p["points"].as_array()).unwrap_or(&empty);
-    let skills = payload.and_then(|p| p["skills"].as_array()).unwrap_or(&empty);
-    if recommendations.is_empty() && waiting.is_empty() && skills.is_empty() {
-        return out + &t("none", &[]) + "\n";
+    let ideas = sweep.and_then(|s| s.value["payload"]["ideas"].as_array()).unwrap_or(&empty);
+    if ideas.is_empty() && waiting.is_empty() {
+        return t("none", &[]) + "\n";
     }
-    for r in recommendations {
-        let (n, rec) = (r["number"].to_string(), &r["recommendation"]);
+    let mut out = String::new();
+    for (i, r) in ideas.iter().enumerate() {
+        let (n, rec) = ((i + 1).to_string(), &r["recommendation"]);
         let s = |k: &str| rec[k].as_str().unwrap_or_default();
         out += &format!(
             "**{}**\n\n{}\n\n{}\n\n",
@@ -553,18 +550,14 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
         out += &format!("### {}\n\n", t("proposals", &[]));
     }
     // Each proposal in prose (formula 1c point 4): what it changes, what approving it does, and the two short commands
-    // that decide it, each of which asks for the maestro's words; the identifier is only in them.
+    // that decide it, each of which asks for the maestro's words; the identifier is only in them. Whether the idea it
+    // answers still stands in the fermento does not matter (formula 1e point 4).
     for p in &waiting {
-        let n = p.payload["point"]["number"].to_string();
         let target = p.payload["target"].as_str().unwrap_or_default();
-        let state = match (stale(p, sweep), moved(record, p)) {
-            (true, _) => "stale",
-            (false, true) => "moved",
-            (false, false) => "pending",
-        };
+        let moved = moved(record, p);
         let title = t(
-            &format!("proposal.{}", if state == "pending" { "pending" } else { "stale" }),
-            &[("number", &n), ("target", &t(&format!("target.{target}"), &[]))],
+            if moved { "proposal.stale" } else { "proposal.pending" },
+            &[("idea", &about(record, alias, p)), ("target", &t(&format!("target.{target}"), &[]))],
         );
         out += &format!("**{title}**\n\n{}\n\n", t("changes", &[]));
         for u in p.payload["units"].as_array().into_iter().flatten() {
@@ -590,21 +583,25 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
                 )
             );
         }
-        out += &match state {
-            "pending" => format!(
+        out += &match moved {
+            false => format!(
                 "{} {}\n\n    fabrewk approve {id}\n    fabrewk discard {id}\n\n",
                 t(&format!("effect.{target}"), &[]),
                 t("decide", &[]),
                 id = p.id
             ),
-            "stale" => format!("{}\n\n    fabrewk discard {}\n\n", t("decide-stale", &[]), p.id),
-            _ => format!("{}\n\n    fabrewk discard {}\n\n", t(&format!("moved.{target}"), &[]), p.id),
+            true => format!("{}\n\n    fabrewk discard {}\n\n", t(&format!("moved.{target}"), &[]), p.id),
         };
     }
-    if !skills.is_empty() {
-        out += &format!("### {}\n\n{}\n\n", t("skills", &[]), t("skills-about", &[]));
-    }
-    for s in skills {
+    out
+}
+
+/// The skills the tools load from outside the project (REQ-FER-10; formula 1e point 5), as [`skills`] gives them, in
+/// `lang`: a check of the machine that `check` and `status` show, never part of the plan.
+pub fn skills_text(lang: &str, skills: &Value) -> String {
+    let t = |key: &str, params: &[(&str, &str)]| say(lang, &format!("fermento.{key}"), params);
+    let mut out = format!("{}\n", t("skills", &[]));
+    for s in skills.as_array().into_iter().flatten() {
         let names: Vec<String> =
             s["names"].as_array().into_iter().flatten().filter_map(Value::as_str).map(one_line).collect();
         let tool = s["tool"].as_str().unwrap_or_default();
@@ -681,10 +678,16 @@ pub fn read(domain: &Path, alias: &str) -> Result<String, Error> {
     String::from_utf8(bytes).map_err(|_| refuse(Code::SeparatorDamaged, Some(&path), "not valid UTF-8"))
 }
 
-/// A fermento read and split: its text and where its parts begin and end.
-pub fn open(domain: &Path, alias: &str) -> Result<(String, Parts), Error> {
-    let text = read(domain, alias)?;
+/// A fermento read and split: its text and where its parts begin and end. Where there is none, as in a clone, since
+/// the fermento never reaches a remote (formula 1e point 2), it is a new one in `lang`, whose input is empty.
+pub fn open(domain: &Path, alias: &str, lang: &str) -> Result<(String, Parts), Error> {
     let path = domain.join(alias).join("fermento.md");
+    let text = match std::fs::symlink_metadata(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            empty(lang, &say(lang, "install.fermento", &[("alias", alias)]))
+        }
+        _ => read(domain, alias)?,
+    };
     let parts = split(&text, alias).map_err(|(code, why)| refuse(code, Some(&path), why))?;
     Ok((text, parts))
 }
@@ -695,8 +698,8 @@ pub fn input_digest(text: &str, parts: &Parts) -> String {
 }
 
 /// The fermento as it stands, split, once its input still has the digest `digest`; `INPUT_CHANGED` otherwise.
-pub fn current(domain: &Path, alias: &str, digest: &str) -> Result<(String, Parts), Error> {
-    let (text, parts) = open(domain, alias)?;
+pub fn current(domain: &Path, alias: &str, digest: &str, lang: &str) -> Result<(String, Parts), Error> {
+    let (text, parts) = open(domain, alias, lang)?;
     if input_digest(&text, &parts) != digest {
         let path = domain.join(alias).join("fermento.md");
         return Err(refuse(Code::InputChanged, Some(&path), "the input changed while the command ran"));
@@ -705,12 +708,13 @@ pub fn current(domain: &Path, alias: &str, digest: &str) -> Result<(String, Part
 }
 
 /// The fermento with its answer replaced by `answer` and its input as it was (REQ-FER-3); `INPUT_CHANGED` when the
-/// input's digest is no longer `digest`. A fermento of the old form is converted (formula 1c point 3): the line
-/// `MAESTRO:` above its input, kept byte for byte, and the line `AGENT:` in place of the separator's block, both as
-/// `lang` renders them. What is written is split again first: its maintainer's part must be the input as it stood.
+/// input's digest is no longer `digest`. A fermento of an old form is converted (formulas 1c point 3, 1e point 1):
+/// the Maestro heading in place of the line `MAESTRO:`, or above an input that had none, and the Agent heading in
+/// place of the line `AGENT:` or of the separator's block, as `lang` renders them, the input kept byte for byte. What
+/// is written is split again first: its maintainer's part must be the input as it stood.
 pub fn compose(domain: &Path, alias: &str, digest: &str, lang: &str, answer: &str) -> Result<Vec<u8>, Error> {
-    let (text, parts) = current(domain, alias, digest)?;
-    let why = "the answer would not leave the maintainer's part as it stands under the line MAESTRO:";
+    let (text, parts) = current(domain, alias, digest, lang)?;
+    let why = "the answer would not leave the maintainer's part as it stands under the Maestro heading";
     let path = domain.join(alias).join("fermento.md");
     composed(&text, &parts, alias, lang, answer)
         .map(String::into_bytes)
@@ -720,12 +724,14 @@ pub fn compose(domain: &Path, alias: &str, digest: &str, lang: &str, answer: &st
 /// The text [`compose`] writes for `text`, split as `parts`, and `answer`; `None` when it would not split in the new
 /// form with the same maintainer's part. A sweep composes it before writing anything (F1C-4).
 pub fn composed(text: &str, parts: &Parts, alias: &str, lang: &str, answer: &str) -> Option<String> {
-    let head = match parts.old {
-        true => format!("{}\n{}{}\n", line(lang, "maestro"), &text[..parts.input_end], line(lang, "agent")),
-        false => text[..parts.after].to_owned(),
+    let (maestro, agent, input) = (line(lang, "maestro"), line(lang, "agent"), parts.input(text));
+    let head = match parts.form {
+        Form::Headings => text[..parts.after].to_owned(),
+        Form::Lines => format!("{}{maestro}\n{input}{agent}\n", &text[..parts.head]),
+        Form::Marker => format!("{maestro}\n{input}{agent}\n"),
     };
     let out = format!("{head}{}\n{answer}", if head.ends_with('\n') { "" } else { "\n" });
-    split(&out, alias).ok().filter(|p| !p.old && p.input(&out) == parts.input(text)).map(|_| out)
+    split(&out, alias).ok().filter(|p| p.form == Form::Headings && p.input(&out) == input).map(|_| out)
 }
 
 /// Whether a text leaves a fenced code block open, which would hold whatever the answer writes after it.
@@ -735,7 +741,13 @@ fn unclosed(text: &str) -> bool {
     fenced(&all).last() == Some(&true)
 }
 
-/// A sweep's payload from what it saw (REQ-FER-3, REQ-FER-10).
-pub fn sweep_payload(input: &str, points: &Value, heads: Value, skills: Value) -> Value {
-    json!({"input": input, "points": points, "heads": heads, "skills": skills})
+/// A sweep's payload from what it saw (REQ-FER-3; formula 1e points 3 and 5).
+pub fn sweep_payload(input: &str, ideas: &Value, heads: Value) -> Value {
+    json!({"input": input, "ideas": ideas, "heads": heads})
+}
+
+/// The skills the tools load from outside the project, as this process's home gives them (REQ-FER-10).
+pub fn installed(modules: &[Program], domain: &Path) -> Value {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    skills(modules, home.as_deref(), domain)
 }

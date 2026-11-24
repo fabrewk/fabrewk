@@ -587,14 +587,15 @@ pub(crate) fn record_message(digests: &[String]) -> String {
 /// carries no staged change (equal to the base's entry, or absent where the base has none), and are not touched
 /// after; the others are brought to the commit once the branch has moved (D-097 point 7). A path of `guarded`, relative to
 /// the repository's root, is watched as the commit's files are: a branch moved to a commit that changes anything under
-/// it is a race, never the commit's parent (D-113 point 6).
+/// it is a race, never the commit's parent (D-113 point 6). A file of `removed` leaves the commit's tree and the
+/// person's index, and stays on disk (formula 1e point 2).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn commit_record(
     repo: &Repo,
     domain: &Path,
     branch: &str,
     start: Option<&str>,
-    (files, staged, guarded): (&[PathBuf], &[PathBuf], &[String]),
+    (files, staged, guarded, removed): (&[PathBuf], &[PathBuf], &[String], &[PathBuf]),
     message: &str,
     notes: &mut Vec<String>,
 ) -> Result<String, Error> {
@@ -622,6 +623,14 @@ pub(crate) fn commit_record(
         }
     }
     stage_unchanged(repo, start, &entries, staged.iter().filter_map(|f| f.strip_prefix(&repo.root).ok()))?;
+    // Mode 0 takes an entry out of an index (`update-index --index-info`), with an identifier of the repository's length.
+    let zeros = "0".repeat(blobs.split('\n').next().filter(|b| !b.is_empty()).map_or(40, str::len));
+    for r in removed.iter().filter_map(|f| f.strip_prefix(&repo.root).ok().and_then(Path::to_str)) {
+        let entry = format!("0 {zeros}\t{r}\0");
+        entries.push_str(&entry);
+        own.push_str(&entry);
+        rel.push(r);
+    }
     let tmp = domain.join("local/tmp");
     std::fs::create_dir_all(&tmp).map_err(io_at(&tmp))?;
     let index = tmp.join("record-index");

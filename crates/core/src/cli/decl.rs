@@ -101,7 +101,7 @@ pub const COMMANDS: &[Command] = &[
         flags: READ,
         moves: &[],
         refusals: &[],
-        schemas: &["fabrewk.status/4", "fabrewk.subject/4"],
+        schemas: &["fabrewk.status/5", "fabrewk.subject/4"],
     },
     Command {
         name: "config",
@@ -126,7 +126,7 @@ pub const COMMANDS: &[Command] = &[
         flags: READ,
         moves: &[],
         refusals: &[],
-        schemas: &["fabrewk.check/1"],
+        schemas: &["fabrewk.check/2"],
     },
     Command {
         name: "assess",
@@ -370,10 +370,11 @@ pub const COMMANDS: &[Command] = &[
             SeparatorDamaged,
             AnswerInvalid,
             PointChanged,
-            InputUncommitted,
+            ProposalUnknown,
+            MoveNotAllowed,
             InputChanged,
         ],
-        schemas: &["fabrewk.swept/2"],
+        schemas: &["fabrewk.swept/3"],
     },
     Command {
         name: "import",

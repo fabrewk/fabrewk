@@ -61,20 +61,21 @@ fn rules_edit(held: &Rules, units: Vec<Value>) -> Value {
 
 /// The answer for the fermento as it stands, with `edits` by point number, written outside the domain.
 fn answer(fx: &Fx, edits: &[(u32, Value)]) -> &'static str {
-    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, "xel").unwrap();
-    let rows: Vec<Value> = fabrewk_core::fermento::points(&text[..parts.input_end])
+    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, "xel", "es").unwrap();
+    let rows: Vec<Value> = ideas_in(parts.input(&text))
         .iter()
         .map(|p| {
             let rec =
                 json!({"point": format!("About {}", p.number), "clarify": "Say it.", "destination": "alambique 6.1"});
-            let mut row = json!({"number": p.number, "digest": p.digest, "recommendation": rec});
+            let mut row = json!({"idea": p.text, "recommendation": rec});
             if let Some((_, e)) = edits.iter().find(|(n, _)| *n == p.number) {
                 row["edit"] = e.clone();
             }
             row
         })
         .collect();
-    let doc = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-sonnet-5-5"}, "points": rows});
+    let doc =
+        json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-sonnet-5-5"}, "ideas": rows});
     fs::write(fx.root.join("answer.json"), serde_json::to_vec(&doc).unwrap()).unwrap();
     "answer.json"
 }
@@ -184,26 +185,16 @@ fn req_fer_5_an_approval_in_a_mode_that_does_not_commit_writes_the_file_only() {
 // ---- Refusals of approve ------------------------------------------------------------------------------------------------
 
 #[test]
-fn refusal_proposal_stale_the_point_changed_moved_or_the_draft_does_not_give_its_result() {
-    // The text of the point changed after the sweep.
+fn refusal_proposal_stale_only_when_the_draft_does_not_give_its_result() {
+    // Formula 1e point 4: the idea's text changed, renumbered or cleared after the sweep is no reason to refuse.
     let fx = published("stale-text");
     let (id, _) = one_proposal(&fx);
     let path = fx.domain.join("xel/fermento.md");
     let original = fs::read_to_string(&path).unwrap();
-    fs::write(&path, original.replace("Second point,", "Second point, changed,")).unwrap();
-    fx.commit("input edited");
-    let e = refused(&fx, &["approve", &id, "--say", SAY], "PROPOSAL_STALE", 1, "es");
-    assert!(e["detail"].as_str().unwrap().contains("point 2"), "{e}");
-    // The same words under another number do not count.
-    fs::write(
-        &path,
-        original
-            .replace("1. First point.", "1. A new one.\n\n2. First point.")
-            .replace("2. Second point,", "3. Second point,"),
-    )
-    .unwrap();
-    fx.commit("input renumbered");
-    refused(&fx, &["approve", &id, "--say", SAY], "PROPOSAL_STALE", 1, "es");
+    fs::write(&path, original.replace("1. First point.", "1. A new one.").replace("2. Second point,", "3. Changed,"))
+        .unwrap();
+    let ran = fx.run(&["approve", &id, "--say", SAY, "--json"]);
+    assert_eq!(ran.status, 0, "{ran:?}");
     // The draft does not give the result it predicted.
     let fx = published("stale-draft");
     let mut e = edit(&fx, vec![unit("point", Some(1), Some(2), "**1.2. B:** rewritten.")]);

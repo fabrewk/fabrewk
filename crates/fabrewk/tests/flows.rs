@@ -223,7 +223,13 @@ fn f_3_a_maestro_and_a_contributor_in_two_clones() {
         let e = refused(&contributor, &args, "ROLE_FORBIDDEN", 1, "es");
         assert!(e["detail"].as_str().unwrap().contains("contributor"), "{args:?}: {e}");
     }
-    // Their fermento is swept as the maestro's is: in their clone, then brought to the maestro's.
+    // Their fermento is swept as the maestro's is, in their own clone: no fermento travels (formula 1e point 2), so
+    // the contributor writes theirs there, and only the record is brought to the maestro's.
+    let held = fs::read_to_string(maestro.domain.join("ana/fermento.md")).unwrap();
+    assert!(
+        !contributor.domain.join("ana/fermento.md").exists() && !contributor.domain.join("xel/fermento.md").exists()
+    );
+    fs::write(contributor.domain.join("ana/fermento.md"), fermento(INPUT)).unwrap();
     let mut b = Flow::new(&contributor, "published");
     let swept = b.write(&["sweep", "ana", "--answer", &answer(&contributor, "ana", &[])], Before::Nothing);
     merge(&maestro, &contributor);
@@ -232,13 +238,14 @@ fn f_3_a_maestro_and_a_contributor_in_two_clones() {
     let mine = a.write(&["sweep", "xel", "--answer", &answer(&maestro, "xel", &[])], Before::Nothing);
     let (theirs, ours) = (maestro.events("fermento-ana").pop().unwrap(), maestro.events("fermento-xel").pop().unwrap());
     assert_eq!((theirs["kind"].clone(), theirs["actor"].clone()), (ours["kind"].clone(), ours["actor"].clone()));
-    assert_eq!(swept["points"], mine["points"], "{swept} {mine}");
-    for alias in ["ana", "xel"] {
-        let zone = fs::read_to_string(maestro.domain.join(alias).join("fermento.md")).unwrap();
-        // The first sweep of ana's fermento converted its separator: both answers stand under the agent's line.
-        let separator = zone.find("\nAGENTE:\n").unwrap();
-        assert!(zone[separator..].contains("About 1") && zone.starts_with("MAESTRO:\n"), "{alias}: {zone}");
+    assert_eq!(swept["ideas"], mine["ideas"], "{swept} {mine}");
+    for (fx, alias) in [(&contributor, "ana"), (&maestro, "xel")] {
+        let zone = fs::read_to_string(fx.domain.join(alias).join("fermento.md")).unwrap();
+        let heading = zone.find("\n## Agente [output]\n").unwrap();
+        assert!(zone[heading..].contains("About 1") && zone.starts_with("## Maestro [input]\n"), "{alias}: {zone}");
     }
+    // The maestro's copy of ana's file is theirs alone: no sweep of ana's wrote there.
+    assert_eq!(fs::read_to_string(maestro.domain.join("ana/fermento.md")).unwrap(), held);
 
     // Both clones sweep the maestro's fermento apart, on one stream: merged, the record is forked.
     merge(&contributor, &maestro);

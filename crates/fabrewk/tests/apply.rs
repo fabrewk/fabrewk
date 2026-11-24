@@ -67,7 +67,7 @@ fn req_ins_3_apply_writes_the_plan_s_files_and_its_five_events_in_order() {
         let bytes = fs::read(fx.root.join(f["path"].as_str().unwrap())).unwrap();
         assert_eq!(f["digest"], json!(sha256_hex(&bytes)), "{f}");
     }
-    assert_eq!(fs::read_to_string(fx.domain.join(".gitignore")).unwrap(), "local/\n");
+    assert_eq!(fs::read_to_string(fx.domain.join(".gitignore")).unwrap(), fabrewk_core::domain::GITIGNORE);
     assert_eq!(fs::read_to_string(fx.root.join("CLAUDE.md")).unwrap(), "@AGENTS.md\n");
     // One record commit holds everything apply wrote, and `check` passes.
     assert_eq!(fx.git(&["log", "-1", "--format=%s"]), "fabrewk: record");

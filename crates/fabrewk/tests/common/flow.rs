@@ -89,19 +89,20 @@ pub fn answer(fx: &Fx, alias: &str, edits: &[(u32, Value)]) -> String {
 
 /// [`answer`], each recommendation asking to clarify with `clarify`.
 pub fn answer_saying(fx: &Fx, alias: &str, edits: &[(u32, Value)], clarify: &str) -> String {
-    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, alias).unwrap();
-    let rows: Vec<Value> = fabrewk_core::fermento::points(&text[..parts.input_end])
+    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, alias, "es").unwrap();
+    let rows: Vec<Value> = ideas_in(parts.input(&text))
         .iter()
         .map(|p| {
             let rec = json!({"point": format!("About {}", p.number), "clarify": clarify, "destination": "alambique 1"});
-            let mut row = json!({"number": p.number, "digest": p.digest, "recommendation": rec});
+            let mut row = json!({"idea": p.text, "recommendation": rec});
             if let Some((_, e)) = edits.iter().find(|(n, _)| *n == p.number) {
                 row["edit"] = e.clone();
             }
             row
         })
         .collect();
-    let doc = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-sonnet-5-5"}, "points": rows});
+    let doc =
+        json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-sonnet-5-5"}, "ideas": rows});
     outside(fx, &format!("answer-{alias}.json"), &doc)
 }
 

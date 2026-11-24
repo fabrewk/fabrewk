@@ -1,31 +1,26 @@
 //! `fabrewk sweep <alias> --answer <file>` and `fabrewk discard <proposal> --say <words>` (REQ-FER-3, REQ-FER-4,
-//! REQ-FER-9, REQ-FER-10; section 5; part 8a, D-072). A sweep takes the integrator's answer to one maintainer's
-//! fermento: it records what it saw, one proposal for each drafted edit and a withdrawal for each pending proposal
-//! whose point is gone, and rewrites only the text below the separator, from the record. A discard is a maestro's
-//! signed move on a pending proposal; it rewrites nothing: the answer shows it at the next sweep.
+//! REQ-FER-9; section 5; part 8a, D-072; formula 1e). A sweep takes the integrator's answer to one maintainer's
+//! fermento as it stands, committed or not: it records what it answered, one proposal for each drafted edit and a
+//! withdrawal for each proposal the answer withdraws, and rewrites only the text below the Agent heading, from the
+//! record. A discard is a maestro's signed move on a pending proposal; it rewrites nothing: the answer shows it at the
+//! next sweep.
 
 use super::adopt::written_lines;
 use super::write::{self, Plan, View};
 use super::{Cx, Failed, Options, Out};
 use crate::code::{Code, Error, refuse};
 use crate::fermento::{self, Proposal};
-use crate::record::{Draft, Event, Replay, Repo, StreamKind, stream_kind, subject_digest};
+use crate::record::{Draft, Event, Replay, StreamKind, sha256_hex, stream_kind, subject_digest};
 use crate::{identity, settings, table};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// What a sweep reports: the points it answered, and the proposals it recorded and withdrew.
+/// What a sweep reports: the ideas it answered, and the proposals it recorded and withdrew.
 struct Swept {
-    points: usize,
+    ideas: usize,
     recorded: Vec<String>,
     withdrawn: Vec<String>,
-}
-
-/// The skills the tools load from outside the project, as this process's home gives them (REQ-FER-10).
-fn installed_skills(cx: &Cx) -> Value {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    fermento::skills(&cx.modules, home.as_deref(), &cx.domain)
 }
 
 /// Every stage and task stream's head, as a sweep saw them (REQ-TASK-6).
@@ -45,42 +40,19 @@ fn plan(cx: &Cx, alias: &str, answer: &Value, path: &Path, record: &Replay) -> R
             refuse(Code::MaintainerUnlisted, None, format!("{alias} is no maintainer of the policy in force")).into()
         );
     }
-    let (text, parts) = fermento::open(&cx.domain, alias)?;
+    let lang = super::catalogue(&write::interaction_lang(cx, &st.policy, alias)?);
+    let (text, parts) = fermento::open(&cx.domain, alias, lang)?;
     let digest = fermento::input_digest(&text, &parts);
-    // Where the mode commits, the commit holds the fermento whole: the input in it must be the input committed.
-    if let Some(repo) = Repo::for_domain(&cx.domain, st.mode) {
-        let file = Path::new(alias).join("fermento.md");
-        let held = crate::record::committed(&repo, &file)?;
-        // The commit puts the fermento in the person's index: an edit of it staged there is theirs, and is not lost.
-        if held != crate::record::staged(&repo, &file)? {
-            let why = "a staged edit of the fermento would be lost; commit or unstage it, and the sweep will commit the answer";
-            return Err(refuse(Code::InputUncommitted, Some(&cx.domain.join(&file)), why).into());
+    // Each idea is a passage of the input as it stands, found there once (formula 1e point 3); the record keeps its
+    // digest, never the maintainer's text.
+    let input = parts.input(&text);
+    let given = answer["ideas"].as_array().map(Vec::as_slice).unwrap_or_default();
+    for (i, g) in given.iter().enumerate() {
+        let idea = g["idea"].as_str().unwrap_or_default();
+        if idea.trim().is_empty() || input.matches(idea).count() != 1 {
+            let why = format!("idea {} of the answer does not stand once in the fermento's input", i + 1);
+            return Err(refuse(Code::PointChanged, Some(path), why).into());
         }
-        let held = held.and_then(|b| String::from_utf8(b).ok());
-        let held = held.and_then(|t| Some(fermento::input_digest(&t, &fermento::split(&t, alias).ok()?)));
-        if held.as_deref() != Some(digest.as_str()) {
-            let why = "the input differs from the committed one; commit it, and the sweep will commit the answer";
-            return Err(refuse(Code::InputUncommitted, Some(&cx.domain.join(alias).join("fermento.md")), why).into());
-        }
-    }
-    // The answer names each point of the input once, with the digest of its text as it stands (REQ-FER-3).
-    let input = fermento::points(parts.input(&text));
-    let changed = |why: String| refuse(Code::PointChanged, Some(path), why);
-    let mut numbers = BTreeSet::new();
-    if let Some(p) = input.iter().find(|p| !numbers.insert(p.number)) {
-        return Err(changed(format!("point {} stands twice in the fermento", p.number)).into());
-    }
-    let given = answer["points"].as_array().map(Vec::as_slice).unwrap_or_default();
-    for g in given {
-        let number = g["number"].as_u64().unwrap_or_default();
-        match input.iter().find(|p| u64::from(p.number) == number) {
-            None => return Err(changed(format!("point {number} does not exist in the fermento")).into()),
-            Some(p) if g["digest"] != p.digest => return Err(changed(format!("point {number} changed")).into()),
-            Some(_) => {}
-        }
-    }
-    if let Some(p) = input.iter().find(|p| !given.iter().any(|g| g["number"] == p.number)) {
-        return Err(changed(format!("point {} has no recommendation in the answer", p.number)).into());
     }
     let agent = &answer["agent"];
     let actor = json!({
@@ -95,35 +67,30 @@ fn plan(cx: &Cx, alias: &str, answer: &Value, path: &Path, record: &Replay) -> R
         say: None,
         payload,
     };
-    let swept: Vec<Value> = given
-        .iter()
-        .map(|g| json!({"number": g["number"], "digest": g["digest"], "recommendation": g["recommendation"]}))
-        .collect();
+    let idea = |g: &Value| sha256_hex(g["idea"].as_str().unwrap_or_default().as_bytes());
+    let swept: Vec<Value> =
+        given.iter().map(|g| json!({"idea": idea(g), "recommendation": g["recommendation"]})).collect();
     let stream = format!("fermento-{alias}");
     let mut events = vec![(
         stream.clone(),
-        draft(
-            "sweep-recorded",
-            &actor,
-            fermento::sweep_payload(&digest, &json!(swept), heads(record), installed_skills(cx)),
-        ),
+        draft("sweep-recorded", &actor, fermento::sweep_payload(&digest, &json!(swept), heads(record))),
     )];
     let known = fermento::proposals(record)?;
     let fabrewk = json!({"kind": "fabrewk"});
-    let mut out = Swept { points: given.len(), recorded: Vec::new(), withdrawn: Vec::new() };
-    // A pending proposal whose point is gone (no point bears its number) is withdrawn.
-    for p in known.values().filter(|p| p.alias == alias && p.state == "pending") {
-        if !numbers.contains(&u32::try_from(p.payload["point"]["number"].as_u64().unwrap_or_default()).unwrap_or(0)) {
-            out.withdrawn.push(p.id.clone());
-            events.push((
-                stream.clone(),
-                draft("proposal-withdrawn", &fabrewk, json!({"id": p.id, "why": "point-gone"})),
-            ));
-        }
+    let mut out = Swept { ideas: given.len(), recorded: Vec::new(), withdrawn: Vec::new() };
+    // A proposal stands until a maestro decides it or the answer withdraws it, whether its idea still stands in the
+    // fermento or not (formula 1e point 4).
+    for id in answer["withdraw"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        let p = known.get(id).filter(|p| p.alias == alias);
+        let p =
+            p.ok_or_else(|| refuse(Code::ProposalUnknown, Some(path), format!("{id} is no proposal of {alias}")))?;
+        table::step("proposal", Some(p.state), "proposal-withdrawn")?;
+        out.withdrawn.push(p.id.clone());
+        events.push((stream.clone(), draft("proposal-withdrawn", &fabrewk, json!({"id": p.id, "why": "answer"}))));
     }
     for g in given {
         let Some(edit) = g.get("edit") else { continue };
-        let mut payload = json!({"point": {"number": g["number"], "digest": g["digest"]}});
+        let mut payload = json!({"idea": idea(g)});
         for field in ["target", "base", "units", "keys", "result"] {
             payload[field] = edit[field].clone();
         }
@@ -143,8 +110,6 @@ fn plan(cx: &Cx, alias: &str, answer: &Value, path: &Path, record: &Replay) -> R
         out.recorded.push(id);
         events.push((stream.clone(), draft("proposal-recorded", &actor, payload)));
     }
-    let lang = write::interaction_lang(cx, &st.policy, alias)?;
-    let lang = super::catalogue(&lang);
     // The fermento as this sweep will write it, from the record with its events, split before anything is written:
     // what it shows, old proposals included, must leave the parts as they are (F1C-4).
     let mut prospect = Replay::default();
@@ -192,13 +157,13 @@ pub(super) fn sweep(cx: &Cx, alias: &str, options: &Options) -> Result<Out, Fail
     let count = |n: usize| n.to_string();
     let params = [
         ("alias", alias),
-        ("points", &count(swept.points)),
+        ("ideas", &count(swept.ideas)),
         ("recorded", &count(swept.recorded.len())),
         ("withdrawn", &count(swept.withdrawn.len())),
     ];
     let mut text = cx.t("sweep.done", &params) + "\n";
     let mut doc = json!({
-        "schema": "fabrewk.swept/2", "alias": alias, "points": swept.points, "proposals": swept.recorded,
+        "schema": "fabrewk.swept/3", "alias": alias, "ideas": swept.ideas, "proposals": swept.recorded,
         "withdrawn": swept.withdrawn,
     });
     text += &written_lines(cx, &written, &mut doc);

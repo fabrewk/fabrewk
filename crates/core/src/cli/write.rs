@@ -612,7 +612,7 @@ fn held<T>(
     }
     if let Some(v) = &planned.view {
         crate::record::fault::pause("before-view");
-        fermento::current(&cx.domain, &v.alias, &v.digest)?;
+        fermento::current(&cx.domain, &v.alias, &v.digest, v.lang)?;
     }
     if let Some(pending) = pending {
         pending.install()?;
@@ -656,6 +656,8 @@ fn held<T>(
     }
     // The views are generated from the record these events made: the fermento's answer, whose input is checked once
     // more first, and `STATUS.md` and `RULES.md` (REQ-VIEW-3). A change now leaves the events written and the views not.
+    // The fermento is written and never committed (formula 1e point 2): one a commit holds leaves the tree, its file
+    // kept, and the domain's ignore file of before 1e is converted to the one that ignores it.
     let mut views = Vec::new();
     // The new events must replay before a view depends on them in a commit (PD-46); an alambique edit checked it above.
     if planned.alambique.is_none() {
@@ -667,8 +669,14 @@ fn held<T>(
         let late = late("the next sweep writes the answer");
         let bytes = fermento::compose(&cx.domain, &v.alias, &v.digest, v.lang, &(v.answer)(&record)).map_err(late)?;
         let path = std::path::PathBuf::from(&v.alias).join("fermento.md");
+        std::fs::create_dir_all(cx.domain.join(&v.alias)).map_err(crate::code::io_at(&cx.domain.join(&v.alias)))?;
         crate::record::write_atomic(&cx.domain.join(&path), &bytes)?;
-        views.push(path);
+        if let Some(repo) = &repo {
+            if crate::record::committed(repo, &path)?.is_some() || crate::record::staged(repo, &path)?.is_some() {
+                session.untrack(&path);
+            }
+            views.extend(crate::domain::convert_gitignore(&cx.domain)?.then(|| ".gitignore".into()));
+        }
     }
     views.extend(view::write(&cx.domain, &record).map_err(late_view)?);
     let commit = session.finish_held(&PolicyVerifier, &views)?;

@@ -370,15 +370,15 @@ fn refusal_task_changed_when_the_language_changes_before_the_lock() {
 
 /// The fixture's answer to its fermento, one recommendation for each point as it stands.
 fn answer_for(fx: &Fx) -> String {
-    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, "xel").unwrap();
-    let rows: Vec<Value> = fabrewk_core::fermento::points(&text[..parts.input_end])
+    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, "xel", "es").unwrap();
+    let rows: Vec<Value> = ideas_in(parts.input(&text))
         .iter()
         .map(|p| {
             let rec = json!({"point": "About", "clarify": "Say it.", "destination": "alambique"});
-            json!({"number": p.number, "digest": p.digest, "recommendation": rec})
+            json!({"idea": p.text, "recommendation": rec})
         })
         .collect();
-    let doc = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "m"}, "points": rows});
+    let doc = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "m"}, "ideas": rows});
     fs::write(fx.root.join("answer.json"), serde_json::to_vec(&doc).unwrap()).unwrap();
     text
 }
@@ -442,7 +442,7 @@ fn alambique_proposal(fx: &Fx) -> String {
     let edit = json!({"target": "alambique", "base": sha256_hex(text.as_bytes()), "keys": [], "result": result, "units": units});
     answer_for(fx);
     let mut doc: Value = serde_json::from_slice(&fs::read(fx.root.join("answer.json")).unwrap()).unwrap();
-    doc["points"][0]["edit"] = edit;
+    doc["ideas"][0]["edit"] = edit;
     fs::write(fx.root.join("answer.json"), serde_json::to_vec(&doc).unwrap()).unwrap();
     let ran = fx.run(&["sweep", "xel", "--answer", "answer.json", "--json"]);
     assert_eq!(ran.status, 0, "{ran:?}");

@@ -93,7 +93,7 @@ impl Fixture {
         let keys = base.join("keys");
         std::fs::create_dir_all(&domain).unwrap();
         std::fs::create_dir_all(&keys).unwrap();
-        std::fs::write(domain.join(".gitignore"), "local/\n").unwrap();
+        std::fs::write(domain.join(".gitignore"), fabrewk_core::domain::GITIGNORE).unwrap();
         std::fs::write(root.join("README.md"), "fixture\n").unwrap();
         for alias in ["xel", "stranger"] {
             let key = keys.join(alias);

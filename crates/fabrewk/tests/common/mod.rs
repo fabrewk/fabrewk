@@ -88,9 +88,14 @@ pub fn policy_text(keys: &Path) -> String {
 /// The input of the fixtures' fermento: two points.
 pub const INPUT: &str = "# Fermento\n\n## Proposals\n\n1. First point.\n\n2. Second point,\n   on two lines.\n\n";
 
-/// A fermento made of `input` under the line `MAESTRO:` and over the line `AGENTE:`, as `xel`'s `es-MX` writes them
-/// (formula 1c point 1).
+/// A fermento made of `input` under the Maestro heading and over the Agent heading, as `xel`'s `es-MX` writes them
+/// (formula 1e point 1).
 pub fn fermento(input: &str) -> String {
+    format!("## Maestro [input]\n{input}## Agente [output]\n")
+}
+
+/// A fermento of the form formula 1c wrote: `input` under the line `MAESTRO:` and over the line `AGENTE:`.
+pub fn lines_fermento(input: &str) -> String {
     format!("MAESTRO:\n{input}AGENTE:\n")
 }
 
@@ -123,7 +128,7 @@ impl Fx {
             let key = fx.keys.join(alias);
             fx.program("ssh-keygen", &["-q", "-t", "ed25519", "-N", "", "-C", alias, "-f", key.to_str().unwrap()]);
         }
-        std::fs::write(fx.domain.join(".gitignore"), "local/\n").unwrap();
+        std::fs::write(fx.domain.join(".gitignore"), fabrewk_core::domain::GITIGNORE).unwrap();
         std::fs::write(fx.domain.join("settings.toml"), policy_text(&fx.keys) + more).unwrap();
         std::fs::write(fx.domain.join("xel/settings.toml"), PERSONAL).unwrap();
         std::fs::write(fx.domain.join("xel/fermento.md"), fermento(INPUT)).unwrap();
@@ -369,7 +374,7 @@ impl Fx {
         let models = &BUILDER[BUILDER.find("[models.").unwrap()..];
         let text = std::fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
         std::fs::write(fx.domain.join("settings.toml"), format!("{text}\n{models}")).unwrap();
-        let (fermento, parts) = fabrewk_core::fermento::open(&fx.domain, "xel").unwrap();
+        let (fermento, parts) = fabrewk_core::fermento::open(&fx.domain, "xel", "es").unwrap();
         let (above, below) = (&fermento[..parts.input_start], &fermento[parts.input_end..]);
         std::fs::write(fx.domain.join("xel/fermento.md"), format!("{above}{INPUT}{below}")).unwrap();
         let at = |dir: &Path| ["-C".to_owned(), dir.to_str().unwrap().to_owned()];
@@ -697,7 +702,7 @@ fn refused_as(fx: &Fx, args: &[&str], env: &[(&str, &str)], code: &str, exit: i3
     );
     assert!(human.all().contains(&fabrewk_core::cli::say(lang, &format!("code.{code}.next"), &[])), "{human:?}");
     let doc = json.doc();
-    let list = if doc["schema"] == "fabrewk.check/1" { &doc["findings"] } else { &doc["refusals"] };
+    let list = if doc["schema"] == "fabrewk.check/2" { &doc["findings"] } else { &doc["refusals"] };
     let entry = list.as_array().unwrap().iter().find(|e| e["code"] == code).unwrap_or_else(|| panic!("{code}: {doc}"));
     assert_eq!(entry["next"], fabrewk_core::cli::say(lang, &format!("code.{code}.next"), &[]));
     // The human output names where and the detail exactly when the document has them.
@@ -780,4 +785,42 @@ pub fn product(name: &str) -> Fx {
     std::fs::write(fx.home.join(".gitconfig"), "[user]\n\tname = Ana\n\temail = ana@example.invalid\n").unwrap();
     fx.commit("product");
     fx
+}
+
+/// A numbered item of a fixture's fermento: its number and its text, the passage an answer gives as its idea (formula
+/// 1e point 3). An item runs, outside fences, to the next item or heading, without its trailing blank lines.
+#[derive(Debug, Clone)]
+pub struct Idea {
+    pub number: u32,
+    pub text: String,
+}
+
+/// The numbered items of a maintainer's part `input`, as an integrator reads the fixtures' ideas.
+pub fn ideas_in(input: &str) -> Vec<Idea> {
+    let all: Vec<&str> = input.lines().collect();
+    let fenced = fabrewk_core::fermento::fenced(&all);
+    let number = |l: &str| -> Option<u32> {
+        let digits = l.bytes().take_while(u8::is_ascii_digit).count();
+        let rest = l[digits..].strip_prefix('.')?;
+        (digits > 0 && rest.chars().next().is_none_or(|c| c == ' ' || c == '\t')).then(|| l[..digits].parse().ok())?
+    };
+    let (mut out, mut open): (Vec<Idea>, Option<(u32, Vec<&str>)>) = (Vec::new(), None);
+    let close = |open: &mut Option<(u32, Vec<&str>)>, out: &mut Vec<Idea>| {
+        if let Some((number, mut text)) = open.take() {
+            while text.last().is_some_and(|l| l.trim().is_empty()) {
+                text.pop();
+            }
+            out.push(Idea { number, text: text.join("\n") });
+        }
+    };
+    for (i, line) in all.iter().enumerate() {
+        if !fenced[i] && (line.starts_with('#') || number(line).is_some()) {
+            close(&mut open, &mut out);
+            open = number(line).map(|n| (n, vec![*line]));
+        } else if let Some((_, text)) = &mut open {
+            text.push(line);
+        }
+    }
+    close(&mut open, &mut out);
+    out
 }

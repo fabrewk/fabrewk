@@ -279,8 +279,9 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
         Err(_) if !absent => found.push(("C5", refuse(CheckUnknown, Some(d), "the record does not replay"))),
         Err(_) => {}
     }
-    // C6 and C12: each maintainer's directory is listed in the policy and holds a fermento, whose parts split
-    // (REQ-FER-1, REQ-FER-9, formula 1c). A directory that cannot be listed is C1's `CHECK_UNKNOWN`.
+    // C6 and C12: each maintainer's directory is listed in the policy, and its fermento, if it has one (a clone has
+    // none, formula 1e point 2), is a regular file whose parts split (REQ-FER-1, REQ-FER-9, formulas 1c and 1e). A
+    // directory that cannot be listed is C1's `CHECK_UNKNOWN`.
     let listed: Option<BTreeSet<String>> =
         cx.policy.as_ref().map(|p| identity::maintainers(&p.settings).into_iter().map(|m| m.alias).collect());
     let dirs = std::fs::read_dir(d).into_iter().flatten().flatten();
@@ -297,7 +298,7 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
                 refuse(MaintainerUnlisted, Some(&d.join(&alias)), "the policy in force does not list it"),
             ));
         }
-        match fermento::open(d, &alias) {
+        match fermento::open(d, &alias, cx.lang) {
             Ok(_) => {}
             Err(e) if e.code() == Some(FermentoMissing) => found.push(("C12", e)),
             Err(e) => found.push(("C6", unknown(e))),
@@ -353,10 +354,14 @@ fn render(cx: &Cx, found: Vec<(&str, Error)>, mode: Option<Publication>) -> Out 
     let errors = entries.iter().filter(|v| v["severity"] == "error").count();
     let warnings = entries.len() - errors;
     let (e, w) = (errors.to_string(), warnings.to_string());
+    // The skills the tools load from outside the project, a check of this machine shown to the agent (formula 1e
+    // point 5); a name an approved skill also bears is the agent's to tell the maestro.
+    let skills = fermento::installed(&cx.modules, &cx.domain);
+    text += &fermento::skills_text(cx.lang, &skills);
     text += &cx.t(if errors > 0 { "check.failed" } else { "check.passed" }, &[("errors", &e), ("warnings", &w)]);
     text.push('\n');
     let checks: Vec<Value> =
         CHECKS.iter().map(|c| json!({"check": c.id, "control": label(control_of(c, mode))})).collect();
-    let doc = json!({"schema": "fabrewk.check/1", "checks": checks, "findings": entries, "errors": errors, "warnings": warnings});
+    let doc = json!({"schema": "fabrewk.check/2", "checks": checks, "findings": entries, "errors": errors, "warnings": warnings, "skills": skills});
     Out { doc, text, error: false, exit: if errors > 0 { FOUND } else { super::DONE } }
 }

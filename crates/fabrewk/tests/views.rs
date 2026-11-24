@@ -62,15 +62,16 @@ fn at(fx: &Fx, stream: &str) -> String {
 
 /// Sweeps `xel`'s fermento, recommending nothing.
 fn sweep(fx: &Fx) {
-    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, "xel").unwrap();
-    let rows: Vec<Value> = fabrewk_core::fermento::points(&text[..parts.input_end])
+    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, "xel", "es").unwrap();
+    let rows: Vec<Value> = ideas_in(parts.input(&text))
         .iter()
         .map(|p| {
             let rec = json!({"point": "About it", "clarify": "Say it.", "destination": "alambique 6.1"});
-            json!({"number": p.number, "digest": p.digest, "recommendation": rec})
+            json!({"idea": p.text, "recommendation": rec})
         })
         .collect();
-    let doc = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-sonnet-5-5"}, "points": rows});
+    let doc =
+        json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-sonnet-5-5"}, "ideas": rows});
     fs::write(fx.root.join("answer.json"), serde_json::to_vec(&doc).unwrap()).unwrap();
     ok(&fx.run(&["sweep", "xel", "--answer", "answer.json", "--json"]));
 }
@@ -342,18 +343,19 @@ fn req_view_2_rules_hold_the_base_rules_then_the_project_rules_a_maestro_approve
     let units = vec![unit(10, "Be last."), unit(2, "Be brief.")];
     let result = rules_digest(&apply_rules(&none, &units).unwrap());
     let edit = json!({"target": "rules", "base": rules_digest(&none), "keys": [], "result": result, "units": units});
-    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, "xel").unwrap();
-    let rows: Vec<Value> = fabrewk_core::fermento::points(&text[..parts.input_end])
+    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, "xel", "es").unwrap();
+    let rows: Vec<Value> = ideas_in(parts.input(&text))
         .iter()
         .map(|p| {
-            let mut row = json!({"number": p.number, "digest": p.digest, "recommendation": {"point": "x", "clarify": "y", "destination": "alambique 6.1"}});
+            let mut row = json!({"idea": p.text, "recommendation": {"point": "x", "clarify": "y", "destination": "alambique 6.1"}});
             if p.number == 1 {
                 row["edit"] = edit.clone();
             }
             row
         })
         .collect();
-    let doc = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-sonnet-5-5"}, "points": rows});
+    let doc =
+        json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-sonnet-5-5"}, "ideas": rows});
     fs::write(fx.root.join("answer.json"), serde_json::to_vec(&doc).unwrap()).unwrap();
     let swept = fx.run(&["sweep", "xel", "--answer", "answer.json", "--json"]);
     ok(&swept);
@@ -529,18 +531,19 @@ fn req_view_1_a_pending_proposal_waits_for_the_maestro_until_it_is_decided() {
     let units = vec![json!({"kind": "point", "n": 1, "m": 2, "text": "**1.2. B:** rewritten."})];
     let result = fabrewk_core::record::sha256_hex(fabrewk_core::alambique::apply(&text, &units).unwrap().as_bytes());
     let edit = json!({"target": "alambique", "base": fabrewk_core::record::sha256_hex(text.as_bytes()), "keys": [], "result": result, "units": units});
-    let (fermento, parts) = fabrewk_core::fermento::open(&fx.domain, "xel").unwrap();
-    let rows: Vec<Value> = fabrewk_core::fermento::points(&fermento[..parts.input_end])
+    let (fermento, parts) = fabrewk_core::fermento::open(&fx.domain, "xel", "es").unwrap();
+    let rows: Vec<Value> = ideas_in(parts.input(&fermento))
         .iter()
         .map(|p| {
-            let mut row = json!({"number": p.number, "digest": p.digest, "recommendation": {"point": "x", "clarify": "y", "destination": "alambique 6.1"}});
+            let mut row = json!({"idea": p.text, "recommendation": {"point": "x", "clarify": "y", "destination": "alambique 6.1"}});
             if p.number == 1 {
                 row["edit"] = edit.clone();
             }
             row
         })
         .collect();
-    let doc = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-sonnet-5-5"}, "points": rows});
+    let doc =
+        json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-sonnet-5-5"}, "ideas": rows});
     fs::write(fx.root.join("answer.json"), serde_json::to_vec(&doc).unwrap()).unwrap();
     let swept = fx.run(&["sweep", "xel", "--answer", "answer.json", "--json"]);
     ok(&swept);
@@ -562,13 +565,10 @@ fn req_view_1_a_pending_proposal_waits_for_the_maestro_until_it_is_decided() {
     let units = vec![json!({"kind": "point", "n": 1, "m": 1, "text": "**1.1. A:** rewritten."})];
     let result = fabrewk_core::record::sha256_hex(fabrewk_core::alambique::apply(&text, &units).unwrap().as_bytes());
     let second = json!({"target": "alambique", "base": fabrewk_core::record::sha256_hex(text.as_bytes()), "keys": [], "result": result, "units": units});
-    let mut rows = doc["points"].clone();
+    let mut rows = doc["ideas"].clone();
     rows[0]["edit"] = second;
-    fs::write(
-        fx.root.join("answer.json"),
-        serde_json::to_vec(&json!({"agent": doc["agent"], "points": rows})).unwrap(),
-    )
-    .unwrap();
+    fs::write(fx.root.join("answer.json"), serde_json::to_vec(&json!({"agent": doc["agent"], "ideas": rows})).unwrap())
+        .unwrap();
     fx.commit("first sweep");
     let swept = fx.run(&["sweep", "xel", "--answer", "answer.json", "--json"]);
     ok(&swept);

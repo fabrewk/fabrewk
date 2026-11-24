@@ -41,17 +41,9 @@ fn proposal(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Pla
     let repo = Repo::for_domain(&cx.domain, st.mode);
     table::evaluate(m, |g| -> Result<(), Failed> {
         match (g.name, target) {
-            ("PROPOSAL_STALE", _) => {
-                // The point as the fermento stands now: the same words under another number do not count.
-                let (text, parts) = fermento::open(&cx.domain, &p.alias)?;
-                let point = &p.payload["point"];
-                let same = |q: &fermento::Point| point["number"] == q.number && point["digest"] == q.digest;
-                if !fermento::points(parts.input(&text)).iter().any(same) {
-                    return Err(stale(format!("point {} of the fermento is gone or changed", point["number"])).into());
-                }
-                if target == "rules" && base != alambique::rules_digest(&held) {
-                    return Err(stale("another proposal changed the project rules since").into());
-                }
+            // Whether the idea it answers still stands in the fermento does not count (formula 1e point 4).
+            ("PROPOSAL_STALE", "rules") if base != alambique::rules_digest(&held) => {
+                return Err(stale("another proposal changed the project rules since").into());
             }
             ("ALAMBIQUE_CHANGED", "alambique") => {
                 file = alambique::unchanged(&cx.domain, repo.as_ref(), base, true, &ALAMBIQUE)?;

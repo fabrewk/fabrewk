@@ -152,7 +152,15 @@ fn refusal_gitignore_changed() {
     let path = f.domain.join(".gitignore");
     domain::check_gitignore(&f.domain).unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), GITIGNORE);
-    for changed in ["local/\nnotes/\n", "local/", "local/\r\n", "/local/\n", ""] {
+    // The file of before formula 1e is changed too, until a sweep converts it; nothing else is converted.
+    for changed in ["local/\n", "local/\nnotes/\n", "local/", "local/\r\n", "/local/\n", ""] {
+        fs::write(&path, changed).unwrap();
+        assert_eq!(domain::convert_gitignore(&f.domain).unwrap(), changed == "local/\n", "{changed:?}");
+        let held = fs::read_to_string(&path).unwrap();
+        assert_eq!(held, if changed == "local/\n" { GITIGNORE } else { changed }, "{changed:?}");
+    }
+    assert!(GITIGNORE == "local/\n/*/fermento.md\n" && !domain::convert_gitignore(&f.domain).unwrap());
+    for changed in ["local/\n", "local/\nnotes/\n", "local/", "local/\r\n", "/local/\n", ""] {
         fs::write(&path, changed).unwrap();
         let e = domain::check_gitignore(&f.domain).unwrap_err();
         assert_eq!(e.code(), Some(Code::GitignoreChanged), "{changed:?}");

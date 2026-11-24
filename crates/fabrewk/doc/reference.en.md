@@ -12,7 +12,7 @@ Shows the record's health, the policy in force and the state of each stage and t
 
 Moves it may cause: none.
 
-Documents with --json: `fabrewk.status/4`, `fabrewk.subject/4`
+Documents with --json: `fabrewk.status/5`, `fabrewk.subject/4`
 
 ## `fabrewk config [<key>] [--json]`
 
@@ -44,7 +44,7 @@ Verifies the settings, the policy, the record, the domain, the credentials and t
 
 Moves it may cause: none.
 
-Documents with --json: `fabrewk.check/1`
+Documents with --json: `fabrewk.check/2`
 
 | | Verifies | Codes | Control |
 | --- | --- | --- | --- |
@@ -53,13 +53,13 @@ Documents with --json: `fabrewk.check/1`
 | C3 | The record replays: versions, digests, canonical form, chains, forks, transitions, signatures, identifiers. | `RECORD_VERSION_UNKNOWN`, `RECORD_BROKEN`, `RECORD_DIGEST_MISMATCH`, `RECORD_NONCANONICAL`, `RECORD_FORK`, `RECORD_TRANSITION_INVALID`, `ATTEMPT_ENDED`, `RECORD_SIGNATURE_INVALID`, `RECORD_ID_COLLISION` | effective |
 | C4 | The record is present and has not rolled back: effective where Git's history is walked, cooperative on one machine. | `RECORD_ABSENT`, `RECORD_ROLLBACK`, `MARK_INVALID` | effective |
 | C5 | STATUS.md and RULES.md are what a fresh generation from the record gives. | `VIEW_STALE` | effective |
-| C6 | Each fermento has its MAESTRO: line and then its AGENT: line, each once outside fenced code blocks; or, until its first sweep, the separator Fabrewk wrote before them. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | effective |
+| C6 | Each fermento has its Maestro heading and then its Agent heading, each once outside fenced code blocks; or, until its first sweep, the lines or the separator Fabrewk wrote before them. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | effective |
 | C7 | The alambique and the formula are the texts a maestro last approved. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | effective |
 | C8 | The domain's entries, the aliases, its ignore file, and the product's ignore rule. | `DOMAIN_UNKNOWN_ENTRY`, `ALIAS_INVALID`, `GITIGNORE_CHANGED`, `DOMAIN_NOT_IGNORED` | effective |
 | C9 | No file looks like a credential: a heuristic. | `CREDENTIAL_SUSPECTED` | cooperative |
 | C10 | The record's files are committed where the publication mode commits them. | `RECORD_UNCOMMITTED` | effective |
 | C11 | The private folder gives access to its owner only. | `PRIVATE_FOLDER_PERMISSIONS` | effective |
-| C12 | Every maintainer directory has a fermento and is listed in the policy. | `MAINTAINER_UNLISTED`, `FERMENTO_MISSING` | effective |
+| C12 | Every maintainer directory is listed in the policy, and its fermento, if it has one, is a regular file. | `MAINTAINER_UNLISTED`, `FERMENTO_MISSING` | effective |
 | C13 | After the import, bootstrap/ contains exactly the imported files, byte for byte, with no links or empty directories. | `BOOTSTRAP_CHANGED` | effective |
 
 ## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json]`
@@ -560,7 +560,7 @@ Refusals
 
 ## `fabrewk sweep <alias> --answer <file> [--json]`
 
-Records the integrator's answer to one maintainer's fermento: what it recommends and the edits it drafts, and writes the answer under the fermento's AGENT: line, converting once a fermento that still has the old separator.
+Records the integrator's answer to one maintainer's fermento: what it recommends and the edits it drafts, and writes the answer under the fermento's Agent heading, which no commit ever takes, converting once a fermento of an earlier form.
 
 - `<alias>`: The maintainer, by alias.
 - `--answer <file>`: The JSON file with the integrator's answer; its format is below.
@@ -569,7 +569,7 @@ Records the integrator's answer to one maintainer's fermento: what it recommends
 
 Moves it may cause: `sweep-recorded` (sweep recorded), `proposal-recorded` (proposal recorded), `proposal-withdrawn` (proposal withdrawn).
 
-Documents with --json: `fabrewk.swept/2`
+Documents with --json: `fabrewk.swept/3`
 
 The file's format
 
@@ -579,9 +579,8 @@ The answer file: an object with these fields
     tool: text
     provider: text
     model: text
-  points: a list, each item an object with these fields
-    number: a whole number, 1 or more
-    digest: hexadecimal digits
+  ideas: a list, each item an object with these fields
+    idea: text
     recommendation: an object with these fields
       point: text
       clarify: text
@@ -598,20 +597,22 @@ The answer file: an object with these fields
         point: text
         key: text
       result: hexadecimal digits
+  withdraw (optional): a list, each item a proposal's identifier (p-…)
 
-An edit's unit is the opening (kind opening), a section (kind section, n), a point (kind point, n and m), a rule (kind rule, n; a text of null removes it) or the formula's whole text (kind formula); target is alambique, rules or formula, a rules edit holds rule units only and a formula edit its one formula unit.```
+Each idea is a passage of the maintainer's text, as it stands and once in their input, numbered or not; the ideas go in the order the integrator answers them, and the record keeps only each one's digest. withdraw withdraws pending proposals of that fermento. An edit's unit is the opening (kind opening), a section (kind section, n), a point (kind point, n and m), a rule (kind rule, n; a text of null removes it) or the formula's whole text (kind formula); target is alambique, rules or formula, a rules edit holds rule units only and a formula edit its one formula unit.```
 
 Refusals
 
 - `ALIAS_INVALID`: A name that is not a valid alias: lowercase letters, digits and single hyphens, starting with a letter, at most 32 characters, and not a reserved name.
 - `MAINTAINER_UNLISTED`: That alias is no maintainer of the policy in force.
-- `FERMENTO_MISSING`: The maintainer has no fermento.md.
-- `SEPARATOR_MISSING`: The fermento has no MAESTRO: line or no AGENT: line, alone on its line outside fenced code blocks.
-- `SEPARATOR_AMBIGUOUS`: The MAESTRO: line or the AGENT: line stands more than once outside fenced code blocks, or the old separator stands with one of them, or more than once.
-- `SEPARATOR_DAMAGED`: The AGENT: line stands above the MAESTRO: line, or the lines around the old separator's marker are not a rendering Fabrewk writes, or the file is not valid text.
-- `ANSWER_INVALID`: The answer file does not have the shape sweep reads, or one of its texts would break the fermento's parts: a line MAESTRO:, AGENT: or the old separator's marker.
-- `POINT_CHANGED`: A point of the answer does not exist in the fermento, changed since it was read, or has no recommendation.
-- `INPUT_UNCOMMITTED`: The fermento's input differs from the committed one, and the sweep's commit would carry your edit.
+- `FERMENTO_MISSING`: The maintainer's fermento.md is not a regular file, or is reached through a link.
+- `SEPARATOR_MISSING`: The fermento has no Maestro heading or no Agent heading, alone on its line outside fenced code blocks.
+- `SEPARATOR_AMBIGUOUS`: The Maestro heading or the Agent heading stands more than once outside fenced code blocks, or the old separator stands more than once.
+- `SEPARATOR_DAMAGED`: The Agent heading stands above the Maestro heading, or the lines around the old separator's marker are not a rendering Fabrewk writes, or the file is not valid text.
+- `ANSWER_INVALID`: The answer file does not have the shape sweep reads, or one of its texts would break the fermento's parts: a Maestro or Agent heading, a line MAESTRO: or AGENT:, or the old separator's marker.
+- `POINT_CHANGED`: An idea of the answer does not stand, as given, exactly once in the fermento's input.
+- `PROPOSAL_UNKNOWN`: No proposal of the record has that identifier.
+- `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
 - `INPUT_CHANGED`: The fermento's input changed while the sweep ran.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
@@ -846,7 +847,7 @@ Refusals
 - `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
-- `PROPOSAL_STALE`: The fermento's point is gone or changed, or another proposal changed the project rules since, or the drafted text does not give the result it predicts.
+- `PROPOSAL_STALE`: Another proposal changed the project rules since, or the drafted text does not give the result it predicts.
 - `ALAMBIQUE_CHANGED`: The alambique, in the working tree, in the index or in the last commit, is not the text the proposal was drafted from.
 - `ALAMBIQUE_UNAPPROVED`: The alambique is not the text a maestro last approved: it changed by hand, or it was never approved.
 - `ALAMBIQUE_MISSING`: There is no ALAMBIQUE.md, or it is not a regular file reached without a link, or it is not valid text.

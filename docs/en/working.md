@@ -15,11 +15,14 @@ in the [command reference](../../crates/fabrewk/doc/reference.en.md).
 - **The formula**, `.brewstillery/FORMULA.md`, is the project's roadmap: the phases, subphases and cuts the
   integrator proposes from the alambique, which a maestro approves. A project has none until its integrator proposes
   one.
-- **A fermento**, `.brewstillery/<alias>/fermento.md`, is each maintainer's own file, with what they want to add,
-  remove or discuss. The maintainer writes under its line `MAESTRO:`; agents answer under its line `AGENT:`, as the
-  maintainer's language writes it (`AGENTE:` in Spanish). Each line stands alone and once outside code blocks, or
-  the sweep stops without writing. A fermento from before 0.3.0, with the separator Fabrewk wrote then, is converted
-  once by its first sweep, its input kept byte for byte.
+- **A fermento**, `.brewstillery/<alias>/fermento.md`, is each maintainer's own file, an extension of the chat, with
+  what they want to add, remove or discuss, numbered or not. The maintainer writes under its heading
+  `## Maestro [input]`; agents answer under its heading `## Agent [output]`, as the maintainer's language writes it
+  (`## Agente [output]` in Spanish). Each heading stands alone and once outside code blocks, or the sweep stops without
+  writing. The fermento never reaches a remote: the domain's ignore file leaves it out of every commit, and a clone
+  gets an empty one at its first sweep. A fermento from before 0.3.0, with the lines `MAESTRO:` and `AGENT:` or the
+  separator Fabrewk wrote then, is converted once by its first sweep, its input kept byte for byte; one a commit held
+  leaves the tree in that sweep's commit, its file kept on disk.
 - **The record**, under `.brewstillery/data/`, holds every event as an immutable file: proposals, authorizations,
   attempts, checks, reviews, acceptances. A person's event is signed with their SSH key. `STATUS.md` and `RULES.md`
   are views generated from it; never edit them.
@@ -59,14 +62,18 @@ as effective or cooperative.
 
 ## The cycle of the alambique
 
-1. A maintainer writes numbered points in their fermento, under the line `MAESTRO:`.
-2. The integrator, an agent, reads them and records its answer with `fabrewk sweep <alias> --answer <file>`: what it
-   recommends for each point and, where there is consensus, the alambique's text it drafts. The answer is written
-   under the line `AGENT:`, in prose: each drafted edit is a pending proposal, shown with what it changes and what
-   approving it does.
+1. A maintainer writes their ideas in their fermento, under the heading `## Maestro [input]`, numbered or not, and
+   need not commit them.
+2. The integrator, an agent, reads them and records its answer with `fabrewk sweep <alias> --answer <file>`: each idea
+   it answers, given as a passage of the maintainer's text, in the order it chooses, what it recommends and, where
+   there is consensus, the text it drafts. The record keeps each idea's digest, never its text. The answer is written
+   under the heading `## Agent [output]`, in prose, and holds only that: each drafted edit is a pending proposal, shown
+   with what it changes and what approving it does. The skills the tools load from outside the project are shown by
+   `fabrewk check` and `fabrewk status` instead.
 3. A maestro reads the proposal in `fabrewk status` and approves it, `fabrewk approve <proposal> --say '<words>'`,
    which applies the edit and commits the alambique alone, or discards it, `fabrewk discard <proposal> --say
-   '<words>'`. A proposal goes stale when its point, the alambique or its text change.
+   '<words>'`. A proposal goes stale when the alambique, the rules or the formula it edits change; whether its idea
+   still stands in the fermento does not matter. The integrator withdraws one that no longer applies in its answer.
 4. An alambique edited by hand is not approved until a maestro approves it as it stands: `fabrewk approve alambique
    --say '<words>'`. While it is not approved, no run starts and no task is accepted (`ALAMBIQUE_UNAPPROVED`).
 

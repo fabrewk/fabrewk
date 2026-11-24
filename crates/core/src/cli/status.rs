@@ -9,7 +9,7 @@ use crate::domain;
 use crate::identity;
 use crate::record::{Event, Replay, StreamKind, stream_kind};
 use crate::view::{self, mode_name};
-use crate::{settings, table};
+use crate::{fermento, settings, table};
 use serde_json::{Value, json};
 
 pub(super) fn run(cx: &Cx, id: Option<&str>) -> Result<Out, Failed> {
@@ -25,7 +25,7 @@ fn text_of<'a>(e: &'a Event, field: &str) -> &'a str {
 
 fn overview(cx: &Cx) -> Result<Out, Failed> {
     let mut doc = json!({
-        "schema": "fabrewk.status/4", "record": "absent", "problems": [], "policy": null, "mode": null, "local": null,
+        "schema": "fabrewk.status/5", "record": "absent", "problems": [], "policy": null, "mode": null, "local": null,
         "formula": null, "stages": [], "waiting": [], "next": [],
     });
     let mut text = String::new();
@@ -68,6 +68,9 @@ fn overview(cx: &Cx) -> Result<Out, Failed> {
     };
     text = text.trim_end().to_owned() + "\n";
     text += &format!("{}\n", cx.t("status.local", &[("evidence", &words(evidence)), ("tmp", &words(tmp))]));
+    // What this machine's tools load from outside the project, never part of a view (formula 1e point 5).
+    doc["skills"] = fermento::installed(&cx.modules, &cx.domain);
+    text += &fermento::skills_text(cx.lang, &doc["skills"]);
     text += &cx.next(&next.iter().map(String::as_str).collect::<Vec<_>>());
     doc["next"] = json!(next);
     Ok(Out::new(doc, text))

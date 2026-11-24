@@ -12,7 +12,7 @@ Muestra la salud del registro, la política vigente y el estado de cada etapa y 
 
 Movimientos que puede causar: ninguno.
 
-Documentos con --json: `fabrewk.status/4`, `fabrewk.subject/4`
+Documentos con --json: `fabrewk.status/5`, `fabrewk.subject/4`
 
 ## `fabrewk config [<key>] [--json]`
 
@@ -44,7 +44,7 @@ Verifica los ajustes, la política, el registro, el dominio, las credenciales y 
 
 Movimientos que puede causar: ninguno.
 
-Documentos con --json: `fabrewk.check/1`
+Documentos con --json: `fabrewk.check/2`
 
 | | Verifica | Códigos | Control |
 | --- | --- | --- | --- |
@@ -53,13 +53,13 @@ Documentos con --json: `fabrewk.check/1`
 | C3 | El registro se reproduce: versiones, resúmenes, forma canónica, cadenas, bifurcaciones, transiciones, firmas, identificadores. | `RECORD_VERSION_UNKNOWN`, `RECORD_BROKEN`, `RECORD_DIGEST_MISMATCH`, `RECORD_NONCANONICAL`, `RECORD_FORK`, `RECORD_TRANSITION_INVALID`, `ATTEMPT_ENDED`, `RECORD_SIGNATURE_INVALID`, `RECORD_ID_COLLISION` | efectivo |
 | C4 | El registro existe y no ha retrocedido: efectivo donde se recorre la historia de Git, cooperativo en un solo equipo. | `RECORD_ABSENT`, `RECORD_ROLLBACK`, `MARK_INVALID` | efectivo |
 | C5 | STATUS.md y RULES.md son lo que da una generación nueva a partir del registro. | `VIEW_STALE` | efectivo |
-| C6 | Cada fermento tiene su línea MAESTRO: y después su línea AGENTE:, cada una una sola vez fuera de bloques de código; o, hasta su primer barrido, el separador que Fabrewk escribía antes de ellas. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | efectivo |
+| C6 | Cada fermento tiene su encabezado Maestro y después su encabezado Agente, cada uno una sola vez fuera de bloques de código; o, hasta su primer barrido, las líneas o el separador que Fabrewk escribía antes de ellos. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | efectivo |
 | C7 | El alambique y la fórmula son los textos que un maestro aprobó por última vez. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | efectivo |
 | C8 | Las entradas del dominio, los alias, su archivo de ignorados y la regla de ignorados del producto. | `DOMAIN_UNKNOWN_ENTRY`, `ALIAS_INVALID`, `GITIGNORE_CHANGED`, `DOMAIN_NOT_IGNORED` | efectivo |
 | C9 | Ningún archivo parece una credencial: una heurística. | `CREDENTIAL_SUSPECTED` | cooperativo |
 | C10 | Los archivos del registro están confirmados donde el modo de publicación los confirma. | `RECORD_UNCOMMITTED` | efectivo |
 | C11 | La carpeta privada da acceso solo a su dueño. | `PRIVATE_FOLDER_PERMISSIONS` | efectivo |
-| C12 | Cada directorio de mantenedor tiene un fermento y está listado en la política. | `MAINTAINER_UNLISTED`, `FERMENTO_MISSING` | efectivo |
+| C12 | Cada directorio de mantenedor está listado en la política, y su fermento, si tiene uno, es un archivo regular. | `MAINTAINER_UNLISTED`, `FERMENTO_MISSING` | efectivo |
 | C13 | Después de la importación, bootstrap/ contiene exactamente los archivos importados, byte por byte, sin enlaces ni directorios vacíos. | `BOOTSTRAP_CHANGED` | efectivo |
 
 ## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json]`
@@ -560,7 +560,7 @@ Rechazos
 
 ## `fabrewk sweep <alias> --answer <file> [--json]`
 
-Registra la respuesta del integrador al fermento de un mantenedor: lo que recomienda y las ediciones que redacta, y escribe la respuesta debajo de la línea AGENTE: del fermento, y convierte una sola vez un fermento que aún tiene el separador anterior.
+Registra la respuesta del integrador al fermento de un mantenedor: lo que recomienda y las ediciones que redacta, y escribe la respuesta debajo del encabezado Agente del fermento, que nunca entra en un commit, y convierte una sola vez un fermento de una forma anterior.
 
 - `<alias>`: El mantenedor, por su alias.
 - `--answer <file>`: El archivo JSON con la respuesta del integrador; su formato va abajo.
@@ -569,7 +569,7 @@ Registra la respuesta del integrador al fermento de un mantenedor: lo que recomi
 
 Movimientos que puede causar: `sweep-recorded` (barrido registrado), `proposal-recorded` (propuesta registrada), `proposal-withdrawn` (propuesta retirada).
 
-Documentos con --json: `fabrewk.swept/2`
+Documentos con --json: `fabrewk.swept/3`
 
 El formato del archivo
 
@@ -579,9 +579,8 @@ El archivo de la respuesta: un objeto con estos campos
     tool: texto
     provider: texto
     model: texto
-  points: una lista, cada elemento un objeto con estos campos
-    number: un número entero, 1 o más
-    digest: dígitos hexadecimales
+  ideas: una lista, cada elemento un objeto con estos campos
+    idea: texto
     recommendation: un objeto con estos campos
       point: texto
       clarify: texto
@@ -598,20 +597,22 @@ El archivo de la respuesta: un objeto con estos campos
         point: texto
         key: texto
       result: dígitos hexadecimales
+  withdraw (opcional): una lista, cada elemento el identificador de una propuesta (p-…)
 
-La unidad de una edición es la apertura (kind opening), una sección (kind section, n), un punto (kind point, n y m), una regla (kind rule, n; un texto null la quita) o el texto completo de la fórmula (kind formula); target es alambique, rules o formula, una edición de rules lleva solo unidades de regla y una de la fórmula su única unidad formula.```
+Cada idea es un pasaje del texto del mantenedor, tal como está y una sola vez en su entrada, numerada o no; las ideas van en el orden en que el integrador las responde, y el registro guarda solo el digest de cada una. withdraw retira propuestas pendientes de ese fermento. La unidad de una edición es la apertura (kind opening), una sección (kind section, n), un punto (kind point, n y m), una regla (kind rule, n; un texto null la quita) o el texto completo de la fórmula (kind formula); target es alambique, rules o formula, una edición de rules lleva solo unidades de regla y una de la fórmula su única unidad formula.```
 
 Rechazos
 
 - `ALIAS_INVALID`: Un nombre que no es un alias válido: minúsculas, dígitos y guiones sueltos, empezando con una letra, de 32 caracteres a lo más, y que no sea un nombre reservado.
 - `MAINTAINER_UNLISTED`: Ese alias no es mantenedor de la política vigente.
-- `FERMENTO_MISSING`: El mantenedor no tiene fermento.md.
-- `SEPARATOR_MISSING`: El fermento no tiene línea MAESTRO: o no tiene línea AGENTE:, sola en su línea fuera de los bloques de código.
-- `SEPARATOR_AMBIGUOUS`: La línea MAESTRO: o la línea AGENTE: está más de una vez fuera de los bloques de código, o el separador anterior está junto con alguna de ellas, o más de una vez.
-- `SEPARATOR_DAMAGED`: La línea AGENTE: está arriba de la línea MAESTRO:, o las líneas alrededor de la marca del separador anterior no son una versión que Fabrewk escribe, o el archivo no es texto válido.
-- `ANSWER_INVALID`: El archivo de la respuesta no tiene la forma que lee sweep, o uno de sus textos rompería las partes del fermento: una línea MAESTRO:, AGENTE: o la marca del separador anterior.
-- `POINT_CHANGED`: Un punto de la respuesta no existe en el fermento, cambió desde que se leyó, o no tiene recomendación.
-- `INPUT_UNCOMMITTED`: La entrada del fermento difiere de la que está en un commit, y el commit del barrido llevaría tu edición.
+- `FERMENTO_MISSING`: El fermento.md del mantenedor no es un archivo regular, o se llega a él por un enlace.
+- `SEPARATOR_MISSING`: El fermento no tiene encabezado Maestro o no tiene encabezado Agente, solo en su línea fuera de los bloques de código.
+- `SEPARATOR_AMBIGUOUS`: El encabezado Maestro o el encabezado Agente está más de una vez fuera de los bloques de código, o el separador anterior está más de una vez.
+- `SEPARATOR_DAMAGED`: El encabezado Agente está arriba del encabezado Maestro, o las líneas alrededor de la marca del separador anterior no son una versión que Fabrewk escribe, o el archivo no es texto válido.
+- `ANSWER_INVALID`: El archivo de la respuesta no tiene la forma que lee sweep, o uno de sus textos rompería las partes del fermento: un encabezado Maestro o Agente, una línea MAESTRO: o AGENTE:, o la marca del separador anterior.
+- `POINT_CHANGED`: Una idea de la respuesta no está, tal como se da, una sola vez en la entrada del fermento.
+- `PROPOSAL_UNKNOWN`: Ninguna propuesta del registro tiene ese identificador.
+- `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
 - `INPUT_CHANGED`: La entrada del fermento cambió mientras corría el barrido.
 - `RECORD_ABSENT`: Aquí no hay registro.
 - `INSTALLATION_INCOMPLETE`: Aquí empezó un apply que no terminó, así que ningún otro comando puede escribir hasta que termine.
@@ -846,7 +847,7 @@ Rechazos
 - `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
-- `PROPOSAL_STALE`: El punto del fermento ya no está o cambió, o otra propuesta cambió las reglas del proyecto desde entonces, o el texto redactado no da el resultado que predice.
+- `PROPOSAL_STALE`: Otra propuesta cambió las reglas del proyecto desde entonces, o el texto redactado no da el resultado que predice.
 - `ALAMBIQUE_CHANGED`: El alambique, en el árbol de trabajo, en el índice o en el último commit, no es el texto del que se redactó la propuesta.
 - `ALAMBIQUE_UNAPPROVED`: El alambique no es el texto que un maestro aprobó por última vez: cambió a mano, o nunca se aprobó.
 - `ALAMBIQUE_MISSING`: No hay ALAMBIQUE.md, o no es un archivo regular al que se llegue sin enlaces, o no es texto válido.

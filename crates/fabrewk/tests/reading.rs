@@ -58,7 +58,7 @@ fn req_cli_3_each_exit_status() {
     assert_eq!(fx.run(&[]).status, 2);
     fs::write(fx.domain.join(".gitignore"), "local/\nmore/\n").unwrap();
     assert_eq!(fx.run(&["check"]).status, 3);
-    fs::write(fx.domain.join(".gitignore"), "local/\n").unwrap();
+    fs::write(fx.domain.join(".gitignore"), fabrewk_core::domain::GITIGNORE).unwrap();
     assert_eq!(fx.run(&["check"]).status, 0);
     // An internal error: the project file that `config` compares with the policy does not read.
     fs::set_permissions(fx.domain.join("settings.toml"), fs::Permissions::from_mode(0o000)).unwrap();
@@ -172,6 +172,10 @@ fn req_run_10_status_shows_what_the_work_areas_hold() {
     assert_eq!(doc["local"], serde_json::json!({"evidence": null, "tmp": null}), "{doc}");
 }
 
+/// What `status` and `check` show of the skills the tools load from outside the project when the home holds none
+/// (formula 1e point 5).
+const SKILLS_NONE: &str = "Skills the tools load from outside the project\n- claude: none\n- codex: none";
+
 #[test]
 fn refusal_record_absent() {
     let fx = Fx::bare("absent", "published");
@@ -180,7 +184,7 @@ fn refusal_record_absent() {
     let local = cli::say("en", "status.local", &[("evidence", &size), ("tmp", &size)]);
     assert_eq!(
         (out.status, out.stdout.trim()),
-        (0, format!("{}\n{local}", cli::say("en", "status.absent", &[])).as_str())
+        (0, format!("{}\n{local}\n{}", cli::say("en", "status.absent", &[]), SKILLS_NONE).as_str())
     );
     assert_eq!(fx.run(&["status", "--json"]).doc()["record"], "absent");
     assert_eq!(refused(&fx, &["check"], "RECORD_ABSENT", 3, "en")["check"], "C4");
@@ -627,8 +631,8 @@ fn holds(v: &Value, pinned: &BTreeMap<&str, BTreeSet<&str>>, at: &str) -> Result
 /// The pinned fields of each document and their types (REQ-CLI-4): a change of fields needs a new `schema`.
 const PINNED: &[(&str, &str)] = &[
     (
-        "fabrewk.check/1",
-        ":object .checks:array .checks[]:object .checks[].check:string .checks[].control:string .errors:number .findings:array .findings[]:object .findings[].check:string .findings[].code:string .findings[].control:string .findings[].detail:string .findings[].next:string .findings[].path:null|string .findings[].reason:string .findings[].run:null|string .findings[].severity:string .schema:string .warnings:number",
+        "fabrewk.check/2",
+        ":object .checks:array .checks[]:object .checks[].check:string .checks[].control:string .errors:number .findings:array .findings[]:object .findings[].check:string .findings[].code:string .findings[].control:string .findings[].detail:string .findings[].next:string .findings[].path:null|string .findings[].reason:string .findings[].run:null|string .findings[].severity:string .schema:string .skills:array .skills[]:object .skills[].listed:bool .skills[].names:array .skills[].names[]:string .skills[].shadows:array .skills[].shadows[]:string .skills[].tool:string .warnings:number",
     ),
     (
         "fabrewk.config/3",
@@ -640,8 +644,8 @@ const PINNED: &[(&str, &str)] = &[
         ":object .refusals:array .refusals[]:object .refusals[].code:string .refusals[].detail:string .refusals[].next:string .refusals[].path:null|string .refusals[].reason:string .refusals[].run:null|string .schema:string",
     ),
     (
-        "fabrewk.status/4",
-        ":object .formula:null|object .formula.approved:null|string .formula.cut:null|object .formula.cut.at:string .formula.cut.id:string .formula.cut.phase:string .formula.cut.reported:bool .formula.cut.title:string .formula.unapproved:null|string .local:object .local.evidence:null|number .local.tmp:null|number .mode:null|string .next:array .next[]:string .policy:null|object .policy.digest:string .policy.pending:bool|null .problems:array .problems[]:object .problems[].code:string .problems[].detail:string .problems[].next:string .problems[].path:null|string .problems[].reason:string .problems[].run:null|string .record:string .schema:string .stages:array .stages[]:object .stages[].goal:string .stages[].id:string .stages[].state:string .stages[].tasks:array .stages[].tasks[]:object .stages[].tasks[].goal:string .stages[].tasks[].id:string .stages[].tasks[].state:string .waiting:array .waiting[]:object .waiting[].detail:string .waiting[].id:string .waiting[].since:string .waiting[].what:string .waiting[].who:string",
+        "fabrewk.status/5",
+        ":object .formula:null|object .formula.approved:null|string .formula.cut:null|object .formula.cut.at:string .formula.cut.id:string .formula.cut.phase:string .formula.cut.reported:bool .formula.cut.title:string .formula.unapproved:null|string .local:object .local.evidence:null|number .local.tmp:null|number .mode:null|string .next:array .next[]:string .policy:null|object .policy.digest:string .policy.pending:bool|null .problems:array .problems[]:object .problems[].code:string .problems[].detail:string .problems[].next:string .problems[].path:null|string .problems[].reason:string .problems[].run:null|string .record:string .schema:string .skills:array .skills[]:object .skills[].listed:bool .skills[].names:array .skills[].names[]:string .skills[].shadows:array .skills[].shadows[]:string .skills[].tool:string .stages:array .stages[]:object .stages[].goal:string .stages[].id:string .stages[].state:string .stages[].tasks:array .stages[].tasks[]:object .stages[].tasks[].goal:string .stages[].tasks[].id:string .stages[].tasks[].state:string .waiting:array .waiting[]:object .waiting[].detail:string .waiting[].id:string .waiting[].since:string .waiting[].what:string .waiting[].who:string",
     ),
     (
         "fabrewk.subject/4",

@@ -195,7 +195,8 @@ pub(super) fn read(
             say("import-personal-invalid", true, Some(&own), e.first().map(Error::detail).as_deref());
         }
         let fermento = format!(".brewstillery/{alias}/fermento.md");
-        if kept(r, fermento.clone(), &mut say).is_some() && fabrewk_core::fermento::open(&domain, alias).is_err() {
+        if kept(r, fermento.clone(), &mut say).is_some() && fabrewk_core::fermento::open(&domain, alias, "en").is_err()
+        {
             say("import-separator", true, Some(&fermento), None);
         }
     }
