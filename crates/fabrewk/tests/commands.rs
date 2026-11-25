@@ -175,11 +175,20 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
         }
         printed.extend(shown(&human).into_iter().map(|c| (c, "human".into())));
     }
-    // A value a terminal does not show as it is (a tab) gives no command to paste, but says why (F1F-1).
+    // A value a terminal does not show as it is (a tab) gives no command to paste, but says why (F1F-1), Git's to sign
+    // with a key at such a path included (F1F-11).
     let key = fx.keys.join("ana.pub").to_str().unwrap().to_owned();
     let args = ["assess", "--alias", "ana", "--key", &key, "--publication", "published", "--purpose", "A\tB"];
     let human = fx.run(&args).stdout;
     assert!(!human.contains("fabrewk apply") && human.contains(&cli::say("en", "assess.cannot-paste", &[])), "{human}");
+    let tabbed = fx.keys.join("a\tb.pub");
+    fs::copy(fx.keys.join("stranger.pub"), &tabbed).unwrap();
+    let args = ["assess", "--alias", "ana", "--key", tabbed.to_str().unwrap(), "--publication", "published"];
+    let human = fx.run(&args).stdout;
+    assert!(
+        !human.contains("git config user.signingkey") && human.contains(&cli::say("en", "assess.unpastable", &[])),
+        "{human}"
+    );
     // What `apply` leaves to commit in a mode that commits no entry file, by hand and as a document.
     for json in [false, true] {
         let (fx, options) = Fx::installable(&format!("commands-paste-apply-{json}"), "own-repository", None);

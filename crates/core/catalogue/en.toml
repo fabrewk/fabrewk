@@ -1332,6 +1332,7 @@ apply = "To apply it, a maestro pastes this in their own terminal, which then as
 cannot-none = "This plan cannot be applied while a reason above blocks it."
 cannot-review = "Review mode is not built yet, so this plan cannot be applied."
 cannot-incomplete = "This plan cannot be applied until it is complete."
+unpastable = "A command here would hold a character a terminal does not show as it is, so it is not printed: the assessment's --json document holds it as it is."
 cannot-paste = "A value of this plan holds a character a terminal does not show as it is, so its apply command would not paste as it is: apply it through the interview in your own terminal, or give apply the same values another way."
 shell-fish = "In fish"
 shell-posix = "In a POSIX shell"

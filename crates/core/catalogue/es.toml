@@ -1156,6 +1156,7 @@ apply = "Para aplicarlo, un maestro pega esto en su propia terminal, que despué
 cannot-none = "Este plan no se puede aplicar mientras una razón de arriba lo impida."
 cannot-review = "El modo de revisión aún no está construido, así que este plan no se puede aplicar."
 cannot-incomplete = "Este plan no se puede aplicar hasta que esté completo."
+unpastable = "Un comando aquí tendría un carácter que una terminal no muestra tal cual, así que no se imprime: el documento --json de la evaluación lo tiene tal cual."
 cannot-paste = "Un valor de este plan tiene un carácter que una terminal no muestra tal cual, así que su comando apply no se pegaría tal cual: aplícalo con la entrevista en tu propia terminal, o dale a apply los mismos valores de otra forma."
 shell-fish = "En fish"
 shell-posix = "En un shell POSIX"

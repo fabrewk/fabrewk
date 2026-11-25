@@ -931,13 +931,15 @@ fn render(lang: &str, plan: &Value, digest: &str, apply: &[Value]) -> String {
     if !list(&plan["next"]).is_empty() {
         out += &format!("\n{}:\n", say(lang, "ui.next-steps", &[]));
     }
-    for n in list(&plan["next"]) {
-        out += &shell_line(lang, &n, &s(&n["text"]));
-    }
-    out += &format!("\n{}\n", t("digest", &[("digest", digest)]));
-    // A command whose values hold a character a terminal does not show as it is would not paste as it is (F1F-1).
+    // A command whose values hold a character a terminal does not show as it is would not paste as it is (F1F-1,
+    // F1F-11): it is not printed, and the document holds it.
     let pastes =
         |c: &&Value| !s(&c["command"]).chars().any(|c| c != '\n' && printable(&c.to_string()) != c.to_string());
+    for n in list(&plan["next"]) {
+        out +=
+            &if pastes(&&n) { shell_line(lang, &n, &s(&n["text"])) } else { format!("  {}\n", t("unpastable", &[])) };
+    }
+    out += &format!("\n{}\n", t("digest", &[("digest", digest)]));
     let why = match s(&plan["verdict"]).as_str() {
         _ if apply.iter().any(|c| !pastes(&c)) => "cannot-paste",
         _ if !apply.is_empty() => "apply",
