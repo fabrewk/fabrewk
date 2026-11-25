@@ -157,10 +157,17 @@ correction.
    the installation, and a one-line prompt that asks an agent to take over the project; no other command. What the
    agent follows while onboarding (the questions, the publication warning, what it never runs) Fabrewk prints to the
    agent, versioned and tested with it.
+5. A proposal is recorded from the chat as from a fermento (alambique 6.8): the integrator gives, instead of an idea's
+   passage, the maestro's words that ask for it, kept in the record with the proposal; the maestro approves it in the
+   chat with the same signed move, and no fermento is written or read for it.
+6. The fermento's answer tells the maintainer, at every sweep, each idea whose proposals are all decided, so that they
+   delete it, while it stands.
 
 Criterion: a test renders every printed command and parses it in sh and fish; the sizes measured; the README shows no
 Fabrewk command but the installation's, and the onboarding instructions Fabrewk prints name only commands that exist and
-leave every person's move to the maestro. 1f's first review pass also confirms F1E-16 and F1E-17 closed (1e).
+leave every person's move to the maestro; a proposal recorded from the chat and approved with no fermento; an idea
+whose proposals are all decided named in the answer as one to delete. 1f's first review pass also confirms F1E-16 and
+F1E-17 closed (1e).
 
 ### 1g. Global and team extensions
 
