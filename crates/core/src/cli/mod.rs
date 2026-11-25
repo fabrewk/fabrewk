@@ -10,6 +10,7 @@ mod apply;
 mod approve;
 mod check;
 mod close;
+mod compact;
 mod config;
 mod decl;
 mod ext;
@@ -23,6 +24,7 @@ mod text;
 mod write;
 
 pub use check::{CHECKS, credentials};
+pub use compact::LAYOUTS as COMPACT_LAYOUTS;
 pub use decl::{
     COMMANDS, Command, EXITS, Options, PROGRAM_FLAGS, Parsed, SCHEMAS, Usage, VALUES, answer_format, file_format, fish,
     flag_key, help, parse, posix, refusals, synopsis, writes,
@@ -285,6 +287,7 @@ pub fn main(args: Vec<OsString>, wired: Wired) -> i32 {
     // `fabrewk <name> …` for a name no core command has is an extension's, with every word after it its own (REQ-EXT-1).
     let extension = ext::called(&args);
     let asked = extension.is_none() && args.iter().any(|a| a == "--json");
+    let compact = extension.is_none() && !asked && args.iter().any(|a| a == "--compact");
     let parsed = decl::parse(args.clone());
     let writes = extension.is_some() || matches!(&parsed, Ok(Parsed::Run { command, .. }) if decl::writes(command));
     std::panic::set_hook(Box::new(move |_| {
@@ -293,6 +296,7 @@ pub fn main(args: Vec<OsString>, wired: Wired) -> i32 {
         std::process::exit(INTERNAL);
     }));
     let json = asked && !matches!(parsed, Ok(Parsed::Help(_)));
+    let compact = compact && !matches!(parsed, Ok(Parsed::Help(_)));
     // The version reads nothing: no record, no Git, no file the person names.
     let out = match (parsed, std::env::current_dir()) {
         (Ok(Parsed::Version { .. }), _) => version(),
@@ -308,7 +312,9 @@ pub fn main(args: Vec<OsString>, wired: Wired) -> i32 {
             if let Ok(Parsed::Run { command, arg, options, .. }) = &mut parsed
                 && command.name == "onboard"
             {
-                asked = Some(onboard(&cx, options));
+                // Inside an agent it asks nothing: it prints what the agent follows (formula 1f point 4).
+                asked =
+                    Some(write::not_an_agent(&cx).map_err(|_| None).and_then(|_| onboard(&cx, options).map_err(Some)));
                 if let (Some(Ok(Some(digest))), Some(apply)) = (&asked, COMMANDS.iter().find(|c| c.name == "apply")) {
                     (*command, *arg) = (apply, Some(digest.clone()));
                 }
@@ -321,7 +327,8 @@ pub fn main(args: Vec<OsString>, wired: Wired) -> i32 {
                 cx.lang = options.answers.get("lang").map_or(cx.lang, |l| catalogue(&l.to_ascii_lowercase()));
             }
             let result = match (parsed, extension, asked) {
-                (_, _, Some(Err(errors))) => Err(Failed::Refused(errors)),
+                (_, _, Some(Err(None))) => Ok(guide(&cx)),
+                (_, _, Some(Err(Some(errors)))) => Err(Failed::Refused(errors)),
                 (_, _, Some(Ok(None))) => Ok(Out::new(Value::Null, String::new())),
                 (_, Some(name), _) => ext::run(&cx, &name, &args[1..]),
                 (parsed, None, _) => match parsed {
@@ -358,8 +365,11 @@ pub fn main(args: Vec<OsString>, wired: Wired) -> i32 {
         }
     };
     let text = if json { crate::record::encode(&out.doc).map(String::from_utf8).and_then(Result::ok) } else { None };
-    let text = text.unwrap_or_else(|| text::printable(&out.text));
-    let _ = if out.error && !json {
+    // The compact form for agents, for a document that has a layout (formula 1f point 2).
+    let short = compact.then(|| compact::render(&out.doc)).flatten();
+    let machine = json || short.is_some();
+    let text = text.or(short).unwrap_or_else(|| text::printable(&out.text));
+    let _ = if out.error && !machine {
         std::io::stderr().write_all(text.as_bytes())
     } else {
         std::io::stdout().write_all(text.as_bytes())
@@ -376,11 +386,26 @@ fn assess(cx: &Cx, command: &'static Command, options: &Options) -> Result<Out, 
     Ok(Out::new(doc, text))
 }
 
-/// `onboard` (REQ-INS-4, D-097 point 8): refused inside an agent, and where no terminal can be opened; it opens the
-/// terminal itself, since standard input is the script when the script is piped into `sh`. The installer's interview
+/// What an agent follows to onboard a repository (alambique 6.45; formula 1f point 4), which `onboard` prints inside
+/// one: the questions, the publication warning, the assessment, and the moves it leaves to the person; each step's
+/// command is its `run` field.
+fn guide(cx: &Cx) -> Out {
+    let mut text = format!("{}\n\n", cx.t("guide.title", &[("version", crate::VERSION)]));
+    for step in ["ask", "warn", "assess", "apply", "never"] {
+        text += &format!("{}\n", cx.t(&format!("guide.{step}.text"), &[]));
+        text += &get(cx.lang, &format!("guide.{step}.run")).map_or(String::new(), |r| format!("    {r}\n"));
+        if step == "warn" {
+            text += &format!("\n{}\n\n{}", cx.t("warning.title", &[]), cx.t("warning.text", &[]));
+        }
+        text += "\n";
+    }
+    Out::new(Value::Null, text)
+}
+
+/// `onboard` (REQ-INS-4, D-097 point 8), outside an agent (inside one, `main` prints the [`guide`]): refused where no
+/// terminal can be opened; it opens the terminal itself, since standard input is the script when the script is piped into `sh`. The installer's interview
 /// then fills `options` and gives the plan's digest on the person's yes.
 fn onboard(cx: &Cx, options: &mut Options) -> Result<Option<String>, Vec<Error>> {
-    write::not_an_agent(cx).map_err(|e| vec![e])?;
     let path = Path::new("/dev/tty");
     let tty = std::fs::OpenOptions::new().read(true).write(true).open(path);
     let why = "/dev/tty cannot be opened: there is no controlling terminal";

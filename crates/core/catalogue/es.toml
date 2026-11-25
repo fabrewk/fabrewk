@@ -22,6 +22,7 @@ argument = "El comando necesita su argumento {word}."
 needed = "El comando necesita la opción {word}."
 stage = "El identificador {word} es de una etapa; este comando acepta el de una tarea."
 task = "El identificador {word} es de una tarea; este comando acepta el de una etapa."
+formats = "Las opciones --json y {word} dan dos formas de la misma salida; da una de ellas."
 next = "Consulta qué acepta el comando:"
 choice = "El valor dado no es uno de los que acepta esta opción ({word})."
 tool = "No hay una herramienta integrada con ese nombre ({word})."
@@ -43,11 +44,13 @@ argument = "Argumento"
 refusals = "Rechazos"
 command-word = "comando"
 format = "El formato del archivo"
+words = "Tus palabras"
 
 [flag]
 help = "Muestra esta ayuda."
 version = "Muestra la versión de Fabrewk."
 json = "Da la salida como un solo documento JSON con un campo schema."
+compact = "Da la salida en la forma compacta para agentes: el schema del documento, luego una línea por entrada, su etiqueta y sus campos separados por tabuladores, como los lista la referencia."
 say = "Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden. Un agente las da solo para llevar el movimiento de una persona: las que esa persona dijo en el chat o en el fermento, tal cual; el agente SSH lo firma entonces, una vez que la persona confirma el uso de su llave."
 say-lang = "La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction."
 widen = "Nombra una ampliación de autoridad que hace este movimiento, por su ruta de clave; una vez por cada una."
@@ -83,36 +86,43 @@ summary = "Evalúa este repositorio sin escribir nada: el dictamen con sus razon
 [command.apply]
 summary = "Un maestro aplica el plan que imprimió assess, con las mismas opciones y sus propias palabras."
 arg = "El digest del plan que imprimió assess."
+words = "Dicen por qué traes Fabrewk a este repositorio como lo muestra el plan. El registro las guarda tal cual, firmadas con tu llave, con la instalación y la primera adopción de la política: tu primera decisión en el proyecto."
 
 [command.onboard]
-summary = "Hace en la terminal las preguntas de la instalación, muestra el plan y lo aplica con el sí explícito de la persona y sus propias palabras."
+summary = "Hace en la terminal las preguntas de la instalación, muestra el plan y lo aplica con el sí explícito de la persona y sus propias palabras; dentro de un agente, imprime en cambio lo que el agente sigue para incorporar el repositorio."
 
 [command.adopt]
 summary = "Un maestro adopta el archivo del proyecto como la política vigente, nombrando cada ampliación que hace."
+words = "Dicen por qué adoptas el archivo del proyecto como la política vigente, y por qué cada ampliación que nombras. El registro las guarda tal cual, firmadas con tu llave, con la adopción; cada comando posterior lee la política que adoptaste."
 
 [command.propose]
-summary = "Propone una etapa y sus tareas, o tareas para una etapa del registro, desde un archivo JSON; no autoriza nada."
-arg = "El archivo JSON que describe la etapa y sus tareas; su formato va abajo."
+summary = "Propone una etapa y sus tareas, o tareas para una etapa del registro, o una edición que un maestro pidió en el chat, desde un archivo JSON; no autoriza nada."
+arg = "El archivo JSON que describe la etapa y sus tareas, o la edición pedida en el chat; sus formatos van abajo."
 
 [command.authorize]
 summary = "Un maestro, o un agente dentro de la fórmula aprobada, autoriza una tarea, o una etapa y sus tareas, tal como status las mostró; solo un maestro nombra una ampliación."
 arg = "La tarea o la etapa, por su identificador (t-… o s-…)."
+words = "Dicen por qué autorizas la tarea o la etapa tal como status la mostró. El registro las guarda tal cual, firmadas con tu llave, con la autorización, y nombra cada ampliación que haces. Un agente dentro de la fórmula aprobada autoriza sin ellas."
 
 [command.accept]
 summary = "Un maestro, o un agente dentro de la fórmula aprobada una vez verificada la tarea, acepta el candidato de una tarea tal como lo mostró status, y Fabrewk lo integra en la rama del registro."
 arg = "La tarea, por su identificador (t-…)."
+words = "Dicen por qué aceptas el candidato de la tarea tal como status lo mostró. El registro las guarda tal cual, firmadas con tu llave, con la aceptación, y Fabrewk integra el candidato. Un agente dentro de la fórmula aprobada acepta sin ellas una tarea verificada."
 
 [command.reject]
 summary = "Un maestro rechaza una tarea y dice por qué, o un agente dentro de la fórmula aprobada la rechaza."
 arg = "La tarea, por su identificador (t-…)."
+words = "Dicen por qué rechazas la tarea: qué está mal, para que quien la corrija lo sepa. El registro las guarda tal cual, firmadas con tu llave, con el rechazo."
 
 [command.run]
 summary = "Un maestro, o un agente dentro de la fórmula aprobada, inicia la ejecución confinada de una tarea autorizada, o de la siguiente de una etapa, o termina la integración de una tarea aceptada."
 arg = "La tarea o la etapa, por su identificador (t-… o s-…)."
+words = "Dicen por qué inicias la ejecución de una tarea autorizada, o terminas la integración de una aceptada. El registro las guarda tal cual, firmadas con tu llave. Un agente dentro de la fórmula aprobada ejecuta sin ellas."
 
 [command.close]
 summary = "Un maestro, o un agente dentro de la fórmula aprobada, cierra una etapa autorizada cuando todas sus tareas terminaron, cada fermento se barrió después de la última, el alambique es el aprobado por última vez y el registro está confirmado."
 arg = "La etapa, por su identificador (s-…)."
+words = "Dicen por qué cierras la etapa. El registro las guarda tal cual, firmadas con tu llave, con el cierre. Un agente dentro de la fórmula aprobada cierra sin ellas."
 
 [words]
 example = "Estoy de acuerdo."
@@ -124,6 +134,7 @@ tasks = "tasks: una lista de una tarea o más, cada una un objeto con estos camp
 name = "un nombre para la tarea, que una tarea posterior del archivo puede dar entre sus dependencias"
 optional = "(opcional)"
 answer = "El archivo de la respuesta: un objeto con estos campos"
+chat = "El archivo de una edición pedida en el chat, en cambio: un objeto con estos campos; asked lleva el alias del mantenedor que la pidió, sus palabras tal como las dijo, que el registro guarda con la propuesta, y la etiqueta de idioma de esas palabras; edit se redacta como en la respuesta de un barrido"
 answer-note = "Cada idea es un pasaje del texto del mantenedor, tal como está y una sola vez en su entrada, numerada o no; las ideas van en el orden en que el integrador las responde, y el registro guarda solo el digest de cada una. withdraw retira propuestas pendientes de ese fermento. La unidad de una edición es la apertura (kind opening), una sección (kind section, n), un punto (kind point, n y m), una regla (kind rule, n; un texto null la quita) o el texto completo de la fórmula (kind formula); target es alambique, rules o formula, una edición de rules lleva solo unidades de regla y una de la fórmula su única unidad formula."
 
 [type]
@@ -151,6 +162,7 @@ stage = "Se propuso la etapa {id}: {goal}"
 added = "Se agregó a la etapa {id}: {goal}"
 task = "Se propuso la tarea {id}: {goal}"
 grants = "Nada queda autorizado: un maestro lee cada una y decide."
+asked = "Se registró la propuesta {id} para {target}, pedida por {alias} en el chat; no se leyó ni se escribió ningún fermento. Un maestro la aprueba o la descarta en el chat, con sus palabras y su firma."
 
 [bind]
 title = "Lo que ata una autorización, tal como lo guarda el registro:"
@@ -233,6 +245,7 @@ left = "Quedaron sin confirmar en el árbol de trabajo del producto, para que lo
 title = "fabrewk: referencia de comandos"
 intro = "Generada desde la declaración de comandos; lista exactamente los comandos que existen."
 moves = "Movimientos que puede causar:"
+compact = "Forma compacta (--compact), con la etiqueta y los campos de cada línea:"
 none = "ninguno."
 documents = "Documentos con --json:"
 verifies = "Verifica"
@@ -865,10 +878,12 @@ arg = "El mantenedor, por su alias."
 [command.discard]
 summary = "Un maestro descarta una propuesta pendiente, diciendo por qué."
 arg = "La propuesta, por su identificador (p-…)."
+words = "Dicen por qué descartas la propuesta. El registro las guarda tal cual, firmadas con tu llave, con el descarte; el siguiente barrido ya no la muestra."
 
 [command.approve]
 summary = "Un maestro aprueba una propuesta, que aplica su edición y hace commit del alambique o de la fórmula solos, o aprueba el alambique o la fórmula como están, diciendo por qué."
 arg = "Una propuesta, por su identificador (p-…), o la palabra alambique o formula."
+words = "Dicen por qué apruebas la propuesta, el alambique o la fórmula. El registro las guarda tal cual, firmadas con tu llave, como la decisión que hizo de ese texto el vigente."
 
 [command.import]
 summary = "Registra como primera aprobación de la fórmula el commit firmado de un maestro que cambia solo FORMULA.md, una vez que Git lo verifica contra la llave de un maestro de la política vigente; no pide palabras ni hace una firma nueva."
@@ -881,6 +896,7 @@ arg = "El corte, por el identificador que da su título en FORMULA.md (como 1a).
 [command.audit]
 summary = "Un maestro acepta el corte que el integrador reportó terminado, lo rechaza o pide cambios, diciendo por qué; un corte se abre solo cuando el anterior está aceptado."
 arg = "El corte, por el identificador que da su título en FORMULA.md (como 1a)."
+words = "Dicen por qué aceptas el corte, lo rechazas o pides cambios y, si pides cambios, qué cambiar. El registro las guarda tal cual, firmadas con tu llave, con tu veredicto; el integrador trabaja a partir de ellas."
 
 [import]
 done = "Se importó la primera aprobación de la fórmula: el commit {commit}, firmado por el maestro {alias}; la fórmula aprobada es {digest}."
@@ -923,6 +939,7 @@ point = "{number}. {point}"
 destination = "Destino: {destination}"
 proposals = "Propuestas para un maestro"
 changes = "Lo que cambia:"
+delete = "Todas las propuestas de esta idea están decididas: bórrala de tu entrada."
 decide = "Para aprobarla, un maestro corre el primero de estos comandos; para descartarla, el segundo. Cada uno le pide sus palabras."
 key = "La clave de estado del punto {point} pasa a {key}."
 skills = "Skills que las herramientas cargan desde fuera del proyecto"
@@ -1134,13 +1151,12 @@ incomplete = "El plan está incompleto: aplicarlo necesita {names}."
 effects = "Efectos secundarios de los ajustes de otras herramientas, por archivo y clave, nunca con sus valores"
 files = "Lo que escribe el plan"
 digest = "El digest del plan: {digest}"
-apply = "Para aplicarlo, un maestro ejecuta esto en su propia terminal, con sus propias palabras:"
+apply = "Para aplicarlo, un maestro pega esto en su propia terminal, que después le pide sus propias palabras:"
 cannot-none = "Este plan no se puede aplicar mientras una razón de arriba lo impida."
 cannot-review = "El modo de revisión aún no está construido, así que este plan no se puede aplicar."
 cannot-incomplete = "Este plan no se puede aplicar hasta que esté completo."
 shell-fish = "En fish"
 shell-posix = "En un shell POSIX"
-words = "tus palabras"
 import = "La apertura y las entradas de bootstrap/decisions.md que se registrarán en el flujo bootstrap"
 import-opening = "La apertura del archivo, antes de la primera entrada"
 import-files = "Archivos de bootstrap/ que se importarán y quedarán de solo lectura"
@@ -1261,3 +1277,24 @@ confirm = "¿Quieres aplicar este plan? Escribe sí o si para continuar; cualqui
 yes = "sí si"
 words = "Tus propias palabras para registrar con esta decisión (déjalo en blanco para no aplicar nada):"
 stopped = "No se aplicó nada."
+
+[guide]
+title = "Incorporar este repositorio a Fabrewk {version}: lo que tú, el agente, sigues"
+
+[guide.ask]
+text = "1. Pregúntale a la persona en el chat, en su idioma, una pregunta a la vez: la etiqueta de idioma (en o es-MX) de la documentación canónica del proyecto y de tus interacciones con ella; el modo (adopt; review aún no se puede aplicar); dónde queda .brewstillery/ (published, con el producto; own-repository; o unpublished); su alias como primer maestro (minúsculas, dígitos y guiones); la ruta del archivo con su llave pública de OpenSSH, la que Git usa para firmar; y las herramientas que declara (claude, codex o ninguna). Si falta .brewstillery/ALAMBIQUE.md, pregunta también qué debe lograr el proyecto, para quién y qué deja fuera. Pasa cada respuesta tal cual, incluso una vacía; no redactes nada ni agregues ideas tuyas."
+
+[guide.warn]
+text = "2. Antes de que elija dónde queda .brewstillery/, dale esta advertencia, en su idioma:"
+
+[guide.assess]
+text = "3. En la raíz del repositorio, evalúalo con sus respuestas, cada una como el valor de su opción (--lang, --mode, --publication, --alias, --key, --tool una vez por herramienta, y --purpose, --audience y --excluded solo si no hay alambique), entrecomilladas para tu shell. La evaluación no escribe nada. Sus opciones:"
+run = "fabrewk assess --help"
+
+[guide.apply]
+text = "4. Muéstrale el dictamen y el plan completo, el primer alambique incluido, y el comando apply que imprimió. Para aplicar el plan, la persona pega ese comando en su propia terminal, que después le pide sus propias palabras; o corre ahí la entrevista, que vuelve a preguntar todo:"
+run = "fabrewk onboard"
+
+[guide.never]
+text = "5. Nunca aplicas el plan, nunca corres la entrevista por ella y nunca escribes ni sugieres sus palabras: la instalación es su movimiento, hecho en su propia terminal con su propia llave. Una vez aplicado, empieza por el registro:"
+run = "fabrewk status"

@@ -5,10 +5,10 @@ _fabrewk() {
         _fabrewk_words='status config check assess apply onboard adopt propose authorize accept reject run sweep import cut audit discard approve close --help --version'
     else
         case $_fabrewk_command in
-        status) _fabrewk_words='--json --help' ;;
-        config) _fabrewk_words='--json --help project.name languages.canonicalDocumentationLanguage languages.documentationLanguages languages.codeLanguage languages.evidenceLanguage languages.delegationLanguage languages.agentInteraction languages.interfaceLanguage maintainer.alias environment.shell limits.rounds limits.dispatches limits.minutes limits.freeDiskMegabytes review.differentProvider gate.protectedPaths gate.protectedNames git.signOff' ;;
-        check) _fabrewk_words='--json --help' ;;
-        assess) _fabrewk_words='--mode --publication --alias --key --tool --lang --purpose --audience --excluded --json --help' ;;
+        status) _fabrewk_words='--json --compact --help' ;;
+        config) _fabrewk_words='--json --compact --help project.name languages.canonicalDocumentationLanguage languages.documentationLanguages languages.codeLanguage languages.evidenceLanguage languages.delegationLanguage languages.agentInteraction languages.interfaceLanguage maintainer.alias environment.shell limits.rounds limits.dispatches limits.minutes limits.freeDiskMegabytes review.differentProvider gate.protectedPaths gate.protectedNames git.signOff' ;;
+        check) _fabrewk_words='--json --compact --help' ;;
+        assess) _fabrewk_words='--mode --publication --alias --key --tool --lang --purpose --audience --excluded --json --compact --help' ;;
         apply) _fabrewk_words='--mode --publication --alias --key --tool --lang --purpose --audience --excluded --say --say-lang --json --help' ;;
         onboard) _fabrewk_words='--help' ;;
         adopt) _fabrewk_words='--say --say-lang --widen --json --help' ;;

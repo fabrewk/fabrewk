@@ -74,6 +74,8 @@ as effective or cooperative.
    which applies the edit and commits the alambique alone, or discards it, `fabrewk discard <proposal> --say
    '<words>'`. A proposal goes stale when the alambique, the rules or the formula it edits change; whether its idea
    still stands in the fermento does not matter. The integrator withdraws one that no longer applies in its answer.
+   At every sweep, the answer tells the maintainer each idea a maestro decided a proposal of, with none left pending,
+   so that they delete it from their input while it stands.
 4. An alambique edited by hand is not approved until a maestro approves it as it stands: `fabrewk approve alambique
    --say '<words>'`. While it is not approved, no run starts and no task is accepted (`ALAMBIQUE_UNAPPROVED`).
 
@@ -147,6 +149,10 @@ as effective or cooperative.
    cannot see it: a key held without one signs without asking. The window names the key, not what is signed, so
    confirm only a move you just asked for. A process of the same user can change the SSH agent's settings; a hardware
    key's touch it cannot.
+6. What the maestro asks for in the chat, to settle a controversy or get a result at once, does not go through the
+   fermento: the integrator records the proposal with `fabrewk propose <file>`, the file holding the maestro's alias,
+   their words as said, which the record keeps with the proposal, and the drafted edit; no fermento is read or
+   written. The maestro approves or discards it in the chat with the same signed move.
 
 ## The cycle of a task
 
@@ -183,7 +189,9 @@ never in a project Fabrewk serves. C13 verifies: "After the import, bootstrap/ c
 byte for byte, with no links or empty directories." Differences are reported as `BOOTSTRAP_CHANGED`.
 
 Every built-in command but `onboard` takes `--json`, which prints one document with a `schema` field, for agents and
-scripts. Every built-in command takes `--help`, which prints text. [The commands](commands.md) lists them all.
+scripts. The reading commands, `status`, `config`, `check` and `assess`, also take `--compact`, the agents' shorter form: the
+schema on the first line, then a line per entry, its tag and its fields in a fixed order separated by tabs, as the
+command reference lists them. Every built-in command takes `--help`, which prints text. [The commands](commands.md) lists them all.
 
 ## Extensions
 

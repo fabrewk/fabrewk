@@ -25,6 +25,7 @@ argument = "The command needs its argument {word}."
 needed = "The command needs the option {word}."
 stage = "The identifier {word} is a stage's; this command takes a task's."
 task = "The identifier {word} is a task's; this command takes a stage's."
+formats = "The options --json and {word} give two forms of the same output; give one of them."
 next = "See what the command takes:"
 choice = "The value given is not one this option takes ({word})."
 tool = "There is no built-in tool by that name ({word})."
@@ -48,12 +49,14 @@ argument = "Argument"
 refusals = "Refusals"
 command-word = "command"
 format = "The file's format"
+words = "Your words"
 
 [flag]
 about = "What each option does"
 help = "Shows this help."
 version = "Shows Fabrewk's version."
 json = "Gives the output as one JSON document with a schema field."
+compact = "Gives the output in the compact form for agents: the document's schema, then a line for each entry, its tag and its fields separated by tabs, as the reference lists them."
 say = "Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key."
 say-lang = "The language tag of your words; by default, your languages.agentInteraction."
 widen = "Names a widening of authority this move makes, by its key path; give it once for each."
@@ -94,44 +97,51 @@ summary = "Assesses this repository, writing nothing: the verdict with its reaso
 about = "The command that applies a plan assess printed"
 summary = "A maestro applies the plan assess printed, with the same options and their own words."
 arg = "The digest of the plan assess printed."
+words = "They say why you bring Fabrewk into this repository as the plan shows it. The record keeps them verbatim, signed with your key, with the installation and the first adoption of the policy: your first decision in the project."
 
 [command.onboard]
 about = "The guided interview of the installation"
-summary = "Asks the installation's questions on the terminal, shows the plan, and applies it on the person's explicit yes and their own words."
+summary = "Asks the installation's questions on the terminal, shows the plan, and applies it on the person's explicit yes and their own words; inside an agent, it prints what the agent follows to onboard the repository instead."
 
 [command.adopt]
 about = "The command that adopts the project file as the policy in force"
 summary = "A maestro adopts the project file as the policy in force, naming every widening it makes."
+words = "They say why you adopt the project file as the policy in force, and why each widening you name. The record keeps them verbatim, signed with your key, with the adoption; every later command reads the policy you adopted."
 
 [command.propose]
 about = "The command that proposes a stage and its tasks"
-summary = "Proposes a stage and its tasks, or tasks for a stage of the record, from a JSON file; it authorizes nothing."
-arg = "The JSON file that describes the stage and its tasks; its format is below."
+summary = "Proposes a stage and its tasks, or tasks for a stage of the record, or an edit a maestro asked for in the chat, from a JSON file; it authorizes nothing."
+arg = "The JSON file that describes the stage and its tasks, or the edit asked in the chat; its formats are below."
 
 [command.authorize]
 about = "The command that authorizes a task or a stage"
 summary = "A maestro, or an agent inside the approved formula, authorizes a task, or a stage and its tasks, as status showed it; only a maestro names a widening."
 arg = "The task or the stage, by its identifier (t-… or s-…)."
+words = "They say why you authorize the task or the stage as status showed it. The record keeps them verbatim, signed with your key, with the authorization, and names each widening you make. An agent inside the approved formula authorizes with none."
 
 [command.accept]
 about = "The command that accepts a task and integrates it"
 summary = "A maestro, or an agent inside the approved formula once the task is verified, accepts a task's candidate as status showed it, and Fabrewk integrates it into the record branch."
 arg = "The task, by its identifier (t-…)."
+words = "They say why you accept the task's candidate as status showed it. The record keeps them verbatim, signed with your key, with the acceptance, and Fabrewk integrates the candidate. An agent inside the approved formula accepts a verified task with none."
 
 [command.reject]
 about = "The command that rejects a task"
 summary = "A maestro rejects a task, saying why, or an agent inside the approved formula rejects it."
 arg = "The task, by its identifier (t-…)."
+words = "They say why you reject the task: what is wrong, so that whoever corrects it knows. The record keeps them verbatim, signed with your key, with the rejection."
 
 [command.run]
 about = "The command that starts a task's run"
 summary = "A maestro, or an agent inside the approved formula, starts the confined run of an authorized task, or of a stage's next one, or finishes the integration of an accepted task."
 arg = "The task or the stage, by its identifier (t-… or s-…)."
+words = "They say why you start the run of an authorized task, or finish the integration of an accepted one. The record keeps them verbatim, signed with your key. An agent inside the approved formula runs with none."
 
 [command.close]
 about = "The command that closes a stage"
 summary = "A maestro, or an agent inside the approved formula, closes an authorized stage once every task has ended, every fermento was swept after the last of them, the alambique is as last approved and the record is committed."
 arg = "The stage, by its identifier (s-…)."
+words = "They say why you close the stage. The record keeps them verbatim, signed with your key, with the closing. An agent inside the approved formula closes with none."
 
 [words]
 about = "The example of words that help prints; given as --say, it is refused (WORDS_COPIED)"
@@ -145,6 +155,7 @@ tasks = "tasks: a list of one task or more, each an object with these fields"
 name = "a name for the task, which a later task of the file may give among its dependencies"
 optional = "(optional)"
 answer = "The answer file: an object with these fields"
+chat = "The file of an edit asked in the chat, instead: an object with these fields; asked holds the alias of the maintainer who asked for it, their words as given, which the record keeps with the proposal, and the words' language tag; edit is drafted as in a sweep's answer"
 answer-note = "Each idea is a passage of the maintainer's text, as it stands and once in their input, numbered or not; the ideas go in the order the integrator answers them, and the record keeps only each one's digest. withdraw withdraws pending proposals of that fermento. An edit's unit is the opening (kind opening), a section (kind section, n), a point (kind point, n and m), a rule (kind rule, n; a text of null removes it) or the formula's whole text (kind formula); target is alambique, rules or formula, a rules edit holds rule units only and a formula edit its one formula unit."
 
 [type]
@@ -175,6 +186,7 @@ stage = "Proposed the stage {id}: {goal}"
 added = "Added to the stage {id}: {goal}"
 task = "Proposed the task {id}: {goal}"
 grants = "Nothing is authorized: a maestro reads each one and decides."
+asked = "Recorded the proposal {id} for {target}, asked by {alias} in the chat; no fermento was read or written. A maestro approves or discards it in the chat, with their words and their signature."
 
 [bind]
 about = "What status shows that an authorization binds, and the digest that authorize takes with --seen (REQ-GATE-7)"
@@ -269,6 +281,7 @@ intro = "Generated from the declaration of commands; it lists exactly the comman
 moves = "Moves it may cause:"
 none = "none."
 documents = "Documents with --json:"
+compact = "Compact form (--compact), each line's tag and fields:"
 verifies = "Verifies"
 codes = "Codes"
 control = "Control"
@@ -998,11 +1011,13 @@ arg = "The maintainer, by alias."
 about = "The command that discards a proposal"
 summary = "A maestro discards a pending proposal, saying why."
 arg = "The proposal, by its identifier (p-…)."
+words = "They say why you discard the proposal. The record keeps them verbatim, signed with your key, with the discard; the next sweep no longer shows the proposal."
 
 [command.approve]
 about = "The command that approves a proposal or the alambique's direct edit"
 summary = "A maestro approves a proposal, which applies its edit and commits the alambique or the formula alone, or approves the alambique or the formula as it stands, saying why."
 arg = "A proposal, by its identifier (p-…), or the word alambique or formula."
+words = "They say why you approve the proposal, the alambique or the formula. The record keeps them verbatim, signed with your key, as the decision that made that text the one in force."
 
 [command.import]
 about = "The command that imports the formula's approval made by a signed commit"
@@ -1018,6 +1033,7 @@ arg = "The cut, by the identifier its heading gives in FORMULA.md (as 1a)."
 about = "The command that records the maestro's audit of a cut"
 summary = "A maestro accepts the cut the integrator reported done, rejects it or asks for changes, saying why; a cut opens only once the previous one is accepted."
 arg = "The cut, by the identifier its heading gives in FORMULA.md (as 1a)."
+words = "They say why you accept the cut, reject it or ask for changes, and, for changes, what to change. The record keeps them verbatim, signed with your key, with your verdict; the integrator works from them."
 
 [import]
 about = "What import reports"
@@ -1067,6 +1083,7 @@ point = "{number}. {point}"
 destination = "Destination: {destination}"
 proposals = "Proposals for a maestro"
 changes = "What it changes:"
+delete = "Every proposal of this idea is decided: delete it from your input."
 decide = "To approve it, a maestro runs the first of these commands; to discard it, the second. Each asks for their words."
 key = "The status key of point {point} becomes {key}."
 skills = "Skills the tools load from outside the project"
@@ -1310,13 +1327,12 @@ incomplete = "The plan is incomplete: applying it needs {names}."
 effects = "Side effects of other tools' settings, by file and key, never with their values"
 files = "What the plan writes"
 digest = "The plan's digest: {digest}"
-apply = "To apply it, a maestro runs this in their own terminal, with their own words:"
+apply = "To apply it, a maestro pastes this in their own terminal, which then asks for their own words:"
 cannot-none = "This plan cannot be applied while a reason above blocks it."
 cannot-review = "Review mode is not built yet, so this plan cannot be applied."
 cannot-incomplete = "This plan cannot be applied until it is complete."
 shell-fish = "In fish"
 shell-posix = "In a POSIX shell"
-words = "your words"
 import = "The opening and entries of bootstrap/decisions.md to record in the bootstrap stream"
 import-opening = "The file's opening, before the first entry"
 import-files = "Files in bootstrap/ to import and keep read-only"
@@ -1441,3 +1457,30 @@ confirm = "Apply this plan? Type yes to continue; anything else stops without ap
 yes = "yes"
 words = "Your own words to record with this decision (leave blank to apply nothing):"
 stopped = "Nothing was applied."
+
+[guide]
+about = "What an agent follows to onboard a repository, which onboard prints inside an agent (formula 1f point 4); a step's command is its run field"
+title = "Onboarding this repository with Fabrewk {version}: what you, the agent, follow"
+
+[guide.ask]
+about = "The questions the agent asks the person in the chat"
+text = "1. Ask the person in the chat, in their language, one question at a time: the language tag (en or es-MX) of the project's canonical documentation and of your interactions with them; the mode (adopt; review cannot be applied yet); where .brewstillery/ is kept (published with the product, own-repository, or unpublished); their alias as the first maestro (lowercase letters, digits and hyphens); the path of the file that holds their OpenSSH public key, the one Git signs with; and the tools to declare (claude, codex, or none). If .brewstillery/ALAMBIQUE.md is absent, also ask what the project must achieve, for whom, and what it leaves out. Pass every answer exactly as given, an empty one included; draft nothing and add no idea of your own."
+
+[guide.warn]
+about = "The publication warning the agent gives before the person chooses"
+text = "2. Before they choose where .brewstillery/ is kept, give them this warning, in their language:"
+
+[guide.assess]
+about = "How the agent assesses the repository with the answers"
+text = "3. At the repository's root, assess it with their answers, each the value of its option (--lang, --mode, --publication, --alias, --key, --tool once for each tool, and --purpose, --audience and --excluded only when there is no alambique), quoted for your shell. The assessment writes nothing. Its options:"
+run = "fabrewk assess --help"
+
+[guide.apply]
+about = "What the agent shows, and how the person applies the plan"
+text = "4. Show them the verdict and the whole plan, the first alambique included, and the apply command it printed. To apply the plan, they paste that command in their own terminal, which then asks for their own words; or they run the interview there instead, which asks everything again:"
+run = "fabrewk onboard"
+
+[guide.never]
+about = "What the agent never runs, and where it starts once the plan is applied"
+text = "5. You never apply the plan, never run the interview for them, and never write or suggest their words: the installation is their move, made in their own terminal with their own key. Once it is applied, start from the record:"
+run = "fabrewk status"

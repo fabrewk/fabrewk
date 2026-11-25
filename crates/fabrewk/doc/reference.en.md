@@ -2,29 +2,64 @@
 
 Generated from the declaration of commands; it lists exactly the commands that exist.
 
-## `fabrewk status [<id>] [--json]`
+## `fabrewk status [<id>] [--json] [--compact]`
 
 Shows the record's health, the policy in force and the state of each stage and task.
 
 - `<id>`: A stage or a task, by its identifier (s-… or t-…): shows it with its events.
 - `--json`: Gives the output as one JSON document with a schema field.
+- `--compact`: Gives the output in the compact form for agents: the document's schema, then a line for each entry, its tag and its fields separated by tabs, as the reference lists them.
 - `--help`: Shows this help.
 
 Moves it may cause: none.
 
 Documents with --json: `fabrewk.status/5`, `fabrewk.subject/4`
 
-## `fabrewk config [<key>] [--json]`
+Compact form (--compact), each line's tag and fields:
+
+- `fabrewk.status/5` `record`: record mode
+- `fabrewk.status/5` `problem`: code path detail run
+- `fabrewk.status/5` `policy`: digest pending
+- `fabrewk.status/5` `formula`: approved unapproved
+- `fabrewk.status/5` `cut`: id reported at audit/verdict
+- `fabrewk.status/5` `stage`: id state tasks/*/id
+- `fabrewk.status/5` `task`: id state
+- `fabrewk.status/5` `waiting`: who what id since
+- `fabrewk.status/5` `local`: evidence tmp
+- `fabrewk.status/5` `skills`: tool listed names/* shadows/*
+- `fabrewk.status/5` `next`: 
+- `fabrewk.subject/4` `subject`: id subject state stage lang allowed/*
+- `fabrewk.subject/4` `goal`: goal
+- `fabrewk.subject/4` `event`: seq kind actor at
+- `fabrewk.subject/4` `shown`: digest
+- `fabrewk.subject/4` `accepting`: digest
+- `fabrewk.subject/4` `halt`: code reason
+- `fabrewk.subject/4` `next`: 
+
+## `fabrewk config [<key>] [--json] [--compact]`
 
 Shows every effective setting with its source, the changes not adopted, the keys, what this machine has and every control.
 
 - `<key>`: One setting, by its key path: shows only its value and source.
 - `--json`: Gives the output as one JSON document with a schema field.
+- `--compact`: Gives the output in the compact form for agents: the document's schema, then a line for each entry, its tag and its fields separated by tabs, as the reference lists them.
 - `--help`: Shows this help.
 
 Moves it may cause: none.
 
 Documents with --json: `fabrewk.config/3`, `fabrewk.value/1`
+
+Compact form (--compact), each line's tag and fields:
+
+- `fabrewk.config/3` `config`: policy person backend tools/*
+- `fabrewk.config/3` `value`: key source from value
+- `fabrewk.config/3` `pending`: key effect place
+- `fabrewk.config/3` `key`: alias kind touch
+- `fabrewk.config/3` `machine`: space name present how version path
+- `fabrewk.config/3` `extension`: name path digest
+- `fabrewk.config/3` `control`: subject at guard control
+- `fabrewk.config/3` `residual`: from risk
+- `fabrewk.value/1` `value`: key source from value
 
 Refusals
 
@@ -35,16 +70,23 @@ Refusals
 - `PRIVATE_FOLDER_PERMISSIONS`: The private folder gives access to someone other than its owner, so Fabrewk does not read it.
 - `KEY_UNKNOWN`: No setting is declared at this key path.
 
-## `fabrewk check [--json]`
+## `fabrewk check [--json] [--compact]`
 
 Verifies the settings, the policy, the record, the domain, the credentials and the private folder.
 
 - `--json`: Gives the output as one JSON document with a schema field.
+- `--compact`: Gives the output in the compact form for agents: the document's schema, then a line for each entry, its tag and its fields separated by tabs, as the reference lists them.
 - `--help`: Shows this help.
 
 Moves it may cause: none.
 
 Documents with --json: `fabrewk.check/2`
+
+Compact form (--compact), each line's tag and fields:
+
+- `fabrewk.check/2` `check`: errors warnings
+- `fabrewk.check/2` `finding`: check severity code path detail run
+- `fabrewk.check/2` `skills`: tool listed names/* shadows/*
 
 | | Verifies | Codes | Control |
 | --- | --- | --- | --- |
@@ -62,7 +104,7 @@ Documents with --json: `fabrewk.check/2`
 | C12 | Every maintainer directory is listed in the policy, and its fermento, if it has one, is a regular file. | `MAINTAINER_UNLISTED`, `FERMENTO_MISSING` | effective |
 | C13 | After the import, bootstrap/ contains exactly the imported files, byte for byte, with no links or empty directories. | `BOOTSTRAP_CHANGED` | effective |
 
-## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json]`
+## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json] [--compact]`
 
 Assesses this repository, writing nothing: the verdict with its reasons, and the plan of what Fabrewk would write, with its digest.
 
@@ -76,11 +118,22 @@ Assesses this repository, writing nothing: the verdict with its reasons, and the
 - `--audience <text>`: The first alambique's answer: for whom the project is, written as given.
 - `--excluded <text>`: The first alambique's answer: what the project leaves out, written as given.
 - `--json`: Gives the output as one JSON document with a schema field.
+- `--compact`: Gives the output in the compact form for agents: the document's schema, then a line for each entry, its tag and its fields separated by tabs, as the reference lists them.
 - `--help`: Shows this help.
 
 Moves it may cause: none.
 
 Documents with --json: `fabrewk.assessment/1`
+
+Compact form (--compact), each line's tag and fields:
+
+- `fabrewk.assessment/1` `assessment`: digest plan/verdict plan/incomplete/*
+- `fabrewk.assessment/1` `reason`: reason blocks path detail
+- `fabrewk.assessment/1` `effect`: kind file key count
+- `fabrewk.assessment/1` `file`: path action
+- `fabrewk.assessment/1` `warning`: title
+- `fabrewk.assessment/1` `next`: shell command text
+- `fabrewk.assessment/1` `apply`: shell command
 
 Refusals
 
@@ -108,6 +161,8 @@ A maestro applies the plan assess printed, with the same options and their own w
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
+
+Your words: They say why you bring Fabrewk into this repository as the plan shows it. The record keeps them verbatim, signed with your key, with the installation and the first adoption of the policy: your first decision in the project.
 
 Moves it may cause: `assessed` (repository assessed), `publication-decided` (publication decided), `policy-adopted` (policy adopted), `alambique-baseline` (alambique's baseline), `installed` (installed).
 
@@ -152,7 +207,7 @@ Refusals
 
 ## `fabrewk onboard`
 
-Asks the installation's questions on the terminal, shows the plan, and applies it on the person's explicit yes and their own words.
+Asks the installation's questions on the terminal, shows the plan, and applies it on the person's explicit yes and their own words; inside an agent, it prints what the agent follows to onboard the repository instead.
 
 - `--help`: Shows this help.
 
@@ -161,7 +216,6 @@ Moves it may cause: `assessed` (repository assessed), `publication-decided` (pub
 Refusals
 
 - `TERMINAL_REQUIRED`: There is no terminal to ask the questions on, so onboard asks nothing and writes nothing.
-- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `NOT_A_REPOSITORY`: This is not the root of the repository's main working tree.
 - `ALIAS_INVALID`: A name that is not a valid alias: lowercase letters, digits and single hyphens, starting with a letter, at most 32 characters, and not a reserved name.
 - `PRIVATE_FOLDER_INCLUDED`: Git's configuration names a file of Fabrewk's private folder, an include or its attributes file, which Git would open: assess stops before running any other Git.
@@ -202,6 +256,8 @@ A maestro adopts the project file as the policy in force, naming every widening 
 - `--widen <key>`: Names a widening of authority this move makes, by its key path; give it once for each.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
+
+Your words: They say why you adopt the project file as the policy in force, and why each widening you name. The record keeps them verbatim, signed with your key, with the adoption; every later command reads the policy you adopted.
 
 Moves it may cause: `policy-adopted` (policy adopted).
 
@@ -247,15 +303,15 @@ Refusals
 
 ## `fabrewk propose <file> [--json]`
 
-Proposes a stage and its tasks, or tasks for a stage of the record, from a JSON file; it authorizes nothing.
+Proposes a stage and its tasks, or tasks for a stage of the record, or an edit a maestro asked for in the chat, from a JSON file; it authorizes nothing.
 
-- `<file>`: The JSON file that describes the stage and its tasks; its format is below.
+- `<file>`: The JSON file that describes the stage and its tasks, or the edit asked in the chat; its formats are below.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
 
-Moves it may cause: `stage-proposed` (stage proposed), `task-proposed` (task proposed).
+Moves it may cause: `stage-proposed` (stage proposed), `task-proposed` (task proposed), `proposal-recorded` (proposal recorded).
 
-Documents with --json: `fabrewk.proposed/2`
+Documents with --json: `fabrewk.proposed/2`, `fabrewk.asked/1`
 
 The file's format
 
@@ -294,6 +350,28 @@ tasks: a list of one task or more, each an object with these fields
     tokens (optional): a whole number, 1 or more
   delegationLanguage: a language tag (BCP 47)
   settings: an object whose fields each hold a setting's value
+
+The file of an edit asked in the chat, instead: an object with these fields; asked holds the alias of the maintainer who asked for it, their words as given, which the record keeps with the proposal, and the words' language tag; edit is drafted as in a sweep's answer
+  agent: an object with these fields
+    tool: text
+    provider: text
+    model: text
+  asked: an object with these fields
+    alias: text
+    text: text
+    lang: a language tag (BCP 47)
+  edit: an object with these fields
+    target: text
+    base: hexadecimal digits
+    units: a list, each item an object with these fields
+      kind: text
+      n (optional): a whole number, 1 or more
+      m (optional): a whole number, 1 or more
+      text: text, or null
+    keys: a list, each item an object with these fields
+      point: text
+      key: text
+    result: hexadecimal digits
 ```
 
 Refusals
@@ -303,6 +381,8 @@ Refusals
 - `PROTECTED_PATH`: The allowed files, or the agent's copy, reach a protected path (.git or .brewstillery).
 - `PROTECTED_PATH_WILDCARD`: A wildcard among the allowed files matches a protected path or name.
 - `CHECK_DUPLICATE`: One check has two different definitions.
+- `ANSWER_INVALID`: The answer file does not have the shape sweep reads, or one of its texts would break the fermento's parts: a Maestro or Agent heading, a line MAESTRO: or AGENT:, or the old separator's marker.
+- `MAINTAINER_UNLISTED`: That alias is no maintainer of the policy in force.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
@@ -341,6 +421,8 @@ A maestro, or an agent inside the approved formula, authorizes a task, or a stag
 - `--run`: Starts the run in the same command, after the authorization.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
+
+Your words: They say why you authorize the task or the stage as status showed it. The record keeps them verbatim, signed with your key, with the authorization, and names each widening you make. An agent inside the approved formula authorizes with none.
 
 Moves it may cause: `task-authorized` (task authorized), `stage-authorized` (stage authorized), `run-started` (run started), `attempt-started` (attempt started), `attempt-ended` (attempt ended), `candidate-recorded` (candidate recorded), `check-recorded` (check recorded), `review-recorded` (review recorded), `task-verified` (task verified), `task-halted` (task halted).
 
@@ -402,6 +484,8 @@ A maestro, or an agent inside the approved formula once the task is verified, ac
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
 
+Your words: They say why you accept the task's candidate as status showed it. The record keeps them verbatim, signed with your key, with the acceptance, and Fabrewk integrates the candidate. An agent inside the approved formula accepts a verified task with none.
+
 Moves it may cause: `task-accepted` (task accepted), `merge-failed` (integration failed), `task-integrated` (task integrated).
 
 Documents with --json: `fabrewk.accepted/1`
@@ -460,6 +544,8 @@ A maestro rejects a task, saying why, or an agent inside the approved formula re
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
 
+Your words: They say why you reject the task: what is wrong, so that whoever corrects it knows. The record keeps them verbatim, signed with your key, with the rejection.
+
 Moves it may cause: `task-rejected` (task rejected).
 
 Documents with --json: `fabrewk.rejected/2`
@@ -509,6 +595,8 @@ A maestro, or an agent inside the approved formula, starts the confined run of a
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
+
+Your words: They say why you start the run of an authorized task, or finish the integration of an accepted one. The record keeps them verbatim, signed with your key. An agent inside the approved formula runs with none.
 
 Moves it may cause: `run-started` (run started), `attempt-started` (attempt started), `attempt-ended` (attempt ended), `candidate-recorded` (candidate recorded), `check-recorded` (check recorded), `review-recorded` (review recorded), `task-verified` (task verified), `task-halted` (task halted), `merge-failed` (integration failed), `task-integrated` (task integrated).
 
@@ -737,6 +825,8 @@ A maestro accepts the cut the integrator reported done, rejects it or asks for c
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
 
+Your words: They say why you accept the cut, reject it or ask for changes, and, for changes, what to change. The record keeps them verbatim, signed with your key, with your verdict; the integrator works from them.
+
 Moves it may cause: `cut-audited` (cut audited).
 
 Documents with --json: `fabrewk.audited/1`
@@ -786,6 +876,8 @@ A maestro discards a pending proposal, saying why.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
 
+Your words: They say why you discard the proposal. The record keeps them verbatim, signed with your key, with the discard; the next sweep no longer shows the proposal.
+
 Moves it may cause: `proposal-discarded` (proposal discarded).
 
 Documents with --json: `fabrewk.discarded/2`
@@ -834,6 +926,8 @@ A maestro approves a proposal, which applies its edit and commits the alambique 
 - `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
+
+Your words: They say why you approve the proposal, the alambique or the formula. The record keeps them verbatim, signed with your key, as the decision that made that text the one in force.
 
 Moves it may cause: `proposal-incorporated` (proposal incorporated), `direct-edit-approved` (direct edit approved), `alambique-baseline` (alambique's baseline), `formula-approved` (formula approved).
 
@@ -892,6 +986,8 @@ A maestro, or an agent inside the approved formula, closes an authorized stage o
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
 
+Your words: They say why you close the stage. The record keeps them verbatim, signed with your key, with the closing. An agent inside the approved formula closes with none.
+
 Moves it may cause: `stage-closed` (stage closed).
 
 Documents with --json: `fabrewk.closed/2`
@@ -942,6 +1038,12 @@ Refusals
 - `fabrewk --version`: Shows Fabrewk's version.
 
 Documents with --json: `fabrewk.refused/1`, `fabrewk.usage/1`, `fabrewk.internal/1`, `fabrewk.version/1`
+
+Compact form (--compact), each line's tag and fields:
+
+- `fabrewk.refused/1` `refused`: code path detail run
+- `fabrewk.usage/1` `usage`: message run
+- `fabrewk.internal/1` `internal`: path
 
 ## Exit statuses
 

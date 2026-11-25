@@ -2,29 +2,64 @@
 
 Generada desde la declaración de comandos; lista exactamente los comandos que existen.
 
-## `fabrewk status [<id>] [--json]`
+## `fabrewk status [<id>] [--json] [--compact]`
 
 Muestra la salud del registro, la política vigente y el estado de cada etapa y tarea.
 
 - `<id>`: Una etapa o una tarea, por su identificador (s-… o t-…): la muestra con sus eventos.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
+- `--compact`: Da la salida en la forma compacta para agentes: el schema del documento, luego una línea por entrada, su etiqueta y sus campos separados por tabuladores, como los lista la referencia.
 - `--help`: Muestra esta ayuda.
 
 Movimientos que puede causar: ninguno.
 
 Documentos con --json: `fabrewk.status/5`, `fabrewk.subject/4`
 
-## `fabrewk config [<key>] [--json]`
+Forma compacta (--compact), con la etiqueta y los campos de cada línea:
+
+- `fabrewk.status/5` `record`: record mode
+- `fabrewk.status/5` `problem`: code path detail run
+- `fabrewk.status/5` `policy`: digest pending
+- `fabrewk.status/5` `formula`: approved unapproved
+- `fabrewk.status/5` `cut`: id reported at audit/verdict
+- `fabrewk.status/5` `stage`: id state tasks/*/id
+- `fabrewk.status/5` `task`: id state
+- `fabrewk.status/5` `waiting`: who what id since
+- `fabrewk.status/5` `local`: evidence tmp
+- `fabrewk.status/5` `skills`: tool listed names/* shadows/*
+- `fabrewk.status/5` `next`: 
+- `fabrewk.subject/4` `subject`: id subject state stage lang allowed/*
+- `fabrewk.subject/4` `goal`: goal
+- `fabrewk.subject/4` `event`: seq kind actor at
+- `fabrewk.subject/4` `shown`: digest
+- `fabrewk.subject/4` `accepting`: digest
+- `fabrewk.subject/4` `halt`: code reason
+- `fabrewk.subject/4` `next`: 
+
+## `fabrewk config [<key>] [--json] [--compact]`
 
 Muestra cada ajuste efectivo con su origen, los cambios no adoptados, las llaves, lo que tiene este equipo y cada control.
 
 - `<key>`: Un solo ajuste, por su ruta de clave: muestra solo su valor y su origen.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
+- `--compact`: Da la salida en la forma compacta para agentes: el schema del documento, luego una línea por entrada, su etiqueta y sus campos separados por tabuladores, como los lista la referencia.
 - `--help`: Muestra esta ayuda.
 
 Movimientos que puede causar: ninguno.
 
 Documentos con --json: `fabrewk.config/3`, `fabrewk.value/1`
+
+Forma compacta (--compact), con la etiqueta y los campos de cada línea:
+
+- `fabrewk.config/3` `config`: policy person backend tools/*
+- `fabrewk.config/3` `value`: key source from value
+- `fabrewk.config/3` `pending`: key effect place
+- `fabrewk.config/3` `key`: alias kind touch
+- `fabrewk.config/3` `machine`: space name present how version path
+- `fabrewk.config/3` `extension`: name path digest
+- `fabrewk.config/3` `control`: subject at guard control
+- `fabrewk.config/3` `residual`: from risk
+- `fabrewk.value/1` `value`: key source from value
 
 Rechazos
 
@@ -35,16 +70,23 @@ Rechazos
 - `PRIVATE_FOLDER_PERMISSIONS`: La carpeta privada da acceso a alguien más que su dueño, así que Fabrewk no la lee.
 - `KEY_UNKNOWN`: Ningún ajuste está declarado en esta ruta de clave.
 
-## `fabrewk check [--json]`
+## `fabrewk check [--json] [--compact]`
 
 Verifica los ajustes, la política, el registro, el dominio, las credenciales y la carpeta privada.
 
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
+- `--compact`: Da la salida en la forma compacta para agentes: el schema del documento, luego una línea por entrada, su etiqueta y sus campos separados por tabuladores, como los lista la referencia.
 - `--help`: Muestra esta ayuda.
 
 Movimientos que puede causar: ninguno.
 
 Documentos con --json: `fabrewk.check/2`
+
+Forma compacta (--compact), con la etiqueta y los campos de cada línea:
+
+- `fabrewk.check/2` `check`: errors warnings
+- `fabrewk.check/2` `finding`: check severity code path detail run
+- `fabrewk.check/2` `skills`: tool listed names/* shadows/*
 
 | | Verifica | Códigos | Control |
 | --- | --- | --- | --- |
@@ -62,7 +104,7 @@ Documentos con --json: `fabrewk.check/2`
 | C12 | Cada directorio de mantenedor está listado en la política, y su fermento, si tiene uno, es un archivo regular. | `MAINTAINER_UNLISTED`, `FERMENTO_MISSING` | efectivo |
 | C13 | Después de la importación, bootstrap/ contiene exactamente los archivos importados, byte por byte, sin enlaces ni directorios vacíos. | `BOOTSTRAP_CHANGED` | efectivo |
 
-## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json]`
+## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json] [--compact]`
 
 Evalúa este repositorio sin escribir nada: el dictamen con sus razones y el plan de lo que Fabrewk escribiría, con su digest.
 
@@ -76,11 +118,22 @@ Evalúa este repositorio sin escribir nada: el dictamen con sus razones y el pla
 - `--audience <text>`: La respuesta del primer alambique: para quién es el proyecto, escrita tal cual.
 - `--excluded <text>`: La respuesta del primer alambique: qué deja fuera el proyecto, escrita tal cual.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
+- `--compact`: Da la salida en la forma compacta para agentes: el schema del documento, luego una línea por entrada, su etiqueta y sus campos separados por tabuladores, como los lista la referencia.
 - `--help`: Muestra esta ayuda.
 
 Movimientos que puede causar: ninguno.
 
 Documentos con --json: `fabrewk.assessment/1`
+
+Forma compacta (--compact), con la etiqueta y los campos de cada línea:
+
+- `fabrewk.assessment/1` `assessment`: digest plan/verdict plan/incomplete/*
+- `fabrewk.assessment/1` `reason`: reason blocks path detail
+- `fabrewk.assessment/1` `effect`: kind file key count
+- `fabrewk.assessment/1` `file`: path action
+- `fabrewk.assessment/1` `warning`: title
+- `fabrewk.assessment/1` `next`: shell command text
+- `fabrewk.assessment/1` `apply`: shell command
 
 Rechazos
 
@@ -108,6 +161,8 @@ Un maestro aplica el plan que imprimió assess, con las mismas opciones y sus pr
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
+
+Tus palabras: Dicen por qué traes Fabrewk a este repositorio como lo muestra el plan. El registro las guarda tal cual, firmadas con tu llave, con la instalación y la primera adopción de la política: tu primera decisión en el proyecto.
 
 Movimientos que puede causar: `assessed` (repositorio evaluado), `publication-decided` (publicación decidida), `policy-adopted` (política adoptada), `alambique-baseline` (base del alambique), `installed` (instalado).
 
@@ -152,7 +207,7 @@ Rechazos
 
 ## `fabrewk onboard`
 
-Hace en la terminal las preguntas de la instalación, muestra el plan y lo aplica con el sí explícito de la persona y sus propias palabras.
+Hace en la terminal las preguntas de la instalación, muestra el plan y lo aplica con el sí explícito de la persona y sus propias palabras; dentro de un agente, imprime en cambio lo que el agente sigue para incorporar el repositorio.
 
 - `--help`: Muestra esta ayuda.
 
@@ -161,7 +216,6 @@ Movimientos que puede causar: `assessed` (repositorio evaluado), `publication-de
 Rechazos
 
 - `TERMINAL_REQUIRED`: No hay una terminal donde hacer las preguntas, así que onboard no pregunta nada ni escribe nada.
-- `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
 - `NOT_A_REPOSITORY`: Esta no es la raíz del árbol de trabajo principal del repositorio.
 - `ALIAS_INVALID`: Un nombre que no es un alias válido: minúsculas, dígitos y guiones sueltos, empezando con una letra, de 32 caracteres a lo más, y que no sea un nombre reservado.
 - `PRIVATE_FOLDER_INCLUDED`: La configuración de Git nombra un archivo de la carpeta privada de Fabrewk, un include o su archivo de atributos, que Git abriría: assess se detiene antes de ejecutar cualquier otro Git.
@@ -202,6 +256,8 @@ Un maestro adopta el archivo del proyecto como la política vigente, nombrando c
 - `--widen <key>`: Nombra una ampliación de autoridad que hace este movimiento, por su ruta de clave; una vez por cada una.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
+
+Tus palabras: Dicen por qué adoptas el archivo del proyecto como la política vigente, y por qué cada ampliación que nombras. El registro las guarda tal cual, firmadas con tu llave, con la adopción; cada comando posterior lee la política que adoptaste.
 
 Movimientos que puede causar: `policy-adopted` (política adoptada).
 
@@ -247,15 +303,15 @@ Rechazos
 
 ## `fabrewk propose <file> [--json]`
 
-Propone una etapa y sus tareas, o tareas para una etapa del registro, desde un archivo JSON; no autoriza nada.
+Propone una etapa y sus tareas, o tareas para una etapa del registro, o una edición que un maestro pidió en el chat, desde un archivo JSON; no autoriza nada.
 
-- `<file>`: El archivo JSON que describe la etapa y sus tareas; su formato va abajo.
+- `<file>`: El archivo JSON que describe la etapa y sus tareas, o la edición pedida en el chat; sus formatos van abajo.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
 
-Movimientos que puede causar: `stage-proposed` (etapa propuesta), `task-proposed` (tarea propuesta).
+Movimientos que puede causar: `stage-proposed` (etapa propuesta), `task-proposed` (tarea propuesta), `proposal-recorded` (propuesta registrada).
 
-Documentos con --json: `fabrewk.proposed/2`
+Documentos con --json: `fabrewk.proposed/2`, `fabrewk.asked/1`
 
 El formato del archivo
 
@@ -294,6 +350,28 @@ tasks: una lista de una tarea o más, cada una un objeto con estos campos
     tokens (opcional): un número entero, 1 o más
   delegationLanguage: una etiqueta de idioma (BCP 47)
   settings: un objeto cuyos campos tienen cada uno el valor de un ajuste
+
+El archivo de una edición pedida en el chat, en cambio: un objeto con estos campos; asked lleva el alias del mantenedor que la pidió, sus palabras tal como las dijo, que el registro guarda con la propuesta, y la etiqueta de idioma de esas palabras; edit se redacta como en la respuesta de un barrido
+  agent: un objeto con estos campos
+    tool: texto
+    provider: texto
+    model: texto
+  asked: un objeto con estos campos
+    alias: texto
+    text: texto
+    lang: una etiqueta de idioma (BCP 47)
+  edit: un objeto con estos campos
+    target: texto
+    base: dígitos hexadecimales
+    units: una lista, cada elemento un objeto con estos campos
+      kind: texto
+      n (opcional): un número entero, 1 o más
+      m (opcional): un número entero, 1 o más
+      text: texto, o null
+    keys: una lista, cada elemento un objeto con estos campos
+      point: texto
+      key: texto
+    result: dígitos hexadecimales
 ```
 
 Rechazos
@@ -303,6 +381,8 @@ Rechazos
 - `PROTECTED_PATH`: Los archivos permitidos, o la copia del agente, alcanzan una ruta protegida (.git o .brewstillery).
 - `PROTECTED_PATH_WILDCARD`: Un comodín entre los archivos permitidos coincide con una ruta o un nombre protegidos.
 - `CHECK_DUPLICATE`: Una comprobación tiene dos definiciones distintas.
+- `ANSWER_INVALID`: El archivo de la respuesta no tiene la forma que lee sweep, o uno de sus textos rompería las partes del fermento: un encabezado Maestro o Agente, una línea MAESTRO: o AGENTE:, o la marca del separador anterior.
+- `MAINTAINER_UNLISTED`: Ese alias no es mantenedor de la política vigente.
 - `RECORD_ABSENT`: Aquí no hay registro.
 - `INSTALLATION_INCOMPLETE`: Aquí empezó un apply que no terminó, así que ningún otro comando puede escribir hasta que termine.
 - `POLICY_ABSENT`: No hay una política adoptada, así que no hay configuración efectiva ni mantenedores.
@@ -341,6 +421,8 @@ Un maestro, o un agente dentro de la fórmula aprobada, autoriza una tarea, o un
 - `--run`: Inicia la ejecución en el mismo comando, después de la autorización.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
+
+Tus palabras: Dicen por qué autorizas la tarea o la etapa tal como status la mostró. El registro las guarda tal cual, firmadas con tu llave, con la autorización, y nombra cada ampliación que haces. Un agente dentro de la fórmula aprobada autoriza sin ellas.
 
 Movimientos que puede causar: `task-authorized` (tarea autorizada), `stage-authorized` (etapa autorizada), `run-started` (ejecución iniciada), `attempt-started` (intento iniciado), `attempt-ended` (intento terminado), `candidate-recorded` (candidato registrado), `check-recorded` (comprobación registrada), `review-recorded` (revisión registrada), `task-verified` (tarea verificada), `task-halted` (tarea detenida).
 
@@ -402,6 +484,8 @@ Un maestro, o un agente dentro de la fórmula aprobada una vez verificada la tar
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
 
+Tus palabras: Dicen por qué aceptas el candidato de la tarea tal como status lo mostró. El registro las guarda tal cual, firmadas con tu llave, con la aceptación, y Fabrewk integra el candidato. Un agente dentro de la fórmula aprobada acepta sin ellas una tarea verificada.
+
 Movimientos que puede causar: `task-accepted` (tarea aceptada), `merge-failed` (integración fallida), `task-integrated` (tarea integrada).
 
 Documentos con --json: `fabrewk.accepted/1`
@@ -460,6 +544,8 @@ Un maestro rechaza una tarea y dice por qué, o un agente dentro de la fórmula 
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
 
+Tus palabras: Dicen por qué rechazas la tarea: qué está mal, para que quien la corrija lo sepa. El registro las guarda tal cual, firmadas con tu llave, con el rechazo.
+
 Movimientos que puede causar: `task-rejected` (tarea rechazada).
 
 Documentos con --json: `fabrewk.rejected/2`
@@ -509,6 +595,8 @@ Un maestro, o un agente dentro de la fórmula aprobada, inicia la ejecución con
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
+
+Tus palabras: Dicen por qué inicias la ejecución de una tarea autorizada, o terminas la integración de una aceptada. El registro las guarda tal cual, firmadas con tu llave. Un agente dentro de la fórmula aprobada ejecuta sin ellas.
 
 Movimientos que puede causar: `run-started` (ejecución iniciada), `attempt-started` (intento iniciado), `attempt-ended` (intento terminado), `candidate-recorded` (candidato registrado), `check-recorded` (comprobación registrada), `review-recorded` (revisión registrada), `task-verified` (tarea verificada), `task-halted` (tarea detenida), `merge-failed` (integración fallida), `task-integrated` (tarea integrada).
 
@@ -737,6 +825,8 @@ Un maestro acepta el corte que el integrador reportó terminado, lo rechaza o pi
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
 
+Tus palabras: Dicen por qué aceptas el corte, lo rechazas o pides cambios y, si pides cambios, qué cambiar. El registro las guarda tal cual, firmadas con tu llave, con tu veredicto; el integrador trabaja a partir de ellas.
+
 Movimientos que puede causar: `cut-audited` (corte auditado).
 
 Documentos con --json: `fabrewk.audited/1`
@@ -786,6 +876,8 @@ Un maestro descarta una propuesta pendiente, diciendo por qué.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
 
+Tus palabras: Dicen por qué descartas la propuesta. El registro las guarda tal cual, firmadas con tu llave, con el descarte; el siguiente barrido ya no la muestra.
+
 Movimientos que puede causar: `proposal-discarded` (propuesta descartada).
 
 Documentos con --json: `fabrewk.discarded/2`
@@ -834,6 +926,8 @@ Un maestro aprueba una propuesta, que aplica su edición y hace commit del alamb
 - `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
+
+Tus palabras: Dicen por qué apruebas la propuesta, el alambique o la fórmula. El registro las guarda tal cual, firmadas con tu llave, como la decisión que hizo de ese texto el vigente.
 
 Movimientos que puede causar: `proposal-incorporated` (propuesta incorporada), `direct-edit-approved` (edición directa aprobada), `alambique-baseline` (base del alambique), `formula-approved` (fórmula aprobada).
 
@@ -892,6 +986,8 @@ Un maestro, o un agente dentro de la fórmula aprobada, cierra una etapa autoriz
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
 
+Tus palabras: Dicen por qué cierras la etapa. El registro las guarda tal cual, firmadas con tu llave, con el cierre. Un agente dentro de la fórmula aprobada cierra sin ellas.
+
 Movimientos que puede causar: `stage-closed` (etapa cerrada).
 
 Documentos con --json: `fabrewk.closed/2`
@@ -942,6 +1038,12 @@ Rechazos
 - `fabrewk --version`: Muestra la versión de Fabrewk.
 
 Documentos con --json: `fabrewk.refused/1`, `fabrewk.usage/1`, `fabrewk.internal/1`, `fabrewk.version/1`
+
+Forma compacta (--compact), con la etiqueta y los campos de cada línea:
+
+- `fabrewk.refused/1` `refused`: code path detail run
+- `fabrewk.usage/1` `usage`: message run
+- `fabrewk.internal/1` `internal`: path
 
 ## Estados de salida
 

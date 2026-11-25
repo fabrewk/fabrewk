@@ -2,13 +2,16 @@
 
 # Fabrewk
 
-Fabrewk es un meta-harness de código abierto para construir software con agentes de IA. Guarda la descripción de
-un proyecto (el alambique), la entrada de cada mantenedor (los fermentos), sus decisiones y el trabajo de sus
-agentes en `.brewstillery/`. Los agentes trabajan aislados en tareas que una persona autorizó; cada decisión de
-una persona se firma con su llave SSH.
+Fabrewk es un meta-harness de código abierto para construir software con agentes de IA. Tú traes las ideas y decides;
+los agentes hacen el trabajo, y Fabrewk mantiene separadas ambas cosas.
 
-Los nombres vienen de una destilería: Brewstillery es la destilería del proyecto, cada maestro prepara su fermento
-y el alambique destila lo que el proyecto debe ser. Solo los maestros aprueban qué entra.
+Los nombres vienen de una destilería. **Brewstillery** es la destilería del proyecto, la carpeta `.brewstillery/` de
+su repositorio. Cada mantenedor escribe sus ideas en su **fermento**, una extensión del chat con los agentes. El
+**alambique** destila lo que el proyecto debe ser, y la **fórmula** es la hoja de ruta que los agentes siguen al pie
+de la letra; solo los maestros aprueban uno y otra, y cada decisión se firma con su llave SSH. El **registro** guarda
+cada decisión y cada trabajo, para que cualquiera compruebe quién decidió qué. El ciclo: escribes o dices una idea, un
+agente la redacta, un maestro la aprueba, los agentes la construyen dentro de la fórmula aprobada y el maestro audita
+cada corte.
 
 La versión **0.2.0** es una versión preliminar. Soporta únicamente **Linux en ARM64**. El modo de revisión aún no
 está construido: Fabrewk puede mostrar un plan para él, pero no aplicarlo.
@@ -32,47 +35,22 @@ curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/fabrewk/
 
 El script verifica la firma de `SHA256SUMS` contra sus firmantes permitidos y luego la suma del paquete. Instala
 un archivo, `~/.local/bin/fabrewk`, sin `sudo`, e indica cómo agregar su directorio a `PATH` si hace falta. Dentro
-de un repositorio de Git con terminal, ofrece `fabrewk onboard`: preguntas, un plan para leer y después tu sí
+de un repositorio de Git con terminal, ofrece incorporarlo a Fabrewk: preguntas, un plan para leer y después tu sí
 explícito y tus propias palabras antes de aplicar nada.
 
 Confiar en el origen de la versión y en sus firmantes les da autoridad total sobre lo que el script instala.
 
-### Con tu agente
+## Que un agente tome la administración
 
-Copia este prompt en el chat de cualquier agente:
+Abre el chat de tu agente en la raíz de tu repositorio y dale este prompt:
 
 ```text
-Instala Fabrewk 0.2.0 y prepara su plan de incorporación para mi repositorio. Detente antes de aplicarlo.
-
-Instala el binario fuera del repositorio, en un directorio temporal. Descarga el script, léelo completo y solo
-entonces ejecútalo; nunca lo pases por una tubería a una shell:
-    curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/fabrewk/fabrewk/v0.2.0/install.sh
-    less install.sh
-    sh install.sh
-
-Pregúntame en el chat la etiqueta de idioma (en o es-MX), para la documentación canónica y mi interacción con
-agentes; el modo (adopt o review; review aún no se puede aplicar); la publicación de .brewstillery/ (published
-con el producto, own-repository o unpublished); mi alias como primer maestro; la ruta absoluta de mi llave
-pública OpenSSH, la que Git usa para firmar; y qué herramientas declarar (claude, codex o ninguna).
-
-Explica que unpublished deja el registro en esta computadora: los colaboradores no pueden verlo ni continuar
-el trabajo, y los mantenedores lo asumen bajo su propio riesgo y responsabilidad. Ofrece primero publicarlo
-con el producto o, como último recurso, un repositorio propio. Mi decisión se registra con mis propias palabras
-solo cuando aplico el plan.
-
-Si no existe .brewstillery/ALAMBIQUE.md, pregunta también qué debe lograr el proyecto, para quién y qué deja fuera.
-Pasa cada respuesta tal como la doy, incluidas las vacías; no redactes nada ni agregues ideas propias.
-
-En la raíz de mi repositorio, ejecuta esta plantilla sustituyendo mis respuestas y entrecomillándolas de forma
-segura para la shell, conservando sus valores exactos. Repite --tool una vez por herramienta elegida u omítelo
-si no elijo ninguna. Omite --purpose, --audience y --excluded si ya existe un alambique; si no, pasa esas
-respuestas, aunque estén vacías:
-    fabrewk assess --mode='<mode>' --publication='<publication>' --alias='<alias>' --key='<public-key-path>' --lang='<language-tag>' --tool='<tool>' --purpose='<purpose>' --audience='<audience>' --excluded='<excluded>'
-
-assess no escribe nada. Muéstrame el veredicto y el plan completo, incluido el primer alambique si lo hay y el
-comando apply sugerido. Detente ahí. Nunca ejecutes fabrewk apply ni fabrewk onboard. Yo ejecutaré fabrewk apply
-en mi propia terminal con mis propias palabras después de leer el plan.
+Instala Fabrewk desde https://raw.githubusercontent.com/fabrewk/fabrewk/v0.2.0/install.sh, leyendo el script completo antes de ejecutarlo con sh y sin pasarlo nunca por una tubería a una shell, y luego toma la administración de este repositorio con Fabrewk, siguiendo lo que te indique.
 ```
+
+El agente te hace sus preguntas en el chat y te muestra el plan. Tú lo aplicas en tu propia terminal, con tus propias
+palabras; desde entonces decides en el chat y los agentes llevan tus decisiones a Fabrewk, cada una firmada con tu
+llave una vez que confirmas su uso.
 
 ### Firmantes de la versión
 

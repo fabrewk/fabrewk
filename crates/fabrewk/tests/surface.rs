@@ -131,7 +131,7 @@ fn req_cli_1_the_completions_run_in_their_shells() {
     assert_eq!(complete("fabrewk ''", 1), all);
     assert_eq!(complete("fabrewk authorize --s", 2), ["--seen", "--say", "--say-lang"]);
     assert_eq!(complete("fabrewk adopt --w", 2), ["--widen"]);
-    assert_eq!(complete("fabrewk check --", 2), ["--json", "--help"]);
+    assert_eq!(complete("fabrewk check --", 2), ["--json", "--compact", "--help"]);
     assert_eq!(complete("fabrewk onboard --", 2), ["--help"]);
     assert!(complete("fabrewk config limits.", 2).contains(&"limits.rounds".to_owned()));
     // In fish, the file completes the commands.

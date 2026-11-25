@@ -19,12 +19,12 @@ summary, its options, its file's format where it takes one, and its refusals. Co
 | Command | What it does |
 | --- | --- |
 | `fabrewk onboard` | Asks the installation's questions on the terminal, shows the plan, and applies it on your yes and your words. |
-| `fabrewk apply <plan> <options> --say <words>` | A maestro applies the plan `assess` printed, with the same options. |
+| `fabrewk apply <plan> <options> [--say <words>]` | A maestro applies the plan `assess` printed, with the same options; `assess` prints the whole command, which asks for the words on a terminal. Inside an agent, `onboard` prints instead what the agent follows to onboard the repository. |
 
 ## A maestro's decisions
 
-Each takes `--say '<words>'`, your own words, recorded as written and signed with your key, and optionally
-`--say-lang <tag>`, their language. Inside an agent, the agent carries the move with the words you said in the chat or
+Each takes `--say`, your own words, recorded as written and signed with your key, and optionally `--say-lang`, their
+language; left out on a terminal, the words are asked. Each command's `--help` says what its words are for. Inside an agent, the agent carries the move with the words you said in the chat or
 the fermento, and only the SSH agent signs it, once you confirm the use of your key ([Working with Fabrewk](working.md),
 "Moves from the chat").
 
@@ -44,7 +44,7 @@ the fermento, and only the SSH agent signs it, once you confirm the use of your 
 
 | Command | What it does |
 | --- | --- |
-| `fabrewk propose <file>` | Records a stage and its tasks, or tasks for a stage, from a JSON file. |
+| `fabrewk propose <file>` | Records a stage and its tasks, or tasks for a stage, from a JSON file; or an edit a maestro asked for in the chat, with their words, reading and writing no fermento. |
 | `fabrewk sweep <alias> --answer <file>` | Records the integrator's answer to a maintainer's fermento and writes it under its `## Agent [output]` heading. |
 | `fabrewk import <commit>` | Records as the formula's first approval a maestro's signed commit of `FORMULA.md` alone, once Git verifies the signature against a maestro's key in the policy in force. |
 | `fabrewk cut <cut> [--report]` | Records the cut of the approved formula the integrator opens, or with `--report` the cut in progress done, for the maestro's audit. |
@@ -58,7 +58,10 @@ the fermento, and only the SSH agent signs it, once you confirm the use of your 
 ## Output and exit statuses
 
 Every built-in command but `onboard` takes `--json`, which prints one JSON document with a `schema` field; a refusal
-with `--json` is a document too, and `--help` stays text. An extension's arguments are its own. A refusal prints its code first, for example `PLAN_CHANGED: …`, with the reason and the next step.
+with `--json` is a document too, and `--help` stays text. `status`, `config`, `check` and `assess` also take `--compact`, the
+agents' form: the schema, then one line per entry, its tag and its fields separated by tabs, a refusal included; the
+reference lists each line's fields. On this repository it is about a fifth of the JSON document for `status` and half
+for `config`. An extension's arguments are its own. A refusal prints its code first, for example `PLAN_CHANGED: …`, with the reason and the next step.
 
 | Status | Meaning |
 | --- | --- |

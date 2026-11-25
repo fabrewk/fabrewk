@@ -635,11 +635,12 @@ fn sweep_ended(prefix: &str) {
     });
 }
 
-/// A human output holds no placeholder, no internal key and no command the declaration refuses (PD-36, PD-38).
+/// A human output holds no placeholder, no internal key and no command the declaration refuses (PD-36, PD-38); a
+/// command quoted for a shell is parsed through the shells by the commands' tests (formula 1f point 1).
 pub fn whole(text: &str) {
     assert!(!text.contains(['{', '}']), "a placeholder: {text}");
     assert!(!text.contains("(a message the catalogue lacks)") && !text.contains("(un mensaje que falta"), "{text}");
-    for line in text.lines().map(str::trim).filter(|l| l.starts_with("fabrewk ") && !l.contains(['<', '['])) {
+    for line in text.lines().map(str::trim).filter(|l| l.starts_with("fabrewk ") && !l.contains(['<', '[', '\''])) {
         let words: Vec<&str> = line.split(' ').collect();
         assert!(fabrewk_core::cli::parse(words[1..].iter().map(std::ffi::OsString::from)).is_ok(), "{line}");
     }

@@ -77,7 +77,9 @@ control, marcado como efectivo o cooperativo.
 3. Un maestro lee la propuesta en `fabrewk status` y la aprueba, `fabrewk approve <propuesta> --say '<palabras>'`, lo
    que aplica la edición y confirma solo el alambique, o la descarta, `fabrewk discard <propuesta> --say
    '<palabras>'`. Una propuesta caduca cuando cambian el alambique, las reglas o la fórmula que edita; que su idea
-   siga o no en el fermento no importa. El integrador retira en su respuesta la que ya no aplica.
+   siga o no en el fermento no importa. El integrador retira en su respuesta la que ya no aplica. En cada barrido, la
+   respuesta le dice al mantenedor cada idea de la que un maestro decidió una propuesta, sin ninguna pendiente, para
+   que la borre de su entrada mientras siga ahí.
 4. Un alambique editado a mano no está aprobado hasta que un maestro lo aprueba tal como está: `fabrewk approve
    alambique --say '<palabras>'`. Mientras no está aprobado, no empieza ninguna ejecución ni se acepta ninguna tarea
    (`ALAMBIQUE_UNAPPROVED`).
@@ -157,6 +159,10 @@ control, marcado como efectivo o cooperativo.
    Fabrewk no puede verlo: una llave guardada sin ella firma sin preguntar. La ventana nombra la llave, no lo que se
    firma, así que confirma solo un movimiento que acabas de pedir. Un proceso del mismo usuario puede cambiar la
    configuración del agente SSH; el toque de una llave física, no.
+6. Lo que el maestro pide en el chat, para resolver al vuelo una controversia o un resultado inmediato, no pasa por el
+   fermento: el integrador registra la propuesta con `fabrewk propose <archivo>`, un archivo con el alias del maestro,
+   sus palabras tal como las dijo, que el registro guarda con la propuesta, y la edición redactada; no se lee ni se
+   escribe ningún fermento. El maestro la aprueba o la descarta en el chat con el mismo movimiento firmado.
 
 ## El ciclo de una tarea
 
@@ -198,7 +204,9 @@ contiene exactamente los archivos importados, byte por byte, sin enlaces ni dire
 reportan como `BOOTSTRAP_CHANGED`.
 
 Todo comando integrado salvo `onboard` acepta `--json`, que imprime un documento con un campo `schema`, para agentes y
-scripts. Todo comando integrado acepta `--help`, que imprime texto. [Los comandos](commands.md) los enumera todos.
+scripts. Los comandos de lectura, `status`, `config`, `check` y `assess`, aceptan también `--compact`, la forma más corta para
+agentes: el schema en la primera línea y luego una línea por entrada, con su etiqueta y sus campos en un orden fijo
+separados por tabuladores, como los lista la referencia de comandos. Todo comando integrado acepta `--help`, que imprime texto. [Los comandos](commands.md) los enumera todos.
 
 ## Extensiones
 

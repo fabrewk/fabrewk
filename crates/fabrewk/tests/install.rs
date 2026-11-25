@@ -572,7 +572,8 @@ fn pd_38_the_apply_command_assess_prints_gives_the_same_options_in_fish_and_in_a
                 want.entry("mode").or_insert("adopt".into());
                 want.entry("lang").or_insert("en".into());
                 assert_eq!((options.answers, options.tools), (want, given.tools.clone()), "{shell}: {command}");
-                assert_eq!(options.say.unwrap(), "<your words>");
+                // No place for the words, which `apply` asks on the terminal (formula 1f point 1).
+                assert!(options.say.is_none(), "{shell}: {command}");
             }
         }
         // The human output prints the same commands, each shell named when they differ.
@@ -759,7 +760,6 @@ fn every_message_the_installer_names_is_in_both_catalogues() {
         "cannot-incomplete",
         "shell-fish",
         "shell-posix",
-        "words",
     ] {
         named.push(format!("assess.{k}"));
     }

@@ -71,8 +71,9 @@ Borra `~/.local/bin/fabrewk`. No se instaló nada más.
 ### En la terminal: `fabrewk onboard`
 
 Cuando el script corre dentro de un repositorio de Git y hay una terminal, ofrece ejecutar ahí `fabrewk onboard`.
-También puedes ejecutarlo tú en la raíz del repositorio. Se niega dentro de un agente (`AGENT_ENVIRONMENT`) y sin
-terminal (`TERMINAL_REQUIRED`). Pregunta, en este orden:
+También puedes ejecutarlo tú en la raíz del repositorio. Se niega sin terminal (`TERMINAL_REQUIRED`); dentro de un
+agente no pregunta nada e imprime en cambio lo que el agente sigue para incorporar el repositorio (ver abajo).
+Pregunta, en este orden:
 
 1. el idioma de la entrevista y de la documentación canónica del proyecto (por ejemplo, `en` o `es-MX`);
 2. el modo: `adopt`, para que Fabrewk administre el repositorio, o `review`, para solo revisarlo (el modo de revisión
@@ -97,17 +98,20 @@ escribes, y se firman.
 
 ### Con un agente: `fabrewk assess` y después `fabrewk apply`
 
-Un agente puede preparar el mismo plan, pero solo una persona lo aplica. El agente te hace las mismas preguntas en el
-chat y ejecuta `fabrewk assess` con tus respuestas como opciones, por ejemplo:
+Un agente puede preparar el mismo plan, pero solo una persona lo aplica. El prompt de una línea del README le pide al
+agente instalar Fabrewk y tomar la administración del repositorio; dentro de un agente, el script nombra
+`fabrewk onboard`, que ahí imprime lo que el agente sigue, versionado con el programa: las preguntas que te hace en el
+chat, la advertencia de publicación, la evaluación y los movimientos que te deja a ti. El agente te hace las mismas
+preguntas en el chat y ejecuta `fabrewk assess` con tus respuestas como opciones, por ejemplo:
 
     fabrewk assess --mode adopt --publication published --alias ana --key ~/.ssh/id_ed25519.pub --tool claude --lang es-MX --purpose 'Qué debe lograr el proyecto' --audience 'Para quién' --excluded 'Qué deja fuera'
 
 `assess` no escribe nada, ni siquiera una caché, y no usa la red. Imprime el veredicto, el plan, el resumen
-criptográfico (digest) del plan y el comando `apply` exacto, entrecomillado para fish y para una shell POSIX. Lees el
-plan y ejecutas ese comando en tu propia terminal, cambiando `<tus palabras>` por las tuyas (en inglés, `assess`
-imprime `<your words>`):
+criptográfico (digest) del plan y el comando `apply` exacto, entrecomillado para fish y para una shell POSIX, con el
+digest del plan dentro. Lees el plan y pegas ese comando tal cual en tu propia terminal, que después te pide tus
+propias palabras; por ejemplo:
 
-    fabrewk apply <digest> --mode='adopt' --publication='published' … --say='<tus palabras>'
+    fabrewk apply 3f1c…e9 --mode='adopt' --publication='published' --alias='ana' --key='/home/ana/.ssh/id_ed25519.pub' --lang='es-MX'
 
 `apply` se niega dentro de un agente (`AGENT_ENVIRONMENT`). Esa verificación es cooperativa: un proceso puede
 limpiar su entorno. Lo que te vincula con el acto es la firma con tu llave; una llave que pide un toque cierra el
@@ -158,5 +162,6 @@ se registra con tus propias palabras.
   nunca existe en un proyecto al que Fabrewk sirve.
 - `fabrewk status` muestra el estado del trabajo.
 - El archivo del proyecto aún no declara ningún modelo ni perfil: un maestro los agrega a
-  `.brewstillery/settings.toml` y lo adopta de nuevo con `fabrewk adopt --say '<palabras>'`. Consulta
+  `.brewstillery/settings.toml` y lo adopta de nuevo con `fabrewk adopt`, que en una terminal le pide sus palabras;
+  desde el chat, el agente las lleva tal como las dijo. Consulta
   [Trabajar con Fabrewk](working.md).

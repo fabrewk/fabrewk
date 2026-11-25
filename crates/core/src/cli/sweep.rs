@@ -3,7 +3,7 @@
 //! fermento as it stands, committed or not: it records what it answered, one proposal for each drafted edit and a
 //! withdrawal for each proposal the answer withdraws, and rewrites only the text below the Agent heading, from the
 //! record. A discard is a maestro's signed move on a pending proposal; it rewrites nothing: the answer shows it at the
-//! next sweep.
+//! next sweep. A proposal asked in the chat is recorded by `propose` with no fermento (formula 1f point 5).
 
 use super::adopt::written_lines;
 use super::write::{self, Plan, View};
@@ -93,15 +93,7 @@ fn plan(cx: &Cx, alias: &str, answer: &Value, path: &Path, record: &Replay) -> R
     }
     for g in given {
         let Some(edit) = g.get("edit") else { continue };
-        let mut payload = json!({"idea": idea(g)});
-        for field in ["target", "base", "units", "keys", "result"] {
-            payload[field] = edit[field].clone();
-        }
-        // Two maintainers' identical edits are two proposals: the identifier also names the fermento they stand in.
-        let id =
-            format!("p-{}", &subject_digest(&json!({"fermento": alias, "proposal": payload})).unwrap_or_default()[..8]);
-        payload["id"] = json!(id);
-        fermento::check("proposal-recorded", &payload)?;
+        let (id, payload) = recorded(alias, "idea", json!(idea(g)), edit)?;
         // The same edit swept again is the proposal already on record; an identifier two different edits share is not.
         match known.get(&id) {
             Some(Proposal { alias: from, payload: old, .. }) if from == alias && *old == payload => continue,
@@ -143,6 +135,63 @@ fn plan(cx: &Cx, alias: &str, answer: &Value, path: &Path, record: &Replay) -> R
     let answer = Box::new(move |r: &Replay| fermento::answer(r, &name, lang));
     let view = View { alias: alias.to_owned(), digest, lang, answer };
     Ok(Plan { events, signer: None, sealed: false, view: Some(view), alambique: None, then: None, out })
+}
+
+/// A proposal's payload and identifier: `edit` tied by `tie` to what asked for it, an idea's digest or the words asked
+/// in the chat. Two maintainers' identical edits are two proposals: the identifier also names the fermento's stream.
+fn recorded(alias: &str, tie: &str, by: Value, edit: &Value) -> Result<(String, Value), Error> {
+    let mut payload = json!({tie: by});
+    for field in ["target", "base", "units", "keys", "result"] {
+        payload[field] = edit[field].clone();
+    }
+    let id =
+        format!("p-{}", &subject_digest(&json!({"fermento": alias, "proposal": payload})).unwrap_or_default()[..8]);
+    payload["id"] = json!(id);
+    fermento::check("proposal-recorded", &payload)?;
+    Ok((id, payload))
+}
+
+/// `fabrewk propose <file>` with an edit a maestro asked for in the chat (6.8; formula 1f point 5): recorded as a
+/// sweep records one, in that maintainer's stream, tied to their words, which the record keeps; no fermento is read or
+/// written. A maestro approves or discards it with the same signed move.
+pub(super) fn asked(cx: &Cx, path: &Path, file: &Value) -> Result<Out, Failed> {
+    fermento::check_chat(file).map_err(|e| refuse(Code::AnswerInvalid, Some(path), e.detail()))?;
+    let (asked, agent) = (&file["asked"], &file["agent"]);
+    let alias = asked["alias"].as_str().unwrap_or_default();
+    let plan = |record: &Replay| -> Result<Plan<String>, Failed> {
+        let st = write::state(cx, record)?;
+        if !identity::maintainers(&st.policy.settings).iter().any(|m| m.alias == alias) {
+            let why = format!("{alias} is no maintainer of the policy in force");
+            return Err(refuse(Code::MaintainerUnlisted, Some(path), why).into());
+        }
+        let words = json!({"text": asked["text"], "lang": asked["lang"]});
+        let (id, payload) = recorded(alias, "asked", words, &file["edit"])?;
+        if fermento::proposals(record)?.contains_key(&id) {
+            return Err(refuse(Code::RecordIdCollision, Some(path), format!("{id} is a proposal already")).into());
+        }
+        let actor = json!({
+            "kind": "agent", "tool": agent["tool"], "provider": agent["provider"], "modelRequested": agent["model"],
+            "modelObserved": null,
+        });
+        let draft = Draft {
+            kind: "proposal-recorded".into(),
+            actor,
+            policy: st.policy.digest.clone(),
+            instance: String::new(),
+            say: None,
+            payload,
+        };
+        let events = vec![(format!("fermento-{alias}"), draft)];
+        Ok(Plan { events, signer: None, sealed: false, view: None, alambique: None, then: None, out: id })
+    };
+    let (id, written) = write::run(cx, plan)?;
+    let target = file["edit"]["target"].as_str().unwrap_or_default();
+    let what = cx.t(&format!("fermento.target.{target}"), &[]);
+    let mut text = cx.t("propose.asked", &[("id", &id), ("alias", alias), ("target", &what)]) + "\n";
+    let mut doc = json!({"schema": "fabrewk.asked/1", "id": id, "alias": alias, "target": target});
+    text += &written_lines(cx, &written, &mut doc);
+    text += &cx.next(&[&format!("fabrewk approve {id}"), &format!("fabrewk discard {id}")]);
+    Ok(Out::new(doc, text))
 }
 
 /// `fabrewk sweep <alias> --answer <file>`.

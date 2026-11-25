@@ -19,12 +19,13 @@ uno con sus opciones, los movimientos del registro que puede causar, sus documen
 | Comando | Qué hace |
 | --- | --- |
 | `fabrewk onboard` | Hace las preguntas de la instalación en la terminal, muestra el plan y lo aplica con tu sí y tus palabras. |
-| `fabrewk apply <plan> <opciones> --say <palabras>` | Un maestro aplica el plan que imprimió `assess`, con las mismas opciones. |
+| `fabrewk apply <plan> <opciones> [--say <palabras>]` | Un maestro aplica el plan que imprimió `assess`, con las mismas opciones; `assess` imprime el comando completo, que en una terminal pide las palabras. Dentro de un agente, `onboard` imprime en cambio lo que el agente sigue para incorporar el repositorio. |
 
 ## Las decisiones de un maestro
 
-Cada una lleva `--say '<palabras>'`, tus propias palabras, registradas tal como las escribes y firmadas con tu llave,
-y opcionalmente `--say-lang <etiqueta>`, su idioma. Dentro de un agente, el agente lleva el movimiento con las
+Cada una lleva `--say`, tus propias palabras, registradas tal como las escribes y firmadas con tu llave, y
+opcionalmente `--say-lang`, su idioma; si faltan en una terminal, se piden. El `--help` de cada comando dice para qué
+son sus palabras. Dentro de un agente, el agente lleva el movimiento con las
 palabras que dijiste en el chat o en el fermento, y solo el agente SSH lo firma, una vez que confirmas el uso de tu
 llave ([Trabajar con Fabrewk](working.md), "Movimientos desde el chat").
 
@@ -44,7 +45,7 @@ llave ([Trabajar con Fabrewk](working.md), "Movimientos desde el chat").
 
 | Comando | Qué hace |
 | --- | --- |
-| `fabrewk propose <archivo>` | Registra una etapa y sus tareas, o tareas para una etapa, desde un archivo JSON. |
+| `fabrewk propose <archivo>` | Registra una etapa y sus tareas, o tareas para una etapa, desde un archivo JSON; o una edición que un maestro pidió en el chat, con sus palabras, sin leer ni escribir ningún fermento. |
 | `fabrewk sweep <alias> --answer <archivo>` | Registra la respuesta del integrador al fermento de un mantenedor y la escribe debajo de su encabezado `## Agente [output]`. |
 | `fabrewk import <commit>` | Registra como primera aprobación de la fórmula el commit firmado de un maestro que cambia solo `FORMULA.md`, una vez que Git verifica la firma contra la llave de un maestro de la política vigente. |
 | `fabrewk cut <corte> [--report]` | Registra el corte de la fórmula aprobada que abre el integrador, o con `--report` el corte en curso terminado, para la auditoría del maestro. |
@@ -58,7 +59,10 @@ llave ([Trabajar con Fabrewk](working.md), "Movimientos desde el chat").
 ## Salida y estados de salida
 
 Todo comando integrado salvo `onboard` acepta `--json`, que imprime un documento JSON con un campo `schema`; un
-rechazo con `--json` también es un documento, y `--help` sigue siendo texto. Los argumentos de una extensión son
+rechazo con `--json` también es un documento, y `--help` sigue siendo texto. `status`, `config`, `check` y `assess` aceptan
+también `--compact`, la forma para agentes: el schema y luego una línea por entrada, con su etiqueta y sus campos
+separados por tabuladores, un rechazo incluido; la referencia lista los campos de cada línea. En este repositorio mide
+alrededor de una quinta parte del documento JSON para `status` y la mitad para `config`. Los argumentos de una extensión son
 suyos. Un rechazo imprime primero su código, por ejemplo `PLAN_CHANGED: …`, con la razón y
 el siguiente paso.
 

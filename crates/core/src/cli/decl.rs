@@ -23,6 +23,8 @@ pub struct Command {
 }
 
 const READ: &[&str] = &["json", "help"];
+/// A reading command's flags: `--compact` too, the form for agents (formula 1f point 2).
+const READING: &[&str] = &["json", "compact", "help"];
 
 /// The options that take a value, with the word their help shows for it (D-062); only `widen` and `tool` may be given
 /// more than once. Every other option is a switch.
@@ -98,7 +100,7 @@ pub const COMMANDS: &[Command] = &[
         name: "status",
         arg: Some("id"),
         required: false,
-        flags: READ,
+        flags: READING,
         moves: &[],
         refusals: &[],
         schemas: &["fabrewk.status/5", "fabrewk.subject/4"],
@@ -107,7 +109,7 @@ pub const COMMANDS: &[Command] = &[
         name: "config",
         arg: Some("key"),
         required: false,
-        flags: READ,
+        flags: READING,
         moves: &[],
         refusals: &[
             PolicyAbsent,
@@ -123,7 +125,7 @@ pub const COMMANDS: &[Command] = &[
         name: "check",
         arg: None,
         required: false,
-        flags: READ,
+        flags: READING,
         moves: &[],
         refusals: &[],
         schemas: &["fabrewk.check/2"],
@@ -143,6 +145,7 @@ pub const COMMANDS: &[Command] = &[
             "audience",
             "excluded",
             "json",
+            "compact",
             "help",
         ],
         moves: &[],
@@ -193,7 +196,6 @@ pub const COMMANDS: &[Command] = &[
         moves: &["assessed", "publication-decided", "policy-adopted", "alambique-baseline", "installed"],
         refusals: &[
             TerminalRequired,
-            AgentEnvironment,
             NotARepository,
             AliasInvalid,
             PrivateFolderIncluded,
@@ -230,9 +232,17 @@ pub const COMMANDS: &[Command] = &[
         arg: Some("file"),
         required: true,
         flags: READ,
-        moves: &["stage-proposed", "task-proposed"],
-        refusals: &[StageClosed, TaskInvalid, ProtectedPath, ProtectedPathWildcard, CheckDuplicate],
-        schemas: &["fabrewk.proposed/2"],
+        moves: &["stage-proposed", "task-proposed", "proposal-recorded"],
+        refusals: &[
+            StageClosed,
+            TaskInvalid,
+            ProtectedPath,
+            ProtectedPathWildcard,
+            CheckDuplicate,
+            AnswerInvalid,
+            MaintainerUnlisted,
+        ],
+        schemas: &["fabrewk.proposed/2", "fabrewk.asked/1"],
     },
     Command {
         name: "authorize",
@@ -558,6 +568,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Parsed, Usage> 
     let (mut command, mut arg, mut help, mut version, mut json): (Option<&'static Command>, _, _, _, _) =
         (None, None, false, false, false);
     let mut options = Options::default();
+    let mut compact = false;
     loop {
         let next = p.next().map_err(|e| match e {
             lexopt::Error::UnexpectedValue { option, .. } => usage("usage.value", option, command),
@@ -636,6 +647,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Parsed, Usage> 
                 "version" => version = true,
                 "run" => options.run = true,
                 "report" => options.report = true,
+                "compact" => compact = true,
                 _ => json = true,
             },
             Some(A::Long(f)) => return Err(usage("usage.flag", format!("--{f}"), command)),
@@ -658,6 +670,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Parsed, Usage> 
         // `--json` given before the command is still that command's option, or none, help asked or not (P10C-8,
         // P10C-10).
         (Some(c), _, _) if json && !c.flags.contains(&"json") => Err(usage("usage.flag", "--json", Some(c))),
+        (c, _, _) if json && compact => Err(usage("usage.formats", "--compact", c)),
         (_, true, false) => Ok(Parsed::Help(command)),
         (None, false, false) if json => Err(usage("usage.flag", "--json", None)),
         (None, false, true) => Ok(Parsed::Version { json }),
@@ -737,6 +750,11 @@ pub fn answer_format(lang: &str) -> String {
     )
 }
 
+/// The format of `propose`'s file for an edit asked in the chat, in `lang` (formula 1f point 5).
+pub fn chat_format(lang: &str) -> String {
+    format!("{}\n{}", say(lang, "format.chat", &[]), format_rows(lang, crate::task::format_of(&crate::fermento::CHAT)))
+}
+
 /// An option as help lists it: `--say <words>`, `--json`.
 fn option(f: &str) -> String {
     match VALUES.iter().find(|v| v.0 == f) {
@@ -783,8 +801,12 @@ pub fn help(lang: &str, command: Option<&Command>) -> String {
             }
             let flags: Vec<_> = c.flags.iter().map(|f| flag(f)).collect();
             out += &format!("\n{}:\n{}", t("help.options"), pad(&flags));
+            // What a person's move does with their words (formula 1f point 3).
+            if c.flags.contains(&"say") {
+                out += &format!("\n{}:\n  {}\n", t("help.words"), t(&format!("command.{}.words", c.name)));
+            }
             if c.name == "propose" {
-                out += &format!("\n{}:\n{}", t("help.format"), file_format(lang));
+                out += &format!("\n{}:\n{}\n{}", t("help.format"), file_format(lang), chat_format(lang));
             }
             if c.name == "sweep" {
                 out += &format!("\n{}:\n{}", t("help.format"), answer_format(lang));
@@ -874,6 +896,13 @@ pub fn posix() -> String {
     )
 }
 
+/// The compact layouts of `schemas`, one line per kind of line: the schema, the tag, then the fields in order.
+fn layouts(schemas: &[&str]) -> String {
+    let lines = super::compact::LAYOUTS.iter().filter(|(s, _)| schemas.contains(s));
+    let row = |s: &str, (tag, _, fields): &super::compact::Line| format!("- `{s}` `{tag}`: {}\n", fields.join(" "));
+    lines.flat_map(|(s, l)| l.iter().map(move |line| row(s, line))).collect()
+}
+
 /// The reference documentation in `lang`, in Markdown.
 pub fn reference(lang: &str, checks: &[(String, String, String)]) -> String {
     let t = |k: &str| say(lang, k, &[]);
@@ -886,6 +915,9 @@ pub fn reference(lang: &str, checks: &[(String, String, String)]) -> String {
         for f in c.flags {
             out += &format!("- `{}`: {}\n", option(f), t(&flag_key(f)));
         }
+        if c.flags.contains(&"say") {
+            out += &format!("\n{}: {}\n", t("help.words"), t(&format!("command.{}.words", c.name)));
+        }
         let moves: Vec<String> = c.moves.iter().map(|m| format!("`{m}` ({})", t(&format!("kind.{m}")))).collect();
         let moves = if moves.is_empty() { t("reference.none") } else { moves.join(", ") + "." };
         out += &format!("\n{} {moves}\n", t("reference.moves"));
@@ -893,8 +925,11 @@ pub fn reference(lang: &str, checks: &[(String, String, String)]) -> String {
         if !schemas.is_empty() {
             out += &format!("\n{} {}\n", t("reference.documents"), schemas.join(", "));
         }
+        if c.flags.contains(&"compact") {
+            out += &format!("\n{}\n\n{}", t("reference.compact"), layouts(c.schemas));
+        }
         if c.name == "propose" {
-            out += &format!("\n{}\n\n```text\n{}```\n", t("help.format"), file_format(lang));
+            out += &format!("\n{}\n\n```text\n{}\n{}```\n", t("help.format"), file_format(lang), chat_format(lang));
         }
         if c.name == "sweep" {
             out += &format!("\n{}\n\n```text\n{}```\n", t("help.format"), answer_format(lang));
@@ -923,9 +958,11 @@ pub fn reference(lang: &str, checks: &[(String, String, String)]) -> String {
         out += &format!("- `fabrewk --{f}`: {}\n", t(&flag_key(f)));
     }
     out += &format!(
-        "\n{} {}\n\n## {}\n\n",
+        "\n{} {}\n\n{}\n\n{}\n## {}\n\n",
         t("reference.documents"),
         SCHEMAS.map(|s| format!("`{s}`")).join(", "),
+        t("reference.compact"),
+        layouts(&SCHEMAS[..3]),
         t("reference.exits")
     );
     for e in EXITS {

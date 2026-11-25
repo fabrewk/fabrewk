@@ -468,7 +468,9 @@ fn req_ins_6_onboard_is_offered_inside_a_repository_with_a_terminal_and_never_in
             let ran = s.on_terminal("y\n", &[(marker, value)]);
             assert_eq!(ran.status, 0, "{marker}: {ran:?}");
             assert!(!ran.stdout.contains(question) && !ran.stdout.contains("fixture ran"), "{marker}: {ran:?}");
-            let said = format!("{marker} is set, so this runs inside an agent: the next step is fabrewk assess");
+            let said = format!(
+                "{marker} is set, so this runs inside an agent: the next step is fabrewk onboard, which prints"
+            );
             assert!(ran.stdout.contains(&said), "{ran:?}");
         }
     }
@@ -484,12 +486,13 @@ fn req_ins_6_onboard_is_offered_inside_a_repository_with_a_terminal_and_never_in
     assert_eq!(s.written().0, set(&[".local", ".local/bin", ".local/bin/fabrewk"]));
 }
 
-/// Each README (point 11): one ` ```text ` block, the agent's preset prompt, whose commands are its lines indented
-/// by four spaces and whose last command is `fabrewk assess`, never `fabrewk apply`; the script's allowed-signers line
-/// as the script writes it; the script's commands as the manual writes them; and every relative link to a file that
-/// exists.
+/// Each README, the maintainer's entry (alambique 6.45; formula 1f point 4, which supersedes point 11's agent route
+/// ending at `fabrewk assess`): one ` ```text ` block, the one-line prompt that asks an agent to take over the
+/// project, and no Fabrewk command anywhere but the installation's (the script's fetch and run); the script's
+/// allowed-signers line as the script writes it; the script's commands as the manual writes them; and every relative
+/// link to a file that exists.
 #[test]
-fn req_ins_6_the_agent_route_ends_at_assess_and_the_readmes_name_the_script_s_signers() {
+fn formula_1f_4_the_readmes_are_the_maintainer_s_entry_and_name_the_script_s_signers() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let text = script_text();
     let signers = text.lines().find(|l| l.starts_with("allowed_signers=")).unwrap();
@@ -501,12 +504,12 @@ fn req_ins_6_the_agent_route_ends_at_assess_and_the_readmes_name_the_script_s_si
         assert_eq!(doc.matches("```text\n").count(), 1, "{readme}");
         let prompt = &doc[doc.find("```text\n").unwrap() + 8..];
         let prompt = &prompt[..prompt.find("\n```").unwrap()];
-        let commands: Vec<&str> =
-            prompt.lines().filter_map(|l| l.strip_prefix("    ")).filter(|l| !l.starts_with(' ')).collect();
-        assert!(commands.len() >= 2, "{readme}: {prompt}");
-        assert!(commands.last().unwrap().starts_with("fabrewk assess "), "{readme}: {commands:?}");
-        assert!(commands.iter().all(|c| !c.starts_with("fabrewk apply")), "{readme}: {commands:?}");
-        assert!(commands.iter().all(|c| !c.contains("| sh")), "{readme}: the agent never pipes the script");
+        assert!(!prompt.contains('\n') && prompt.contains(&format!("/v{VERSION}/install.sh")), "{readme}: {prompt}");
+        // No command of Fabrewk's, nor its program's options: only the installation's commands name it.
+        for c in fabrewk_core::cli::COMMANDS {
+            assert!(!doc.contains(&format!("fabrewk {}", c.name)), "{readme} names fabrewk {}", c.name);
+        }
+        assert!(!doc.contains("fabrewk --"), "{readme}");
         assert!(doc.contains(&format!("\n{signers}\n")), "{readme}");
         let guide = fs::read_to_string(root.join(manual)).unwrap();
         assert!(guide.contains(&format!("\n    {signers}\n")), "{manual}");

@@ -845,15 +845,14 @@ fn assessed(asked: &Asked) -> Result<(Value, String), Error> {
         && incomplete.is_empty()
         && key.is_some()
         && !plan["reasons"].as_array().into_iter().flatten().any(|x| x["reason"] == "settings-invalid");
-    let apply = if ready { apply_commands(&digest, &answers, lang) } else { Vec::new() };
+    let apply = if ready { apply_commands(&digest, &answers) } else { Vec::new() };
     let text = render(lang, &plan, &digest, &apply);
     Ok((json!({"schema": "fabrewk.assessment/1", "digest": digest, "plan": plan, "apply": apply}), text))
 }
 
-/// The `apply` command the plan corresponds to (point 2): the same options, each value quoted, and the place of the
-/// person's words.
-fn apply_commands(digest: &str, answers: &BTreeMap<&str, Value>, lang: &str) -> Vec<Value> {
-    let words = format!("<{}>", say(lang, "assess.words", &[]));
+/// The `apply` command the plan corresponds to (point 2): the same options, each value quoted; no place for the
+/// person's words, which `apply` asks on their terminal, so that it pastes as it is (formula 1f point 1).
+fn apply_commands(digest: &str, answers: &BTreeMap<&str, Value>) -> Vec<Value> {
     let mut parts: Vec<(String, &str)> = Vec::new();
     for k in ["mode", "publication", "alias", "key", "tool", "lang", "purpose", "audience", "excluded"] {
         let values: Vec<&str> = match &answers.get(k) {
@@ -863,7 +862,6 @@ fn apply_commands(digest: &str, answers: &BTreeMap<&str, Value>, lang: &str) -> 
         };
         parts.extend(values.into_iter().map(|v| (format!("--{k}="), v)));
     }
-    parts.push(("--say=".into(), &words));
     commands(&format!("fabrewk apply {digest}"), &parts)
 }
 

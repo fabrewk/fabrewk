@@ -70,8 +70,9 @@ Delete `~/.local/bin/fabrewk`. Nothing else was installed.
 ### On the terminal: `fabrewk onboard`
 
 When the script runs inside a Git repository and a terminal is present, it offers to run `fabrewk onboard` there.
-You can also run it yourself at the repository's root. It refuses inside an agent (`AGENT_ENVIRONMENT`) and without a
-terminal (`TERMINAL_REQUIRED`). It asks, in this order:
+You can also run it yourself at the repository's root. It refuses without a terminal (`TERMINAL_REQUIRED`); inside an
+agent it asks nothing and prints instead what the agent follows to onboard the repository (see below). It asks, in
+this order:
 
 1. the language of the interview and of the project's canonical documentation (for example `en` or `es-MX`);
 2. the mode: `adopt`, for Fabrewk to administer the repository, or `review`, to only review it (review mode is not
@@ -95,16 +96,19 @@ empty one, or the end of input applies nothing and says so. Your words are recor
 
 ### Through an agent: `fabrewk assess`, then `fabrewk apply`
 
-An agent can prepare the same plan, but only a person applies it. The agent asks you the same questions in chat and
-runs `fabrewk assess` with your answers as options, for example:
+An agent can prepare the same plan, but only a person applies it. The README's one-line prompt asks the agent to
+install Fabrewk and take over the repository; inside an agent the script names `fabrewk onboard`, which there prints
+what the agent follows, versioned with the program: the questions to ask you in the chat, the publication warning,
+the assessment, and the moves it leaves to you. The agent asks you the same questions in chat and runs
+`fabrewk assess` with your answers as options, for example:
 
     fabrewk assess --mode adopt --publication published --alias ana --key ~/.ssh/id_ed25519.pub --tool claude --lang en --purpose 'What the project must achieve' --audience 'For whom' --excluded 'What it leaves out'
 
 `assess` writes nothing, not even a cache, and uses no network. It prints the verdict, the plan, the plan's digest,
-and the exact `apply` command, quoted for fish and for a POSIX shell. You read the plan and run that command in your
-own terminal, replacing `<your words>` with yours:
+and the exact `apply` command, quoted for fish and for a POSIX shell, with the plan's digest in it. You read the plan
+and paste that command as it is in your own terminal, which then asks for your own words; for example:
 
-    fabrewk apply <digest> --mode='adopt' --publication='published' … --say='<your words>'
+    fabrewk apply 3f1c…e9 --mode='adopt' --publication='published' --alias='ana' --key='/home/ana/.ssh/id_ed25519.pub' --lang='en'
 
 `apply` refuses inside an agent (`AGENT_ENVIRONMENT`). This check is cooperative: a process can clear its
 environment. What binds the act to you is the signature with your key; a key that asks for a touch closes the gap
@@ -153,4 +157,5 @@ answer is recorded in your own words.
   Fabrewk serves.
 - `fabrewk status` shows the state of the work.
 - The project file declares no model and no profile yet: a maestro adds them to `.brewstillery/settings.toml` and
-  adopts it again with `fabrewk adopt --say '<words>'`. See [Working with Fabrewk](working.md).
+  adopts it again with `fabrewk adopt`, which asks for their words on a terminal; from the chat, the agent carries
+  them as said. See [Working with Fabrewk](working.md).

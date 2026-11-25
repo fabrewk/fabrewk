@@ -246,11 +246,15 @@ const SWEEP: T = T::Obj(&[
     ("heads", T::Map(&HEAD)),
     ("?skills", T::List(&SKILLS)),
 ]);
-/// A proposal, tied before formula 1e to a numbered point and since to the digest of the idea it answers.
+/// The words a maestro asked for an edit with in the chat, kept with the proposal (formula 1f point 5).
+const ASKED: T = T::Obj(&[("text", T::Text), ("lang", T::Tag)]);
+/// A proposal, tied before formula 1e to a numbered point, since to the digest of the idea it answers, and since 1f, when
+/// it comes from the chat, to the words that asked for it.
 const RECORDED: T = T::Obj(&[
     ("id", T::Id('p')),
     ("?point", POINT_REF),
     ("?idea", T::Hex(64)),
+    ("?asked", ASKED),
     ("target", T::One(TARGETS)),
     ("base", T::Hex(64)),
     ("units", T::List(&UNIT)),
@@ -278,6 +282,13 @@ pub(crate) const ANSWER: T = T::Obj(&[
     ("agent", T::Obj(&[("tool", T::Text), ("provider", T::Text), ("model", T::Text)])),
     ("ideas", T::List(&T::Obj(&[("idea", T::Text), ("recommendation", RECOMMENDATION), ("?edit", EDIT)]))),
     ("?withdraw", T::List(&T::Id('p'))),
+]);
+/// The file `propose` reads for an edit a maestro asked for in the chat (formula 1f point 5): who asked, in what words,
+/// and the edit drafted, with no fermento's idea.
+pub(crate) const CHAT: T = T::Obj(&[
+    ("agent", T::Obj(&[("tool", T::Text), ("provider", T::Text), ("model", T::Text)])),
+    ("asked", T::Obj(&[("alias", T::Text), ("text", T::Text), ("lang", T::Tag)])),
+    ("edit", EDIT),
 ]);
 
 fn invalid(why: impl Into<String>) -> Error {
@@ -338,9 +349,10 @@ pub fn check(kind: &str, p: &Value) -> Result<(), Error> {
     };
     content(schema, kind, p)?;
     match kind {
-        // Tied to a numbered point before formula 1e or to an idea since, never to both or neither (F1E-4).
-        "proposal-recorded" if p.get("point").is_some() == p.get("idea").is_some() => {
-            Err(invalid("proposal: tied to a point or to an idea, once"))
+        // Tied to a numbered point before formula 1e, to an idea since, or to the words asked in the chat since 1f, to
+        // one of them alone (F1E-4).
+        "proposal-recorded" if ["point", "idea", "asked"].iter().filter(|k| p.get(**k).is_some()).count() != 1 => {
+            Err(invalid("proposal: tied to a point, an idea or the words asked, once"))
         }
         "sweep-recorded" if p.get("points").is_some() == p.get("ideas").is_some() => {
             Err(invalid("sweep: its points or its ideas, once"))
@@ -355,6 +367,12 @@ pub fn check(kind: &str, p: &Value) -> Result<(), Error> {
 /// held on replay, with the proposal's state.
 pub(crate) fn shape(kind: &str, p: &Value) -> bool {
     check(kind, p).map_or_else(|e| e.code() != Some(Code::RecordVersionUnknown), |_| true)
+}
+
+/// The file of an edit asked in the chat: its shape and its edit's content; every failure is `ANSWER_INVALID`.
+pub fn check_chat(given: &Value) -> Result<(), Error> {
+    content(&CHAT, "file", given).map_err(|e| refuse(Code::AnswerInvalid, None, e.detail()))?;
+    edit(&given["edit"])
 }
 
 /// The answer file's content: its shape and the content of [`check`], and each idea given once; every failure is
@@ -509,8 +527,12 @@ pub fn first_complete<'a>(record: &'a Replay, alias: &str, tasks: &[&String]) ->
 }
 
 /// The title of the idea `p` answers (formula 1e point 3): the recommendation the last sweep that answered that idea
-/// gave it, by the digest of its text, or, for a proposal recorded before 1e, by its numbered point.
+/// gave it, by the digest of its text, or, for a proposal recorded before 1e, by its numbered point; for one asked in
+/// the chat, the words that asked for it (formula 1f point 5).
 fn about(record: &Replay, alias: &str, p: &Proposal) -> String {
+    if let Some(words) = p.payload["asked"]["text"].as_str() {
+        return one_line(words);
+    }
     let events = record.streams.get(&format!("fermento-{alias}")).into_iter().flatten();
     let (idea, point) = (&p.payload["idea"], &p.payload["point"]);
     let given = |s: &Event| -> Option<String> {
@@ -538,12 +560,9 @@ fn fence(text: &str) -> String {
 pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
     let t = |key: &str, params: &[(&str, &str)]| say(lang, &format!("fermento.{key}"), params);
     let sweep = last_sweep(record, alias);
-    let waiting: Vec<Proposal> = {
-        let all = proposals(record).unwrap_or_default();
-        let mut mine: Vec<Proposal> = all.into_values().filter(|p| p.alias == alias && p.state == "pending").collect();
-        mine.sort_by_key(|p| p.id.clone());
-        mine
-    };
+    let all = proposals(record).unwrap_or_default();
+    let mine: Vec<&Proposal> = all.values().filter(|p| p.alias == alias).collect();
+    let waiting: Vec<&Proposal> = mine.iter().copied().filter(|p| p.state == "pending").collect();
     let empty = Vec::new();
     let ideas = sweep.and_then(|s| s.value["payload"]["ideas"].as_array()).unwrap_or(&empty);
     if ideas.is_empty() && waiting.is_empty() {
@@ -559,6 +578,12 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
             s("clarify"),
             t("destination", &[("destination", s("destination"))])
         );
+        // An idea a maestro decided a proposal of, with none left pending, is one the maintainer deletes, at every sweep
+        // while it stands (6.8; formula 1f point 6); a withdrawn draft decides nothing.
+        let tied = || mine.iter().filter(|p| p.payload["idea"] == r["idea"]);
+        if tied().any(|p| matches!(p.state, "incorporated" | "discarded")) && tied().all(|p| p.state != "pending") {
+            out += &format!("{}\n\n", t("delete", &[]));
+        }
     }
     if !waiting.is_empty() {
         out += &format!("### {}\n\n", t("proposals", &[]));
@@ -566,7 +591,7 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
     // Each proposal in prose (formula 1c point 4): what it changes, what approving it does, and the two short commands
     // that decide it, each of which asks for the maestro's words; the identifier is only in them. Whether the idea it
     // answers still stands in the fermento does not matter (formula 1e point 4).
-    for p in &waiting {
+    for &p in &waiting {
         let target = p.payload["target"].as_str().unwrap_or_default();
         let moved = moved(record, p);
         let title = t(

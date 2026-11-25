@@ -1,0 +1,457 @@
+//! The formula's subphase 1f through the built binary (FORMULA.md, "1f. Commands for agents and people"): every
+//! command a person is shown pastes as it is in sh and in fish (point 1); the reading commands' compact form, its
+//! fields and its size against `--json` (point 2); help that says what each person's move does with their words
+//! (point 3); the guide `onboard` prints inside an agent (point 4; the READMEs are held by the script's tests); a
+//! proposal recorded from the chat and approved with no fermento (point 5); and the answer naming each idea whose
+//! proposals are all decided as one to delete (point 6). Every refusal asserts that nothing was written.
+
+mod common;
+
+use common::*;
+use fabrewk_core::cli::{self, CATALOGUES, COMMANDS, Parsed};
+use serde_json::{Value, json};
+use std::fs;
+use std::process::Command;
+
+const SAY: &str = "Lo apruebo: es lo que pedí.";
+const AGENT: &str = r#"{"tool": "claude-code", "provider": "anthropic", "model": "claude-opus-5-5"}"#;
+
+fn ok(ran: &Ran) {
+    assert_eq!(ran.status, 0, "{ran:?}");
+}
+
+/// The program and the arguments each shell gives it when it runs `command`, `fabrewk` and `git` being functions that
+/// print them: a redirection, a glob or an expansion the command holds shows as a failure or as other words.
+fn argv(shell: &str, command: &str) -> Vec<String> {
+    let script = match shell {
+        "fish" => format!(
+            "function fabrewk; printf 'fabrewk\\0'; for a in $argv; printf '%s\\0' $a; end; end; \
+             function git; printf 'git\\0'; for a in $argv; printf '%s\\0' $a; end; end; {command}"
+        ),
+        _ => format!(
+            "fabrewk() {{ printf 'fabrewk\\0'; for a; do printf '%s\\0' \"$a\"; done; }}; \
+             git() {{ printf 'git\\0'; for a; do printf '%s\\0' \"$a\"; done; }}; {command}"
+        ),
+    };
+    let flag = if shell == "fish" { "--no-config" } else { "-e" };
+    let dir = tmp("commands-argv");
+    let out = Command::new(shell)
+        .args([flag, "-c", &script])
+        .current_dir(&dir)
+        .output()
+        .unwrap_or_else(|_| panic!("{shell} is needed"));
+    assert!(out.status.success(), "{shell}: {command}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).unwrap().split('\0').filter(|a| !a.is_empty()).map(str::to_owned).collect()
+}
+
+/// Holds `command`, printed for `shell` (`any`, `fish` or `posix`), to formula 1f point 1: no placeholder, and the
+/// words each shell gives are the ones the declaration accepts, the same in both when it serves both.
+fn pastes(command: &str, shell: &str) {
+    let shells: &[&str] = match shell {
+        "fish" => &["fish"],
+        "posix" => &["dash", "bash"],
+        _ => &["fish", "dash", "bash"],
+    };
+    let words: Vec<Vec<String>> = shells.iter().map(|s| argv(s, command)).collect();
+    assert!(words.windows(2).all(|w| w[0] == w[1]), "the shells read {command} apart: {words:?}");
+    // An unquoted `<…>` would have been a redirection the shell refused; none is left as a word either.
+    let placeholder = |w: &String| {
+        let named = |rest: &str| {
+            rest.find('>').is_some_and(|e| rest[..e].chars().all(|c| c.is_alphanumeric() || " -_".contains(c)))
+        };
+        w.contains('…') || w.match_indices('<').any(|(i, _)| named(&w[i + 1..]))
+    };
+    assert!(!words[0].iter().any(placeholder), "a placeholder in {command}");
+    if words[0][0] == "fabrewk" {
+        let parsed = cli::parse(words[0][1..].iter().map(std::ffi::OsString::from));
+        assert!(matches!(parsed, Ok(Parsed::Run { .. }) | Ok(Parsed::Help(_))), "the declaration refuses {command}");
+    }
+}
+
+/// The commands a human output shows a person: each line that, trimmed, starts with `fabrewk `.
+fn shown(text: &str) -> Vec<String> {
+    text.lines().map(str::trim).filter(|l| l.starts_with("fabrewk ")).map(str::to_owned).collect()
+}
+
+/// The commands a document lists: its `next`, `run` and `apply` fields, at any depth, each with its shell.
+fn listed(v: &Value, out: &mut Vec<(String, String)>) {
+    match v {
+        Value::Object(o) => {
+            for (k, x) in o {
+                match (k.as_str(), x) {
+                    ("run", Value::String(c)) => out.push((c.clone(), "any".into())),
+                    ("next", Value::Array(a)) => {
+                        out.extend(a.iter().filter_map(Value::as_str).map(|c| (c.to_owned(), "any".to_owned())));
+                        a.iter().filter(|x| !x.is_string()).for_each(|x| listed(x, out));
+                    }
+                    ("command", Value::String(c)) => {
+                        out.push((c.clone(), o["shell"].as_str().unwrap_or("any").to_owned()))
+                    }
+                    _ => listed(x, out),
+                }
+            }
+        }
+        Value::Array(a) => a.iter().for_each(|x| listed(x, out)),
+        _ => {}
+    }
+}
+
+/// A rules edit adding `R<n>` to the rules as they stand in `fx`'s record: one a maestro can approve.
+fn rules_edit(fx: &Fx, n: u64, text: &str) -> Value {
+    let record = fabrewk_core::record::replay(&fx.domain, &fabrewk_core::identity::PolicyVerifier).unwrap();
+    let rules = fabrewk_core::alambique::rules(&record);
+    let units = vec![json!({"kind": "rule", "n": n, "text": text})];
+    let result = fabrewk_core::alambique::apply_rules(&rules, &units).unwrap();
+    json!({"target": "rules", "base": fabrewk_core::alambique::rules_digest(&rules), "units": units, "keys": [],
+           "result": fabrewk_core::alambique::rules_digest(&result)})
+}
+
+/// The file of an edit `alias` asked for in the chat with `words`, written outside the repository as `name`.
+fn chat(fx: &Fx, name: &str, alias: &str, words: &str, edit: Value) -> String {
+    let doc = json!({"agent": serde_json::from_str::<Value>(AGENT).unwrap(),
+                     "asked": {"alias": alias, "text": words, "lang": "es-MX"}, "edit": edit});
+    let path = fx.root.parent().unwrap().join(name);
+    fs::write(&path, serde_json::to_vec(&doc).unwrap()).unwrap();
+    path.to_str().unwrap().to_owned()
+}
+
+/// The answer to `xel`'s fermento: each numbered idea, with `edits` by number, written outside the domain.
+fn answer(fx: &Fx, edits: &[(u32, Value)]) -> String {
+    let (text, parts) = fabrewk_core::fermento::open(&fx.domain, "xel", "es").unwrap();
+    let rows: Vec<Value> = ideas_in(parts.input(&text))
+        .iter()
+        .map(|p| {
+            let rec = json!({"point": format!("About {}", p.number), "clarify": "Say it.", "destination": "rules"});
+            let mut row = json!({"idea": p.text, "recommendation": rec});
+            if let Some((_, e)) = edits.iter().find(|(n, _)| *n == p.number) {
+                row["edit"] = e.clone();
+            }
+            row
+        })
+        .collect();
+    let doc = json!({"agent": serde_json::from_str::<Value>(AGENT).unwrap(), "ideas": rows});
+    fs::write(fx.root.join("answer.json"), serde_json::to_vec(&doc).unwrap()).unwrap();
+    "answer.json".to_owned()
+}
+
+fn fermento_text(fx: &Fx) -> String {
+    fs::read_to_string(fx.domain.join("xel/fermento.md")).unwrap()
+}
+
+/// The part of the answer under the idea titled `about`, up to the next idea or proposal.
+fn under<'a>(zone: &'a str, about: &str) -> &'a str {
+    let at = zone.find(&format!(". {about}**")).unwrap_or_else(|| panic!("{about} in {zone}"));
+    let rest = &zone[at..];
+    &rest[..rest[3..].find("\n**").map_or(rest.len(), |n| n + 3)]
+}
+
+#[test]
+fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
+    // What an installation prints: the plan's `apply`, with values each shell would split, expand or unquote, and Git's
+    // commands to sign; no place for the words, which `apply` asks on the terminal.
+    let fx = product("commands-paste-install");
+    let mut printed: Vec<(String, String)> = Vec::new();
+    // With a key Git does not sign with yet, the plan also gives Git's commands to set it up.
+    for (who, more) in [
+        ("stranger", &["--purpose", "A $HOME `x` * ; | & > < \"q\" {a,b} ~ # !"][..]),
+        ("ana", &["--audience", "it's \\'"]),
+    ] {
+        let key = fx.keys.join(format!("{who}.pub")).to_str().unwrap().to_owned();
+        let args = [&["assess", "--alias", "ana", "--key", &key, "--publication", "published"][..], more].concat();
+        let doc = fx.run(&[&args[..], &["--json"]].concat()).doc();
+        assert!(!doc["apply"].as_array().unwrap().is_empty(), "{doc}");
+        listed(&doc, &mut printed);
+        printed.extend(shown(&fx.run(&args).stdout).into_iter().map(|c| (c, "human".into())));
+    }
+    // What an installed project prints: status and a subject's next steps, a sweep's answer with its proposals, a
+    // proposal asked in the chat, the views, refusals and usage errors, and the guide inside an agent.
+    let fx = Fx::new("commands-paste", "published");
+    let (stage, task) = fx.stage_and_task();
+    let ran = fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[(1, rules_edit(&fx, 1, "One."))]), "--json"]);
+    ok(&ran);
+    let file = chat(&fx, "chat.json", "xel", "Agrega la regla dos.", rules_edit(&fx, 2, "Two."));
+    let mut runs: Vec<Vec<&str>> = vec![
+        vec!["status"],
+        vec!["status", &stage],
+        vec!["status", &task],
+        vec!["check"],
+        vec!["config"],
+        vec!["propose", &file],
+        vec!["status", "t-00000000"],
+        vec!["approve", "p-00000000", "--say", SAY],
+        vec!["nosuch-flag", "--x"],
+        vec!["status", "--x"],
+    ];
+    runs.push(vec!["sweep", "xel"]);
+    for args in &runs {
+        let human = fx.run(args);
+        printed.extend(shown(&human.all()).into_iter().map(|c| (c, "human".into())));
+        let doc = fx.run(&[&args[..], &["--json"]].concat());
+        if doc.stdout.starts_with('{') {
+            listed(&doc.doc(), &mut printed);
+        }
+    }
+    printed.extend(shown(&fermento_text(&fx)).into_iter().map(|c| (c, "fermento".into())));
+    let status = fs::read_to_string(fx.domain.join("STATUS.md")).unwrap();
+    for code in status.split('`').skip(1).step_by(2).filter(|c| c.starts_with("fabrewk ")) {
+        printed.push((code.to_owned(), "view".into()));
+    }
+    printed.extend(
+        shown(&fx.run_env(&["onboard"], &[("CLAUDECODE", "1")]).stdout).into_iter().map(|c| (c, "guide".into())),
+    );
+    // Every command of the catalogue's run fields, in every language.
+    for (_, text) in CATALOGUES {
+        printed.extend(
+            cli::messages(text).into_iter().filter(|(k, _)| k.ends_with(".run")).map(|(_, v)| (v, "run".into())),
+        );
+    }
+    let kinds: std::collections::BTreeSet<&str> = printed.iter().map(|(_, k)| k.as_str()).collect();
+    for kind in ["any", "human", "fermento", "view", "guide", "run"] {
+        assert!(kinds.contains(kind), "no command of {kind} in {printed:?}");
+    }
+    for want in ["fabrewk approve p-", "fabrewk authorize t-", "fabrewk apply ", "git config user.signingkey"] {
+        assert!(printed.iter().any(|(c, _)| c.starts_with(want)), "{want} in {printed:?}");
+    }
+    printed.sort();
+    printed.dedup();
+    for (command, shell) in &printed {
+        // A human output prints a command for one shell under that shell's label; the document says which.
+        let shell = match shell.as_str() {
+            "fish" | "posix" => shell.as_str(),
+            _ if printed.iter().any(|(c, s)| c == command && (s == "fish" || s == "posix")) => continue,
+            _ => "any",
+        };
+        pastes(command, shell);
+    }
+}
+
+#[test]
+fn formula_1f_2_each_reading_command_gives_a_compact_form_with_stable_fields_smaller_than_its_json() {
+    let fx = Fx::new("commands-compact", "published");
+    let (stage, task) = fx.stage_and_task();
+    let layouts = fabrewk_core::cli::COMPACT_LAYOUTS;
+    let mut sizes = Vec::new();
+    for args in [
+        vec!["status"],
+        vec!["status", &stage],
+        vec!["status", &task],
+        vec!["config"],
+        vec!["config", "project.name"],
+        vec!["check"],
+        vec!["status", "t-00000000"],
+        vec!["config", "no.such"],
+        vec!["assess", "--alias", "ana", "--key", "nowhere.pub", "--publication", "published"],
+    ] {
+        let json = fx.run(&[&args[..], &["--json"]].concat());
+        let compact = fx.run(&[&args[..], &["--compact"]].concat());
+        assert_eq!(json.status, compact.status, "{args:?}");
+        // On standard output, as `--json` gives it, refusals included.
+        assert!(compact.stderr.is_empty(), "{args:?}: {compact:?}");
+        let doc = json.doc();
+        let schema = doc["schema"].as_str().unwrap();
+        let lines: Vec<&str> = compact.stdout.lines().collect();
+        assert_eq!(lines[0], schema, "{args:?}");
+        let (_, layout) = layouts.iter().find(|(s, _)| *s == schema).unwrap_or_else(|| panic!("{schema}"));
+        for line in &lines[1..] {
+            let fields: Vec<&str> = line.split('\t').collect();
+            let (_, _, names) = layout.iter().find(|(t, _, _)| *t == fields[0]).unwrap_or_else(|| panic!("{line}"));
+            assert_eq!(fields.len(), names.len() + 1, "{schema}: {line}");
+            for f in &fields[1..] {
+                assert!(!f.is_empty() && !f.chars().any(char::is_control), "{schema}: {line}");
+                if f.starts_with('"') {
+                    assert!(serde_json::from_str::<String>(f).is_ok(), "{schema}: {f}");
+                }
+            }
+        }
+        assert!(
+            compact.stdout.len() < json.stdout.len(),
+            "{args:?}: {} of {}",
+            compact.stdout.len(),
+            json.stdout.len()
+        );
+        sizes.push(format!(
+            "{} {}: compact {} bytes, --json {} bytes",
+            schema,
+            args.join(" "),
+            compact.stdout.len(),
+            json.stdout.len()
+        ));
+    }
+    // The fields hold the document's values: the next steps, the stage's tasks, the digest `authorize` takes.
+    let doc = fx.run(&["status", &task, "--json"]).doc();
+    let compact = fx.run(&["status", &task, "--compact"]).stdout;
+    assert!(compact.contains(&format!("\nshown\t{}\n", doc["shown"]["digest"].as_str().unwrap())), "{compact}");
+    for n in doc["next"].as_array().unwrap() {
+        assert!(compact.contains(&format!("\nnext\t{}\n", n.as_str().unwrap())), "{compact}");
+    }
+    let compact = fx.run(&["status", "--compact"]).stdout;
+    assert!(compact.contains(&format!("\nstage\t{stage}\tproposed\t{task}\n")), "{compact}");
+    assert!(compact.contains(&format!("\ntask\t{task}\tproposed\n")), "{compact}");
+    // The two forms are one or the other.
+    let both = fx.run(&["status", "--json", "--compact"]);
+    assert_eq!((both.status, both.doc()["schema"].clone()), (2, json!("fabrewk.usage/1")), "{both:?}");
+    // A write command has no compact form.
+    assert_eq!(fx.run(&["propose", "x.json", "--compact"]).status, 2);
+    eprintln!("{}", sizes.join("\n"));
+}
+
+#[test]
+fn formula_1f_3_help_says_what_each_person_s_move_does_and_what_its_words_are_for() {
+    let moves: Vec<_> = COMMANDS.iter().filter(|c| c.flags.contains(&"say")).collect();
+    let names: Vec<&str> = moves.iter().map(|c| c.name).collect();
+    for name in ["apply", "adopt", "approve", "discard", "audit", "authorize", "accept", "reject", "run", "close"] {
+        assert!(names.contains(&name), "{name}");
+    }
+    for (lang, _) in CATALOGUES {
+        let mut seen = std::collections::BTreeSet::new();
+        for c in &moves {
+            let help = cli::help(lang, Some(c));
+            let words = cli::say(lang, &format!("command.{}.words", c.name), &[]);
+            assert!(help.contains(&cli::say(lang, &format!("command.{}.summary", c.name), &[])), "{lang} {}", c.name);
+            assert!(help.contains(&format!("{}:\n  {words}\n", cli::say(lang, "help.words", &[]))), "{lang}: {help}");
+            assert!(seen.insert(words), "{lang}: {} says what another move's words say", c.name);
+        }
+        // A command that takes no words says nothing of them.
+        let status = COMMANDS.iter().find(|c| c.name == "status").unwrap();
+        assert!(!cli::help(lang, Some(status)).contains(&format!("{}:", cli::say(lang, "help.words", &[]))));
+    }
+}
+
+#[test]
+fn formula_1f_4_onboard_inside_an_agent_prints_the_guide_naming_only_commands_that_exist() {
+    let fx = product("commands-guide");
+    let before = fx.snapshot();
+    let ran = fx.run_env(&["onboard"], &[("CLAUDECODE", "1")]);
+    ok(&ran);
+    assert_eq!(fx.snapshot(), before, "the guide writes nothing");
+    assert!(ran.stdout.starts_with(&cli::say("en", "guide.title", &[("version", env!("CARGO_PKG_VERSION"))])));
+    assert!(ran.stdout.contains(&cli::say("en", "warning.text", &[])), "{}", ran.stdout);
+    // Every person's move is left to the maestro: the guide gives no command that makes one, and says the plan is
+    // theirs to apply in their own terminal.
+    let person: Vec<&str> = COMMANDS.iter().filter(|c| c.flags.contains(&"say")).map(|c| c.name).collect();
+    for (lang, text) in CATALOGUES {
+        let runs: Vec<String> = cli::messages(text)
+            .into_iter()
+            .filter(|(k, _)| k.starts_with("guide.") && k.ends_with(".run"))
+            .map(|(_, v)| v)
+            .collect();
+        assert_eq!(runs.len(), 3, "{lang}");
+        for run in &runs {
+            let words: Vec<&str> = run.split(' ').collect();
+            let parsed = cli::parse(words[1..].iter().map(std::ffi::OsString::from));
+            assert!(matches!(parsed, Ok(Parsed::Run { .. } | Parsed::Help(_))), "{lang}: {run}");
+            assert!(!person.contains(&words[1]), "{lang}: the guide runs a person's move: {run}");
+        }
+    }
+    // The same in an agent of another tool, and in an installed project.
+    let ran = fx.run_env(&["onboard"], &[("CODEX_THREAD_ID", "1")]);
+    assert!(ran.status == 0 && ran.stdout.contains(&cli::say("en", "guide.never.text", &[])), "{ran:?}");
+    let fx = Fx::new("commands-guide-installed", "published");
+    let ran = fx.run_env(&["onboard"], &[("CLAUDECODE", "1")]);
+    // It reads no record, as the installation's commands do: in the canonical catalogue.
+    assert!(ran.status == 0 && ran.stdout.contains(&cli::say("en", "guide.ask.text", &[])), "{ran:?}");
+}
+
+#[test]
+fn formula_1f_5_a_proposal_from_the_chat_is_recorded_and_approved_with_no_fermento() {
+    let fx = Fx::new("commands-chat", "published");
+    // No fermento is read or written for it: there is none.
+    fs::remove_file(fx.domain.join("xel/fermento.md")).unwrap();
+    fx.commit("no fermento");
+    let words = "Agrega ya la regla uno, para resolverlo en el chat.";
+    let file = chat(&fx, "chat.json", "xel", words, rules_edit(&fx, 1, "One."));
+    let ran = fx.run(&["propose", &file, "--json"]);
+    ok(&ran);
+    let doc = ran.doc();
+    assert_eq!(
+        (doc["schema"].as_str(), doc["alias"].as_str(), doc["target"].as_str()),
+        (Some("fabrewk.asked/1"), Some("xel"), Some("rules"))
+    );
+    let id = doc["id"].as_str().unwrap().to_owned();
+    assert!(!fx.domain.join("xel/fermento.md").exists());
+    let recorded = fx.events("fermento-xel").pop().unwrap();
+    assert_eq!(recorded["kind"], "proposal-recorded");
+    assert_eq!(recorded["payload"]["asked"], json!({"text": words, "lang": "es-MX"}));
+    assert_eq!(recorded["actor"]["kind"], "agent");
+    assert!(recorded["payload"].get("idea").is_none() && recorded["say"].is_null());
+    ok(&fx.run(&["check"]));
+    // The same proposal twice, a maintainer the policy does not list, and a file of the wrong shape write nothing.
+    let before = fx.snapshot();
+    refused(&fx, &["propose", &file], "RECORD_ID_COLLISION", 1, "es");
+    let stranger = chat(&fx, "stranger.json", "nobody", words, rules_edit(&fx, 1, "One."));
+    refused(&fx, &["propose", &stranger], "MAINTAINER_UNLISTED", 1, "es");
+    let mut bad: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    bad["asked"]["text"] = json!("  ");
+    let path = chat(&fx, "bad.json", "xel", "  ", bad["edit"].clone());
+    refused(&fx, &["propose", &path], "ANSWER_INVALID", 1, "es");
+    bad["edit"]["units"] = json!([]);
+    let path = chat(&fx, "bad.json", "xel", words, bad["edit"].clone());
+    refused(&fx, &["propose", &path], "ANSWER_INVALID", 1, "es");
+    assert_eq!(fx.snapshot(), before);
+    // The maestro approves it with the same signed move, and still no fermento is written.
+    ok(&fx.run(&["approve", &id, "--say", SAY]));
+    assert!(!fx.domain.join("xel/fermento.md").exists());
+    let rules = fs::read_to_string(fx.domain.join("RULES.md")).unwrap();
+    assert!(rules.contains("One."), "{rules}");
+    ok(&fx.run(&["check"]));
+    // A second one, discarded in the chat; a later sweep shows a pending one under the words that asked for it.
+    let other = chat(&fx, "other.json", "xel", "Y la regla dos.", rules_edit(&fx, 2, "Two."));
+    let id = fx.run(&["propose", &other, "--json"]).doc()["id"].as_str().unwrap().to_owned();
+    fs::write(fx.domain.join("xel/fermento.md"), fermento(INPUT)).unwrap();
+    ok(&fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[])]));
+    let zone = fermento_text(&fx);
+    assert!(zone.contains("Y la regla dos.") && zone.contains(&format!("fabrewk approve {id}")), "{zone}");
+    ok(&fx.run(&["discard", &id, "--say", "Ya no hace falta."]));
+}
+
+#[test]
+fn formula_1f_6_the_answer_names_each_idea_whose_proposals_are_all_decided_as_one_to_delete() {
+    let fx = Fx::new("commands-delete", "published");
+    let delete = cli::say("es", "fermento.delete", &[]);
+    // Two ideas, each with a proposal: while they wait, no idea is one to delete.
+    let ran = fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[(1, rules_edit(&fx, 1, "One."))]), "--json"]);
+    ok(&ran);
+    let first = ran.doc()["proposals"][0].as_str().unwrap().to_owned();
+    assert!(!fermento_text(&fx).contains(&delete));
+    // The first is approved; at the next sweep, its idea is named as one to delete, the other not.
+    ok(&fx.run(&["approve", &first, "--say", SAY]));
+    ok(&fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[(2, rules_edit(&fx, 2, "Two."))])]));
+    let zone = fermento_text(&fx);
+    assert!(under(&zone, "About 1").contains(&delete), "{zone}");
+    assert!(!under(&zone, "About 2").contains(&delete), "{zone}");
+    // At every sweep while it stands; the second, discarded, is named too.
+    let second = fx.events("fermento-xel").iter().rev().find(|e| e["kind"] == "proposal-recorded").unwrap()["payload"]
+        ["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    ok(&fx.run(&["discard", &second, "--say", "No hace falta."]));
+    ok(&fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[])]));
+    let zone = fermento_text(&fx);
+    assert!(under(&zone, "About 1").contains(&delete) && under(&zone, "About 2").contains(&delete), "{zone}");
+    // A new draft of a decided idea waits again: it is no longer one to delete. A withdrawn draft decides nothing.
+    ok(&fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[(1, rules_edit(&fx, 3, "Three."))])]));
+    let zone = fermento_text(&fx);
+    assert!(!under(&zone, "About 1").contains(&delete) && under(&zone, "About 2").contains(&delete), "{zone}");
+    let fx = Fx::new("commands-delete-withdrawn", "published");
+    let p = fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[(1, rules_edit(&fx, 1, "One."))]), "--json"]).doc()["proposals"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut doc: Value = serde_json::from_slice(&fs::read(fx.root.join(answer(&fx, &[]))).unwrap()).unwrap();
+    doc["withdraw"] = json!([p]);
+    fs::write(fx.root.join("withdraw.json"), serde_json::to_vec(&doc).unwrap()).unwrap();
+    ok(&fx.run(&["sweep", "xel", "--answer", "withdraw.json"]));
+    assert!(!fermento_text(&fx).contains(&delete), "{}", fermento_text(&fx));
+    // Once the maintainer deletes the idea, the answer names it no more.
+    let fx = Fx::new("commands-delete-gone", "published");
+    let p = fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[(1, rules_edit(&fx, 1, "One."))]), "--json"]).doc()["proposals"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    ok(&fx.run(&["approve", &p, "--say", SAY]));
+    fs::write(fx.domain.join("xel/fermento.md"), fermento("# Fermento\n\n2. Second point,\n   on two lines.\n\n"))
+        .unwrap();
+    ok(&fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[])]));
+    assert!(!fermento_text(&fx).contains(&delete), "{}", fermento_text(&fx));
+}

@@ -1,5 +1,6 @@
 //! `fabrewk propose <file>` (sections 4 and 5; REQ-TASK-2, REQ-TASK-3, REQ-TASK-7, REQ-GATE-1, REQ-GATE-9; part
-//! 7d3a): a stage and its tasks, or tasks added to a stage the record holds, from a JSON file the integrator wrote.
+//! 7d3a): a stage and its tasks, or tasks added to a stage the record holds, from a JSON file the integrator wrote;
+//! or, from a file that holds `asked`, an edit a maestro asked for in the chat (formula 1f point 5, `sweep::asked`).
 //! It grants nothing: anyone may run it, it takes no words, and Fabrewk is the events' actor; an extension's `propose`
 //! request is planned alike, with the extension as their actor (REQ-EXT-3, part 9h). Each move's guards run
 //! in the table's order: for a new stage `TASK_INVALID` and `CHECK_DUPLICATE`; for each task `STAGE_CLOSED`,
@@ -201,6 +202,10 @@ pub(super) fn lines(cx: &Cx, proposed: &Proposed) -> String {
 pub(super) fn run(cx: &Cx, file: &str) -> Result<Out, Failed> {
     let path = cx.root.join(file);
     let value = read(&path, Code::TaskInvalid)?;
+    // An edit a maestro asked for in the chat, not a stage (formula 1f point 5).
+    if value.get("asked").is_some() {
+        return super::sweep::asked(cx, &path, &value);
+    }
     let fabrewk = json!({"kind": "fabrewk"});
     let (proposed, written) = write::run(cx, |record| plan(cx, &path, &value, record, &fabrewk, &Taken::default()))?;
     let (id, new, _) = &proposed.stage;

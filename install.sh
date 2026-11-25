@@ -138,7 +138,7 @@ main() {
         [ -z "$set_" ] || agent=$marker
     done
     if [ -n "$agent" ]; then
-        say "$agent is set, so this runs inside an agent: the next step is fabrewk assess with the maintainer's answers."
+        say "$agent is set, so this runs inside an agent: the next step is fabrewk onboard, which prints what the agent follows to onboard the repository."
     elif command -v git >/dev/null 2>&1 && [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] &&
         (exec </dev/tty >/dev/tty) 2>/dev/null; then
         # The top as Git prints it, its own trailing line ends kept: only the one Git adds is removed.

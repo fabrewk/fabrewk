@@ -225,31 +225,34 @@ fn onboard_s_refusals_are_assess_s_in_the_language_chosen_and_come_before_the_ne
 }
 
 #[test]
-fn terminal_required_without_a_controlling_terminal_and_agent_environment_before_it() {
+fn terminal_required_without_a_controlling_terminal_and_the_guide_inside_an_agent() {
     let fx = product("onboard-tty");
     let before = fx.snapshot();
     // A new session has no controlling terminal: `/dev/tty` cannot be opened. `onboard` takes no `--json` (D-097
-    // point 2), so the code is asserted in the human output alone.
-    for (env, code) in [(&[][..], "TERMINAL_REQUIRED"), (&[("CLAUDECODE", "1")][..], "AGENT_ENVIRONMENT")] {
+    // point 2), so the code is asserted in the human output alone. Inside an agent, with no terminal either, it prints
+    // what the agent follows (formula 1f point 4).
+    let title = say("en", "guide.title", &[("version", env!("CARGO_PKG_VERSION"))]);
+    for (env, code) in [(&[][..], Some("TERMINAL_REQUIRED")), (&[("CLAUDECODE", "1")][..], None)] {
         let mut c = Command::new("setsid");
         isolate(&mut c, &fx.home, None);
         c.envs(env.iter().copied()).current_dir(&fx.root).args(["-w", env!("CARGO_BIN_EXE_fabrewk"), "onboard"]);
         let out = c.stdin(Stdio::null()).output().unwrap();
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        assert_eq!(out.status.code(), Some(1), "{stderr}");
-        assert!(stderr.starts_with(&format!("{code}: ")), "{stderr}");
+        let (stdout, stderr) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        match code {
+            Some(code) => assert!(out.status.code() == Some(1) && stderr.starts_with(&format!("{code}: ")), "{stderr}"),
+            None => assert!(out.status.code() == Some(0) && stdout.starts_with(&title), "{stdout}{stderr}"),
+        }
         assert_eq!(fx.snapshot(), before);
     }
     let usage = fx.run(&["onboard", "--json"]);
     assert_eq!((usage.status, usage.doc()["schema"].clone()), (2, json!("fabrewk.usage/1")), "{usage:?}");
-    // Inside an agent, with a terminal, nothing is asked.
+    // Inside an agent, with a terminal, nothing is asked: the guide is printed, and nothing is written.
     let ran = onboard_env(&fx, &["en"], &[("CLAUDECODE", std::ffi::OsStr::new("1"))]);
-    // The terminal echoes what is typed; nothing else comes before the refusal.
-    assert!(ran.stdout.starts_with("en\nAGENT_ENVIRONMENT: "), "{ran:?}");
+    assert!(ran.stdout.contains(&title), "{ran:?}");
     for lang in ["en", "es"] {
         assert!(!ran.stdout.contains(&say(lang, "onboard.language", &[])), "{ran:?}");
     }
-    assert_eq!((ran.status, fx.snapshot() == before), (1, true), "{ran:?}");
+    assert_eq!((ran.status, fx.snapshot() == before), (0, true), "{ran:?}");
 }
 
 #[test]
