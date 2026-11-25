@@ -15,7 +15,7 @@ Movimientos que puede causar: ninguno.
 
 Documentos con --json: `fabrewk.status/5`, `fabrewk.subject/4`
 
-Forma compacta (--compact), con la etiqueta y los campos de cada línea:
+Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
 - `fabrewk.status/5` `record`: record mode
 - `fabrewk.status/5` `problem`: code path detail run
@@ -27,14 +27,14 @@ Forma compacta (--compact), con la etiqueta y los campos de cada línea:
 - `fabrewk.status/5` `waiting`: who what id since
 - `fabrewk.status/5` `local`: evidence tmp
 - `fabrewk.status/5` `skills`: tool listed names/* shadows/*
-- `fabrewk.status/5` `next`: 
+- `fabrewk.status/5` `next`: .
 - `fabrewk.subject/4` `subject`: id subject state stage lang allowed/*
 - `fabrewk.subject/4` `goal`: goal
 - `fabrewk.subject/4` `event`: seq kind actor at
 - `fabrewk.subject/4` `shown`: digest
 - `fabrewk.subject/4` `accepting`: digest
 - `fabrewk.subject/4` `halt`: code reason
-- `fabrewk.subject/4` `next`: 
+- `fabrewk.subject/4` `next`: .
 
 ## `fabrewk config [<key>] [--json] [--compact]`
 
@@ -49,7 +49,7 @@ Movimientos que puede causar: ninguno.
 
 Documentos con --json: `fabrewk.config/3`, `fabrewk.value/1`
 
-Forma compacta (--compact), con la etiqueta y los campos de cada línea:
+Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
 - `fabrewk.config/3` `config`: policy person backend tools/*
 - `fabrewk.config/3` `value`: key source from value
@@ -82,7 +82,7 @@ Movimientos que puede causar: ninguno.
 
 Documentos con --json: `fabrewk.check/2`
 
-Forma compacta (--compact), con la etiqueta y los campos de cada línea:
+Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
 - `fabrewk.check/2` `check`: errors warnings
 - `fabrewk.check/2` `finding`: check severity code path detail run
@@ -125,7 +125,7 @@ Movimientos que puede causar: ninguno.
 
 Documentos con --json: `fabrewk.assessment/1`
 
-Forma compacta (--compact), con la etiqueta y los campos de cada línea:
+Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
 - `fabrewk.assessment/1` `assessment`: digest plan/verdict plan/incomplete/*
 - `fabrewk.assessment/1` `reason`: reason blocks path detail
@@ -174,7 +174,7 @@ Rechazos
 - `PLAN_CHANGED`: El plan que assess da ahora, con estas opciones, no es el nombrado, o cambió un archivo que el plan escribe: aplicarlo escribiría sobre lo que no viste.
 - `VERDICT_NONE`: El veredicto del plan es none: lo bloquea una de las razones que da.
 - `MODE_NOT_AVAILABLE`: El modo de revisión aún no está construido, así que un plan para él no se puede aplicar.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `ALIAS_INVALID`: Un nombre que no es un alias válido: minúsculas, dígitos y guiones sueltos, empezando con una letra, de 32 caracteres a lo más, y que no sea un nombre reservado.
@@ -211,6 +211,8 @@ Hace en la terminal las preguntas de la instalación, muestra el plan y lo aplic
 
 - `--help`: Muestra esta ayuda.
 
+Tus palabras: Las palabras que pide la entrevista después de tu sí dicen por qué traes Fabrewk a este repositorio como lo muestra el plan. El registro las guarda tal cual, firmadas con tu llave, con la instalación y la primera adopción de la política, como en apply.
+
 Movimientos que puede causar: `assessed` (repositorio evaluado), `publication-decided` (publicación decidida), `policy-adopted` (política adoptada), `alambique-baseline` (base del alambique), `installed` (instalado).
 
 Rechazos
@@ -220,7 +222,7 @@ Rechazos
 - `ALIAS_INVALID`: Un nombre que no es un alias válido: minúsculas, dígitos y guiones sueltos, empezando con una letra, de 32 caracteres a lo más, y que no sea un nombre reservado.
 - `PRIVATE_FOLDER_INCLUDED`: La configuración de Git nombra un archivo de la carpeta privada de Fabrewk, un include o su archivo de atributos, que Git abriría: assess se detiene antes de ejecutar cualquier otro Git.
 - `PLAN_CHANGED`: El plan que assess da ahora, con estas opciones, no es el nombrado, o cambió un archivo que el plan escribe: aplicarlo escribiría sobre lo que no viste.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `DOMAIN_NOT_IGNORED`: El repositorio del producto no ignora .brewstillery/, así que un commit ahí lo publicaría.
 - `RECORD_ABSENT`: Aquí no hay registro.
@@ -266,7 +268,7 @@ Documentos con --json: `fabrewk.adopted/2`
 Rechazos
 
 - `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `SETTINGS_INVALID`: Un archivo de ajustes no se lee o no valida.
@@ -383,6 +385,7 @@ Rechazos
 - `CHECK_DUPLICATE`: Una comprobación tiene dos definiciones distintas.
 - `ANSWER_INVALID`: El archivo de la respuesta no tiene la forma que lee sweep, o uno de sus textos rompería las partes del fermento: un encabezado Maestro o Agente, una línea MAESTRO: o AGENTE:, o la marca del separador anterior.
 - `MAINTAINER_UNLISTED`: Ese alias no es mantenedor de la política vigente.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `RECORD_ABSENT`: Aquí no hay registro.
 - `INSTALLATION_INCOMPLETE`: Aquí empezó un apply que no terminó, así que ningún otro comando puede escribir hasta que termine.
 - `POLICY_ABSENT`: No hay una política adoptada, así que no hay configuración efectiva ni mantenedores.
@@ -432,7 +435,7 @@ Rechazos
 
 - `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
 - `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `BOUND_EXCEEDED`: El movimiento sale de lo que la fórmula aprobada deja hacer a un agente: no hay un corte en curso, o el movimiento pasa un límite de la fase del corte, que el detalle nombra.
@@ -494,7 +497,7 @@ Rechazos
 
 - `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
 - `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `BOUND_EXCEEDED`: El movimiento sale de lo que la fórmula aprobada deja hacer a un agente: no hay un corte en curso, o el movimiento pasa un límite de la fase del corte, que el detalle nombra.
@@ -554,7 +557,7 @@ Rechazos
 
 - `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
 - `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `BOUND_EXCEEDED`: El movimiento sale de lo que la fórmula aprobada deja hacer a un agente: no hay un corte en curso, o el movimiento pasa un límite de la fase del corte, que el detalle nombra.
@@ -606,7 +609,7 @@ Rechazos
 
 - `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
 - `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `BOUND_EXCEEDED`: El movimiento sale de lo que la fórmula aprobada deja hacer a un agente: no hay un corte en curso, o el movimiento pasa un límite de la fase del corte, que el detalle nombra.
@@ -836,7 +839,7 @@ Rechazos
 - `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
 - `FORMULA_UNAPPROVED`: La fórmula no es el texto que un maestro aprobó por última vez: cambió, o nunca se aprobó.
 - `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `SIGNATURE_UNCONFIRMED`: El movimiento que lleva un agente lo firma solo el agente SSH, y no dio ninguna firma: no se alcanza ningún agente SSH (SSH_AUTH_SOCK), no tiene la llave con que firma Git, o no se confirmó el uso de la llave.
@@ -887,7 +890,7 @@ Rechazos
 - `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
 - `PROPOSAL_UNKNOWN`: Ninguna propuesta del registro tiene ese identificador.
 - `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `SIGNATURE_UNCONFIRMED`: El movimiento que lleva un agente lo firma solo el agente SSH, y no dio ninguna firma: no se alcanza ningún agente SSH (SSH_AUTH_SOCK), no tiene la llave con que firma Git, o no se confirmó el uso de la llave.
@@ -938,7 +941,7 @@ Rechazos
 - `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
 - `PROPOSAL_UNKNOWN`: Ninguna propuesta del registro tiene ese identificador.
 - `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `PROPOSAL_STALE`: Otra propuesta cambió las reglas del proyecto desde entonces, o el texto redactado no da el resultado que predice.
@@ -996,7 +999,7 @@ Rechazos
 
 - `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
 - `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
-- `ROLE_FORBIDDEN`: La llave que firma este movimiento no tiene en la política ningún rol que pueda hacerlo.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `BOUND_EXCEEDED`: El movimiento sale de lo que la fórmula aprobada deja hacer a un agente: no hay un corte en curso, o el movimiento pasa un límite de la fase del corte, que el detalle nombra.
@@ -1039,7 +1042,7 @@ Rechazos
 
 Documentos con --json: `fabrewk.refused/1`, `fabrewk.usage/1`, `fabrewk.internal/1`, `fabrewk.version/1`
 
-Forma compacta (--compact), con la etiqueta y los campos de cada línea:
+Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
 - `fabrewk.refused/1` `refused`: code path detail run
 - `fabrewk.usage/1` `usage`: message run

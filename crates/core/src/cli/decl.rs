@@ -241,6 +241,7 @@ pub const COMMANDS: &[Command] = &[
             CheckDuplicate,
             AnswerInvalid,
             MaintainerUnlisted,
+            RoleForbidden,
         ],
         schemas: &["fabrewk.proposed/2", "fabrewk.asked/1"],
     },
@@ -801,9 +802,9 @@ pub fn help(lang: &str, command: Option<&Command>) -> String {
             }
             let flags: Vec<_> = c.flags.iter().map(|f| flag(f)).collect();
             out += &format!("\n{}:\n{}", t("help.options"), pad(&flags));
-            // What a person's move does with their words (formula 1f point 3).
-            if c.flags.contains(&"say") {
-                out += &format!("\n{}:\n  {}\n", t("help.words"), t(&format!("command.{}.words", c.name)));
+            // What a person's move does with their words (formula 1f point 3), `onboard`'s included (F1F-9).
+            if let Some(words) = super::text::get(lang, &format!("command.{}.words", c.name)) {
+                out += &format!("\n{}:\n  {words}\n", t("help.words"));
             }
             if c.name == "propose" {
                 out += &format!("\n{}:\n{}\n{}", t("help.format"), file_format(lang), chat_format(lang));
@@ -915,8 +916,8 @@ pub fn reference(lang: &str, checks: &[(String, String, String)]) -> String {
         for f in c.flags {
             out += &format!("- `{}`: {}\n", option(f), t(&flag_key(f)));
         }
-        if c.flags.contains(&"say") {
-            out += &format!("\n{}: {}\n", t("help.words"), t(&format!("command.{}.words", c.name)));
+        if let Some(words) = super::text::get(lang, &format!("command.{}.words", c.name)) {
+            out += &format!("\n{}: {words}\n", t("help.words"));
         }
         let moves: Vec<String> = c.moves.iter().map(|m| format!("`{m}` ({})", t(&format!("kind.{m}")))).collect();
         let moves = if moves.is_empty() { t("reference.none") } else { moves.join(", ") + "." };

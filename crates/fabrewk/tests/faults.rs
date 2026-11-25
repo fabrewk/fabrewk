@@ -1934,6 +1934,27 @@ fn f1e_16_a_conversion_of_the_ignore_file_a_stop_left_is_committed_by_the_next_w
     assert_eq!(fx.git(&["-C", clone.to_str().unwrap(), "diff", "--cached", "--name-only"]), "");
 }
 
+/// F1E-16, as the first pass of 1f's review found it: the next command stopped right after its recovery commit, which
+/// takes the fermento out of the tree, leaves that commit holding the converted ignore file too.
+#[test]
+fn f1e_16_the_recovery_commit_holds_the_converted_ignore_file() {
+    let fx = Fx::new("ignore-recovered", "published");
+    before_1e(&fx, &lines_fermento("Old.\n"));
+    empty_answer(&fx);
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let mut child = paused(&fx, &["sweep", "xel", "--answer", "answer.json", "--json"], "before-commit", &steps);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    let steps = fx.root.parent().unwrap().join("steps-2");
+    fs::create_dir(&steps).unwrap();
+    let mut child = paused(&fx, &["sweep", "xel", "--answer", "answer.json", "--json"], "before-append", &steps);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(fx.git(&["ls-tree", "-r", "--name-only", "HEAD"]).lines().all(|l| l != ".brewstillery/xel/fermento.md"));
+    assert_eq!(fx.git(&["show", "HEAD:.brewstillery/.gitignore"]), fabrewk_core::domain::GITIGNORE.trim_end());
+}
+
 /// F1E-16: the branch moves, while a sweep runs, to a commit whose ignore file is the one of before 1e: the record
 /// commit made on it holds the one Fabrewk writes, or the race is refused.
 #[test]
@@ -1976,6 +1997,8 @@ fn f1e_17_a_refused_race_leaves_the_persons_index_as_it_was() {
     before_1e(&fx, &lines_fermento("OLD\n"));
     fs::write(fx.domain.join("xel/fermento.md"), lines_fermento("NEW STAGED\n")).unwrap();
     fx.git(&["add", rel]);
+    // An entry's flags too, which `ls-files -s` does not show (F1E-17, as 1f's first review pass found it).
+    fx.git(&["update-index", "--assume-unchanged", "README.md"]);
     empty_answer(&fx);
     let steps = fx.root.parent().unwrap().join("steps");
     fs::create_dir(&steps).unwrap();
@@ -1983,8 +2006,30 @@ fn f1e_17_a_refused_race_leaves_the_persons_index_as_it_was() {
     fs::write(fx.domain.join("STATUS.md"), "Someone else's view\n").unwrap();
     fx.git(&["add", ".brewstillery/STATUS.md"]);
     fx.git(&["commit", "-q", "-m", "someone", "--only", ".brewstillery/STATUS.md"]);
-    let before = fx.git(&["ls-files", "-s"]);
+    let before =
+        (fx.git(&["ls-files", "-s"]), fx.git(&["ls-files", "-v"]), fx.git(&["diff", "--cached", "--name-only"]));
     let ran = resume(child, "before-commit", &steps);
     assert!(ran.status == 1 && ran.stderr.contains("RECORD_COMMIT_RACE"), "{ran:?}");
-    assert_eq!(fx.git(&["ls-files", "-s"]), before);
+    let after =
+        (fx.git(&["ls-files", "-s"]), fx.git(&["ls-files", "-v"]), fx.git(&["diff", "--cached", "--name-only"]));
+    assert_eq!(after, before);
+}
+
+/// F1E-17: an intent to add, `git add -N`, of an ignored fermento survives a refused race as it was.
+#[test]
+fn f1e_17_an_intent_to_add_survives_a_refused_race() {
+    let fx = Fx::new("race-intent", "published");
+    assert_eq!(fx.git(&["ls-files", "--", ".brewstillery/xel/fermento.md"]), "", "an ignored fermento");
+    fx.git(&["add", "-f", "-N", "--", ".brewstillery/xel/fermento.md"]);
+    empty_answer(&fx);
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let child = paused(&fx, &["sweep", "xel", "--answer", "answer.json"], "before-commit", &steps);
+    fs::write(fx.domain.join("STATUS.md"), "Someone else's view\n").unwrap();
+    fx.git(&["add", ".brewstillery/STATUS.md"]);
+    fx.git(&["commit", "-q", "-m", "someone", "--only", ".brewstillery/STATUS.md"]);
+    let before = (fx.git(&["ls-files", "-s", "--debug"]), fx.git(&["diff", "--cached", "--name-only"]));
+    let ran = resume(child, "before-commit", &steps);
+    assert!(ran.status == 1 && ran.stderr.contains("RECORD_COMMIT_RACE"), "{ran:?}");
+    assert_eq!((fx.git(&["ls-files", "-s", "--debug"]), fx.git(&["diff", "--cached", "--name-only"])), before);
 }

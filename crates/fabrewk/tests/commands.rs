@@ -68,9 +68,13 @@ fn pastes(command: &str, shell: &str) {
     }
 }
 
-/// The commands a human output shows a person: each line that, trimmed, starts with `fabrewk `.
+/// The commands a human output shows a person: each line that, trimmed, starts with `fabrewk ` or `git `.
 fn shown(text: &str) -> Vec<String> {
-    text.lines().map(str::trim).filter(|l| l.starts_with("fabrewk ")).map(str::to_owned).collect()
+    text.lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with("fabrewk ") || l.starts_with("git "))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The commands a document lists: its `next`, `run` and `apply` fields, at any depth, each with its shell.
@@ -80,6 +84,9 @@ fn listed(v: &Value, out: &mut Vec<(String, String)>) {
             for (k, x) in o {
                 match (k.as_str(), x) {
                     ("run", Value::String(c)) => out.push((c.clone(), "any".into())),
+                    ("run", Value::Array(a)) => {
+                        out.extend(a.iter().filter_map(Value::as_str).map(|c| (c.to_owned(), "any".to_owned())))
+                    }
                     ("next", Value::Array(a)) => {
                         out.extend(a.iter().filter_map(Value::as_str).map(|c| (c.to_owned(), "any".to_owned())));
                         a.iter().filter(|x| !x.is_string()).for_each(|x| listed(x, out));
@@ -161,7 +168,33 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
         let doc = fx.run(&[&args[..], &["--json"]].concat()).doc();
         assert!(!doc["apply"].as_array().unwrap().is_empty(), "{doc}");
         listed(&doc, &mut printed);
-        printed.extend(shown(&fx.run(&args).stdout).into_iter().map(|c| (c, "human".into())));
+        // The human output prints the document's commands as they are: none differs from what the plan binds.
+        let human = fx.run(&args).stdout;
+        for c in doc["apply"].as_array().unwrap() {
+            assert!(human.contains(&format!("  {}\n", c["command"].as_str().unwrap())), "{human}");
+        }
+        printed.extend(shown(&human).into_iter().map(|c| (c, "human".into())));
+    }
+    // A value a terminal does not show as it is (a tab) gives no command to paste, but says why (F1F-1).
+    let key = fx.keys.join("ana.pub").to_str().unwrap().to_owned();
+    let args = ["assess", "--alias", "ana", "--key", &key, "--publication", "published", "--purpose", "A\tB"];
+    let human = fx.run(&args).stdout;
+    assert!(!human.contains("fabrewk apply") && human.contains(&cli::say("en", "assess.cannot-paste", &[])), "{human}");
+    // What `apply` leaves to commit in a mode that commits no entry file, by hand and as a document.
+    for json in [false, true] {
+        let (fx, options) = Fx::installable(&format!("commands-paste-apply-{json}"), "own-repository", None);
+        let mut ran = fx.apply(&options, &[]);
+        if !json {
+            let (fx, options) = Fx::installable("commands-paste-apply-human", "own-repository", None);
+            let opts: Vec<&str> = options.iter().map(String::as_str).collect();
+            let digest =
+                fx.run(&[&["assess", "--json"][..], &opts].concat()).doc()["digest"].as_str().unwrap().to_owned();
+            ran = fx.run(&[&["apply", &digest][..], &opts, &["--say", "Lo decido."]].concat());
+            printed.extend(shown(&ran.stdout).into_iter().map(|c| (c, "human".into())));
+        } else {
+            listed(&ran.doc(), &mut printed);
+        }
+        ok(&ran);
     }
     // What an installed project prints: status and a subject's next steps, a sweep's answer with its proposals, a
     // proposal asked in the chat, the views, refusals and usage errors, and the guide inside an agent.
@@ -209,7 +242,9 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
     for kind in ["any", "human", "fermento", "view", "guide", "run"] {
         assert!(kinds.contains(kind), "no command of {kind} in {printed:?}");
     }
-    for want in ["fabrewk approve p-", "fabrewk authorize t-", "fabrewk apply ", "git config user.signingkey"] {
+    for want in
+        ["fabrewk approve p-", "fabrewk authorize t-", "fabrewk apply ", "git config user.signingkey", "git add -- "]
+    {
         assert!(printed.iter().any(|(c, _)| c.starts_with(want)), "{want} in {printed:?}");
     }
     printed.sort();
@@ -287,6 +322,13 @@ fn formula_1f_2_each_reading_command_gives_a_compact_form_with_stable_fields_sma
     let compact = fx.run(&["status", "--compact"]).stdout;
     assert!(compact.contains(&format!("\nstage\t{stage}\tproposed\t{task}\n")), "{compact}");
     assert!(compact.contains(&format!("\ntask\t{task}\tproposed\n")), "{compact}");
+    // A character a reader may break a line at is escaped, in a quoted field as in a bare one (F1F-2).
+    let odd = fx.run(&["status", "--compact", "x\u{7f}y\u{85}z\u{2028}w"]);
+    assert!(odd.stdout.starts_with("fabrewk.usage/1\nusage\t") && odd.stdout.lines().count() == 2, "{odd:?}");
+    assert!(!odd.stdout.contains(['\u{7f}', '\u{85}', '\u{2028}']) && odd.stdout.contains("\\u007f"), "{odd:?}");
+    // A word after `--` is an argument, never the other form (F1F-3).
+    let after = fx.run(&["status", "--compact", "--", "--json"]);
+    assert!(after.status == 2 && after.stdout.starts_with("fabrewk.usage/1\n"), "{after:?}");
     // The two forms are one or the other.
     let both = fx.run(&["status", "--json", "--compact"]);
     assert_eq!((both.status, both.doc()["schema"].clone()), (2, json!("fabrewk.usage/1")), "{both:?}");
@@ -297,9 +339,12 @@ fn formula_1f_2_each_reading_command_gives_a_compact_form_with_stable_fields_sma
 
 #[test]
 fn formula_1f_3_help_says_what_each_person_s_move_does_and_what_its_words_are_for() {
-    let moves: Vec<_> = COMMANDS.iter().filter(|c| c.flags.contains(&"say")).collect();
+    // Every move that takes a person's words, the interview's too (F1F-9).
+    let moves: Vec<_> = COMMANDS.iter().filter(|c| c.flags.contains(&"say") || c.name == "onboard").collect();
     let names: Vec<&str> = moves.iter().map(|c| c.name).collect();
-    for name in ["apply", "adopt", "approve", "discard", "audit", "authorize", "accept", "reject", "run", "close"] {
+    for name in
+        ["apply", "onboard", "adopt", "approve", "discard", "audit", "authorize", "accept", "reject", "run", "close"]
+    {
         assert!(names.contains(&name), "{name}");
     }
     for (lang, _) in CATALOGUES {
@@ -400,8 +445,22 @@ fn formula_1f_5_a_proposal_from_the_chat_is_recorded_and_approved_with_no_fermen
     fs::write(fx.domain.join("xel/fermento.md"), fermento(INPUT)).unwrap();
     ok(&fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[])]));
     let zone = fermento_text(&fx);
-    assert!(zone.contains("Y la regla dos.") && zone.contains(&format!("fabrewk approve {id}")), "{zone}");
+    // Its title shows the words as code, so that their Markdown hides none of them (F1F-7).
+    assert!(zone.contains("` Y la regla dos. `") && zone.contains(&format!("fabrewk approve {id}")), "{zone}");
     ok(&fx.run(&["discard", &id, "--say", "Ya no hace falta."]));
+    // Words that hold the old separator's marker as a line are kept as said (F1F-6), and shown on one line.
+    let marker = format!("Cita el formato viejo:\n{}\nY la regla tres.", fabrewk_core::fermento::MARKER);
+    let quoted = chat(&fx, "marker.json", "xel", &marker, rules_edit(&fx, 3, "Three."));
+    ok(&fx.run(&["propose", &quoted]));
+    assert_eq!(fx.events("fermento-xel").pop().unwrap()["payload"]["asked"]["text"], json!(marker));
+    ok(&fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[])]));
+    ok(&fx.run(&["check"]));
+    // A contributor's idea goes through their fermento: the chat's proposals are a maestro's (F1F-5).
+    let helper =
+        format!("\n[maintainers.helper]\nrole = \"contributor\"\nkey = \"{}\"\n", public(&fx.keys, "stranger"));
+    let fx = Fx::new_with("commands-chat-contributor", "published", &helper);
+    let file = chat(&fx, "helper.json", "helper", "Agrega una regla.", rules_edit(&fx, 1, "One."));
+    refused(&fx, &["propose", &file], "ROLE_FORBIDDEN", 1, "es");
 }
 
 #[test]

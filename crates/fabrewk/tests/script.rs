@@ -272,6 +272,17 @@ fn req_ins_6_the_script_installs_exactly_one_file_from_a_verified_release() {
         assert!(ran.stdout.contains(said), "{said}: {ran:?}");
     }
     assert!(!ran.stdout.contains("fixture ran"), "{ran:?}");
+    // Each line for a shell pastes as it is in that shell (formula 1f point 1).
+    for (shell, flag, line) in [
+        ("fish", "--no-execute", "fish_add_path ~/.local/bin"),
+        ("dash", "-n", "export PATH=\"$HOME/.local/bin:$PATH\""),
+    ] {
+        let out = Command::new(shell).args([flag, "-c", line]).output().unwrap();
+        assert!(
+            out.status.success() && ran.stdout.contains(&format!("fabrewk install:   {line}\n")),
+            "{shell}: {line}"
+        );
+    }
     // Piped into the shell, as `curl … | sh` runs it, with the directory on the path: the same one file, replaced
     // through a temporary file in that directory, and no word on the path.
     fs::write(s.installed(), "an older one").unwrap();

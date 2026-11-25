@@ -426,6 +426,11 @@ impl Session {
         for f in files.iter().filter(|f| f.extension().is_some_and(|e| e == "json")) {
             digests.push(canon::sha256_hex(&fs::read(f).map_err(io_at(f))?));
         }
+        // This commit takes the fermentos out of the tree too, so it takes the ignore file that ignores them, as every
+        // record commit does (F1E-16).
+        crate::domain::convert_gitignore(&self.domain)?;
+        let mut files = files;
+        files.extend(crate::domain::check_gitignore(&self.domain).is_ok().then(|| self.domain.join(".gitignore")));
         let message = git::record_message(&digests);
         let (base, notes) = (start.as_deref(), &mut self.notes);
         let commit = git::commit_record(repo, &self.domain, branch, base, (&files, &[], &[], false), &message, notes)?;

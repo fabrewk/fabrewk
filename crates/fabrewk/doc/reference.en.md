@@ -15,7 +15,7 @@ Moves it may cause: none.
 
 Documents with --json: `fabrewk.status/5`, `fabrewk.subject/4`
 
-Compact form (--compact), each line's tag and fields:
+Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
 - `fabrewk.status/5` `record`: record mode
 - `fabrewk.status/5` `problem`: code path detail run
@@ -27,14 +27,14 @@ Compact form (--compact), each line's tag and fields:
 - `fabrewk.status/5` `waiting`: who what id since
 - `fabrewk.status/5` `local`: evidence tmp
 - `fabrewk.status/5` `skills`: tool listed names/* shadows/*
-- `fabrewk.status/5` `next`: 
+- `fabrewk.status/5` `next`: .
 - `fabrewk.subject/4` `subject`: id subject state stage lang allowed/*
 - `fabrewk.subject/4` `goal`: goal
 - `fabrewk.subject/4` `event`: seq kind actor at
 - `fabrewk.subject/4` `shown`: digest
 - `fabrewk.subject/4` `accepting`: digest
 - `fabrewk.subject/4` `halt`: code reason
-- `fabrewk.subject/4` `next`: 
+- `fabrewk.subject/4` `next`: .
 
 ## `fabrewk config [<key>] [--json] [--compact]`
 
@@ -49,7 +49,7 @@ Moves it may cause: none.
 
 Documents with --json: `fabrewk.config/3`, `fabrewk.value/1`
 
-Compact form (--compact), each line's tag and fields:
+Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
 - `fabrewk.config/3` `config`: policy person backend tools/*
 - `fabrewk.config/3` `value`: key source from value
@@ -82,7 +82,7 @@ Moves it may cause: none.
 
 Documents with --json: `fabrewk.check/2`
 
-Compact form (--compact), each line's tag and fields:
+Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
 - `fabrewk.check/2` `check`: errors warnings
 - `fabrewk.check/2` `finding`: check severity code path detail run
@@ -125,7 +125,7 @@ Moves it may cause: none.
 
 Documents with --json: `fabrewk.assessment/1`
 
-Compact form (--compact), each line's tag and fields:
+Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
 - `fabrewk.assessment/1` `assessment`: digest plan/verdict plan/incomplete/*
 - `fabrewk.assessment/1` `reason`: reason blocks path detail
@@ -174,7 +174,7 @@ Refusals
 - `PLAN_CHANGED`: The plan assess gives now, with these options, is not the one named, or a file the plan writes changed since: applying it would write over what you did not see.
 - `VERDICT_NONE`: The plan's verdict is none: a reason it gives blocks it.
 - `MODE_NOT_AVAILABLE`: Review mode is not built yet, so a plan for it cannot be applied.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `ALIAS_INVALID`: A name that is not a valid alias: lowercase letters, digits and single hyphens, starting with a letter, at most 32 characters, and not a reserved name.
@@ -211,6 +211,8 @@ Asks the installation's questions on the terminal, shows the plan, and applies i
 
 - `--help`: Shows this help.
 
+Your words: The words the interview asks after your yes say why you bring Fabrewk into this repository as the plan shows it. The record keeps them verbatim, signed with your key, with the installation and the first adoption of the policy, as apply does.
+
 Moves it may cause: `assessed` (repository assessed), `publication-decided` (publication decided), `policy-adopted` (policy adopted), `alambique-baseline` (alambique's baseline), `installed` (installed).
 
 Refusals
@@ -220,7 +222,7 @@ Refusals
 - `ALIAS_INVALID`: A name that is not a valid alias: lowercase letters, digits and single hyphens, starting with a letter, at most 32 characters, and not a reserved name.
 - `PRIVATE_FOLDER_INCLUDED`: Git's configuration names a file of Fabrewk's private folder, an include or its attributes file, which Git would open: assess stops before running any other Git.
 - `PLAN_CHANGED`: The plan assess gives now, with these options, is not the one named, or a file the plan writes changed since: applying it would write over what you did not see.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `DOMAIN_NOT_IGNORED`: The product's repository does not ignore .brewstillery/, so a commit there would publish it.
 - `RECORD_ABSENT`: There is no record here.
@@ -266,7 +268,7 @@ Documents with --json: `fabrewk.adopted/2`
 Refusals
 
 - `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `SETTINGS_INVALID`: A settings file does not read or validate.
@@ -383,6 +385,7 @@ Refusals
 - `CHECK_DUPLICATE`: One check has two different definitions.
 - `ANSWER_INVALID`: The answer file does not have the shape sweep reads, or one of its texts would break the fermento's parts: a Maestro or Agent heading, a line MAESTRO: or AGENT:, or the old separator's marker.
 - `MAINTAINER_UNLISTED`: That alias is no maintainer of the policy in force.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
@@ -432,7 +435,7 @@ Refusals
 
 - `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
@@ -494,7 +497,7 @@ Refusals
 
 - `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
@@ -554,7 +557,7 @@ Refusals
 
 - `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
@@ -606,7 +609,7 @@ Refusals
 
 - `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
@@ -836,7 +839,7 @@ Refusals
 - `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `FORMULA_UNAPPROVED`: The formula is not the text a maestro last approved: it changed, or it was never approved.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
@@ -887,7 +890,7 @@ Refusals
 - `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `PROPOSAL_UNKNOWN`: No proposal of the record has that identifier.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
@@ -938,7 +941,7 @@ Refusals
 - `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `PROPOSAL_UNKNOWN`: No proposal of the record has that identifier.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `PROPOSAL_STALE`: Another proposal changed the project rules since, or the drafted text does not give the result it predicts.
@@ -996,7 +999,7 @@ Refusals
 
 - `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
-- `ROLE_FORBIDDEN`: The key signing this move holds no role in the policy that may make it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `BOUND_EXCEEDED`: The move is outside what the approved formula lets an agent do: no cut of it is in progress, or the move goes beyond a bound of the cut's phase, which the detail names.
@@ -1039,7 +1042,7 @@ Refusals
 
 Documents with --json: `fabrewk.refused/1`, `fabrewk.usage/1`, `fabrewk.internal/1`, `fabrewk.version/1`
 
-Compact form (--compact), each line's tag and fields:
+Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
 - `fabrewk.refused/1` `refused`: code path detail run
 - `fabrewk.usage/1` `usage`: message run

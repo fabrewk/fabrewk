@@ -160,9 +160,16 @@ pub(super) fn asked(cx: &Cx, path: &Path, file: &Value) -> Result<Out, Failed> {
     let alias = asked["alias"].as_str().unwrap_or_default();
     let plan = |record: &Replay| -> Result<Plan<String>, Failed> {
         let st = write::state(cx, record)?;
-        if !identity::maintainers(&st.policy.settings).iter().any(|m| m.alias == alias) {
-            let why = format!("{alias} is no maintainer of the policy in force");
-            return Err(refuse(Code::MaintainerUnlisted, Some(path), why).into());
+        // Asked by a maestro, as the chat's moves are (6.8; F1F-5): a contributor's idea goes through their fermento.
+        match identity::maintainers(&st.policy.settings).into_iter().find(|m| m.alias == alias) {
+            None => {
+                let why = format!("{alias} is no maintainer of the policy in force");
+                return Err(refuse(Code::MaintainerUnlisted, Some(path), why).into());
+            }
+            Some(m) if m.role != "maestro" => {
+                return Err(refuse(Code::RoleForbidden, Some(path), format!("{alias} is no maestro")).into());
+            }
+            Some(_) => {}
         }
         let words = json!({"text": asked["text"], "lang": asked["lang"]});
         let (id, payload) = recorded(alias, "asked", words, &file["edit"])?;

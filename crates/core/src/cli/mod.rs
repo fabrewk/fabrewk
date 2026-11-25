@@ -286,8 +286,10 @@ pub type Wired = (&'static [&'static Adapter], Option<&'static Backend>, &'stati
 pub fn main(args: Vec<OsString>, wired: Wired) -> i32 {
     // `fabrewk <name> …` for a name no core command has is an extension's, with every word after it its own (REQ-EXT-1).
     let extension = ext::called(&args);
-    let asked = extension.is_none() && args.iter().any(|a| a == "--json");
-    let compact = extension.is_none() && !asked && args.iter().any(|a| a == "--compact");
+    // The options before `--` alone: a word after it is an argument, never a form (F1F-3).
+    let given = |f: &str| extension.is_none() && args.iter().take_while(|a| *a != "--").any(|a| a == f);
+    let asked = given("--json");
+    let compact = !asked && given("--compact");
     let parsed = decl::parse(args.clone());
     let writes = extension.is_some() || matches!(&parsed, Ok(Parsed::Run { command, .. }) if decl::writes(command));
     std::panic::set_hook(Box::new(move |_| {

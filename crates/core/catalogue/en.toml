@@ -102,6 +102,7 @@ words = "They say why you bring Fabrewk into this repository as the plan shows i
 [command.onboard]
 about = "The guided interview of the installation"
 summary = "Asks the installation's questions on the terminal, shows the plan, and applies it on the person's explicit yes and their own words; inside an agent, it prints what the agent follows to onboard the repository instead."
+words = "The words the interview asks after your yes say why you bring Fabrewk into this repository as the plan shows it. The record keeps them verbatim, signed with your key, with the installation and the first adoption of the policy, as apply does."
 
 [command.adopt]
 about = "The command that adopts the project file as the policy in force"
@@ -281,7 +282,7 @@ intro = "Generated from the declaration of commands; it lists exactly the comman
 moves = "Moves it may cause:"
 none = "none."
 documents = "Documents with --json:"
-compact = "Compact form (--compact), each line's tag and fields:"
+compact = "Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:"
 verifies = "Verifies"
 codes = "Codes"
 control = "Control"
@@ -909,7 +910,7 @@ run = "fabrewk status"
 
 [code.ROLE_FORBIDDEN]
 about = "A move by a key with no role, or with a role that may not make it"
-reason = "The key signing this move holds no role in the policy that may make it."
+reason = "The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it."
 next = "A maestro makes this move with their own key."
 
 [code.ROLE_NOT_ENFORCED]
@@ -1127,7 +1128,7 @@ formula = "The formula, its whole text:"
 [code.ANSWER_INVALID]
 about = "A sweep's answer file that does not have its shape, or would break the fermento's parts (REQ-FER-3)"
 reason = "The answer file does not have the shape sweep reads, or one of its texts would break the fermento's parts: a Maestro or Agent heading, a line MAESTRO: or AGENT:, or the old separator's marker."
-next = "Correct the file to the format that sweep --help prints."
+next = "Correct the file to the format the command's help prints: sweep's for an answer, propose's for an edit asked in the chat."
 
 [code.FERMENTO_MISSING]
 about = "A maintainer's fermento that is not a regular file (REQ-FER-9, C12)"
@@ -1331,6 +1332,7 @@ apply = "To apply it, a maestro pastes this in their own terminal, which then as
 cannot-none = "This plan cannot be applied while a reason above blocks it."
 cannot-review = "Review mode is not built yet, so this plan cannot be applied."
 cannot-incomplete = "This plan cannot be applied until it is complete."
+cannot-paste = "A value of this plan holds a character a terminal does not show as it is, so its apply command would not paste as it is: apply it through the interview in your own terminal, or give apply the same values another way."
 shell-fish = "In fish"
 shell-posix = "In a POSIX shell"
 import = "The opening and entries of bootstrap/decisions.md to record in the bootstrap stream"

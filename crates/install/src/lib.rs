@@ -935,14 +935,18 @@ fn render(lang: &str, plan: &Value, digest: &str, apply: &[Value]) -> String {
         out += &shell_line(lang, &n, &s(&n["text"]));
     }
     out += &format!("\n{}\n", t("digest", &[("digest", digest)]));
+    // A command whose values hold a character a terminal does not show as it is would not paste as it is (F1F-1).
+    let pastes =
+        |c: &&Value| !s(&c["command"]).chars().any(|c| c != '\n' && printable(&c.to_string()) != c.to_string());
     let why = match s(&plan["verdict"]).as_str() {
+        _ if apply.iter().any(|c| !pastes(&c)) => "cannot-paste",
         _ if !apply.is_empty() => "apply",
         "none" => "cannot-none",
         "review" => "cannot-review",
         _ => "cannot-incomplete",
     };
     out += &format!("{}\n", t(why, &[]));
-    for c in apply {
+    for c in apply.iter().filter(pastes) {
         out += &shell_line(lang, c, "");
     }
     out

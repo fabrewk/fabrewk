@@ -347,7 +347,7 @@ pub fn check(kind: &str, p: &Value) -> Result<(), Error> {
         "cut-audited" => &AUDITED,
         _ => return Ok(()),
     };
-    content(schema, kind, p)?;
+    content(schema, kind, &unworded(p))?;
     match kind {
         // Tied to a numbered point before formula 1e, to an idea since, or to the words asked in the chat since 1f, to
         // one of them alone (F1E-4).
@@ -369,9 +369,19 @@ pub(crate) fn shape(kind: &str, p: &Value) -> bool {
     check(kind, p).map_or_else(|e| e.code() != Some(Code::RecordVersionUnknown), |_| true)
 }
 
+/// `v` with the words asked in the chat left out of the checks of its texts: they are kept as said, the old marker's
+/// line included, since the answer shows them on one line and they never break the fermento (F1F-6).
+fn unworded(v: &Value) -> Value {
+    let mut v = v.clone();
+    if let Some(w) = v.get_mut("asked").and_then(|a| a.get_mut("text")) {
+        *w = w.as_str().map_or(w.clone(), |t| json!(t.replace(MARKER, "marker")));
+    }
+    v
+}
+
 /// The file of an edit asked in the chat: its shape and its edit's content; every failure is `ANSWER_INVALID`.
 pub fn check_chat(given: &Value) -> Result<(), Error> {
-    content(&CHAT, "file", given).map_err(|e| refuse(Code::AnswerInvalid, None, e.detail()))?;
+    content(&CHAT, "file", &unworded(given)).map_err(|e| refuse(Code::AnswerInvalid, None, e.detail()))?;
     edit(&given["edit"])
 }
 
@@ -530,8 +540,10 @@ pub fn first_complete<'a>(record: &'a Replay, alias: &str, tasks: &[&String]) ->
 /// gave it, by the digest of its text, or, for a proposal recorded before 1e, by its numbered point; for one asked in
 /// the chat, the words that asked for it (formula 1f point 5).
 fn about(record: &Replay, alias: &str, p: &Proposal) -> String {
-    if let Some(words) = p.payload["asked"]["text"].as_str() {
-        return one_line(words);
+    // As code, so that the Markdown of the words shows as written and hides none of them (F1F-7).
+    if let Some(words) = p.payload["asked"]["text"].as_str().map(one_line) {
+        let f = "`".repeat(words.split(|c| c != '`').map(str::len).max().unwrap_or(0) + 1);
+        return format!("{f} {words} {f}");
     }
     let events = record.streams.get(&format!("fermento-{alias}")).into_iter().flatten();
     let (idea, point) = (&p.payload["idea"], &p.payload["point"]);
@@ -580,7 +592,9 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
         );
         // An idea a maestro decided a proposal of, with none left pending, is one the maintainer deletes, at every sweep
         // while it stands (6.8; formula 1f point 6); a withdrawn draft decides nothing.
-        let tied = || mine.iter().filter(|p| p.payload["idea"] == r["idea"]);
+        // A proposal of before 1e is tied to its point's text by the same digest (F1F-8).
+        let tied =
+            || mine.iter().filter(|p| p.payload["idea"] == r["idea"] || p.payload["point"]["digest"] == r["idea"]);
         if tied().any(|p| matches!(p.state, "incorporated" | "discarded")) && tied().all(|p| p.state != "pending") {
             out += &format!("{}\n\n", t("delete", &[]));
         }

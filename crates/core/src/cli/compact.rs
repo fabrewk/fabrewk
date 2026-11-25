@@ -9,7 +9,7 @@
 use serde_json::Value;
 
 /// One kind of line: its tag, the path of the entries it is written for (`*` is each item of a list, the empty path the
-/// document), and the paths of its fields from each entry (a path through `*` is a list).
+/// document), and the paths of its fields from each entry (a path through `*` is a list, `.` is the entry itself).
 pub type Line = (&'static str, &'static str, &'static [&'static str]);
 
 /// The layout of every document a reading command gives, and of the refusals and usage errors any command gives.
@@ -27,7 +27,7 @@ pub const LAYOUTS: &[(&str, &[Line])] = &[
             ("waiting", "waiting/*", &["who", "what", "id", "since"]),
             ("local", "local", &["evidence", "tmp"]),
             ("skills", "skills/*", &["tool", "listed", "names/*", "shadows/*"]),
-            ("next", "next/*", &[""]),
+            ("next", "next/*", &["."]),
         ],
     ),
     (
@@ -39,7 +39,7 @@ pub const LAYOUTS: &[(&str, &[Line])] = &[
             ("shown", "shown", &["digest"]),
             ("accepting", "accepting", &["digest"]),
             ("halt", "halt", &["code", "reason"]),
-            ("next", "next/*", &[""]),
+            ("next", "next/*", &["."]),
         ],
     ),
     (
@@ -84,7 +84,7 @@ pub const LAYOUTS: &[(&str, &[Line])] = &[
 /// The values at `path` from `v`, in order; a step that is not there gives none.
 fn at<'a>(v: &'a Value, path: &str) -> Vec<&'a Value> {
     let mut found = vec![v];
-    for step in path.split('/').filter(|s| !s.is_empty()) {
+    for step in path.split('/').filter(|s| !s.is_empty() && *s != ".") {
         found = found
             .into_iter()
             .flat_map(|v| {
@@ -99,6 +99,11 @@ fn at<'a>(v: &'a Value, path: &str) -> Vec<&'a Value> {
     found
 }
 
+/// A character a reader of lines may break a line at, or that a terminal does not show as it is.
+fn odd(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')
+}
+
 /// A field, or an item of a list when `item`.
 fn atom(v: &Value, item: bool) -> String {
     match v {
@@ -109,12 +114,17 @@ fn atom(v: &Value, item: bool) -> String {
             if !s.is_empty()
                 && s != "-"
                 && !s.starts_with('"')
-                && !s.chars().any(char::is_control)
+                && !s.chars().any(odd)
                 && !(item && s.contains(',')) =>
         {
             s.clone()
         }
-        other => other.to_string(),
+        // JSON leaves some of them as they are: each is escaped, so that no reader breaks a line at it (F1F-2).
+        other => other
+            .to_string()
+            .chars()
+            .map(|c| if odd(c) { format!("\\u{:04x}", c as u32) } else { c.to_string() })
+            .collect(),
     }
 }
 

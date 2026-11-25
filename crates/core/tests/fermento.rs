@@ -556,6 +556,34 @@ fn formula_1e_3_a_proposal_recorded_before_1e_is_titled_by_its_numbered_point() 
     );
 }
 
+/// F1F-8: an idea's proposals of before 1e count, by the digest of their point's text: one pending keeps it from being
+/// one to delete, and one discarded makes it one.
+#[test]
+fn f1f_8_a_proposal_tied_to_a_numbered_point_counts_for_its_idea_s_delete_notice() {
+    let text = "1. Retain this example.";
+    let delete = fermento::answer;
+    for (name, decided) in [("legacy-pending", false), ("legacy-discarded", true)] {
+        let f = Fixture::new(name, false);
+        write(
+            &f,
+            "fermento-xel",
+            &[sweep(vec![recommendation(1, text)], json!([])), proposal("p-aaaaaaaa", 1, text, "**6.1.** A.")],
+        );
+        let mut drafts = vec![
+            proposal_for("p-bbbbbbbb", text, "**6.1.** B."),
+            person("proposal-discarded", json!({"id": "p-bbbbbbbb"})),
+        ];
+        if decided {
+            drafts.push(person("proposal-discarded", json!({"id": "p-aaaaaaaa"})));
+        }
+        drafts.push(swept(vec![idea(text, "The example")]));
+        write(&f, "fermento-xel", &drafts);
+        let en = delete(&f.replay(), "xel", "en");
+        let notice = fabrewk_core::cli::say("en", "fermento.delete", &[]);
+        assert_eq!(en.contains(&notice), decided, "{name}: {en}");
+    }
+}
+
 #[test]
 fn req_reg_6_proposals_are_held_to_the_table_on_replay() {
     let two = "2. Second point.";

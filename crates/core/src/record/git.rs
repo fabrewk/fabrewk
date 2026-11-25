@@ -715,17 +715,24 @@ fn attempt(
         fault::point();
         let commit = line(git(repo, &os(&args), message.as_bytes(), None)?);
         fault::point();
+        // The person's index as it was, its bytes and so its entries' flags, to put back on a refusal (F1E-17).
+        let index = git(repo, &os(&["rev-parse", "--path-format=absolute", "--git-path", "index"]), b"", None)?;
+        let index = PathBuf::from(line(index));
+        let saved = std::fs::read(&index).ok();
         let held = untrack_fermentos(repo, None)?;
+        let untracked = std::fs::read(&index).ok();
         fault::point();
         let old = base.clone().unwrap_or_default();
         let update = os(&["update-ref", "-m", "fabrewk: record", branch, &commit, &old]);
         let moved = run(command(repo, &update), b"")?;
-        // A branch that did not move leaves the person's index as it was: a refusal changes nothing (F1E-17).
-        if !moved.status.success()
-            && !held.is_empty()
-            && let Err(e) = git(repo, &os(&["update-index", "-z", "--index-info"]), held.as_bytes(), None)
-        {
-            earlier.push(e.detail());
+        // A branch that did not move leaves the person's index as it was: a refusal changes nothing (F1E-17). Its bytes
+        // are put back when nothing wrote it since; its entries otherwise.
+        if !moved.status.success() && !held.is_empty() {
+            let put = match saved.filter(|_| std::fs::read(&index).ok() == untracked) {
+                Some(bytes) => crate::record::write_atomic(&index, &bytes),
+                None => git(repo, &os(&["update-index", "-z", "--index-info"]), held.as_bytes(), None).map(|_| ()),
+            };
+            earlier.extend(put.err().map(|e| e.detail()));
         }
         if moved.status.success() {
             fault::point();
