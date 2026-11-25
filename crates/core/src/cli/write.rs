@@ -405,6 +405,21 @@ fn head_in(record: &Replay, stream: &str) -> Option<Head> {
 /// written. On a machine with no machine key yet, the signer first signs a probe, so that the key is made only when the
 /// person's key signs. The lock is held until the last cache is written.
 pub(super) fn run<T>(cx: &Cx, plan: impl Fn(&Replay) -> Result<Plan<T>, Failed>) -> Result<(T, Written), Failed> {
+    // A refusal writes nothing (11.2 rule 4; F1D-7): the machine's area this command made only for its lock, as in a
+    // fresh clone, is removed again; one that holds anything else, evidence kept by a failure included, stays.
+    let local = cx.domain.join("local");
+    let made = std::fs::symlink_metadata(&local).is_err();
+    let ran = run_held(cx, plan);
+    if made && ran.is_err() {
+        let _ = std::fs::remove_file(local.join("lock"));
+        for dir in [local.join("tmp"), local] {
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+    ran
+}
+
+fn run_held<T>(cx: &Cx, plan: impl Fn(&Replay) -> Result<Plan<T>, Failed>) -> Result<(T, Written), Failed> {
     // What a failed Git prints is kept as this command's evidence (D-083, D-086 point 3).
     crate::record::git::keep_in(&cx.domain);
     // What a killed run left beside its cells is ended first, whatever this command does (D-092).

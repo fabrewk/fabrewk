@@ -944,3 +944,21 @@ fn f1e_13_an_answer_that_is_no_object_is_refused_by_its_code() {
         refused(&fx, &["sweep", "xel", "--answer", "answer.json"], "ANSWER_INVALID", 1, "es");
     }
 }
+
+/// F1D-7: in a fresh clone, which has no machine's area, a refused move leaves none: the lock's directory the command
+/// made is removed, whatever refused it, the SSH agent's missing signature included.
+#[test]
+fn f1d_7_a_refusal_in_a_fresh_clone_leaves_no_machines_area() {
+    let fx = published("fresh-clone-refusal");
+    let id = sweep(&fx, answer(&fx, &[(2, edit("**6.1.** New."))])).doc()["proposals"][0].as_str().unwrap().to_owned();
+    let local = fx.domain.join("local");
+    fs::remove_dir_all(&local).unwrap();
+    let ran = fx.run_env(&["discard", &id, "--say", SAY], &[("CLAUDECODE", "1")]);
+    assert!(ran.status == 1 && ran.stderr.contains("SIGNATURE_UNCONFIRMED"), "{ran:?}");
+    assert!(!local.exists());
+    refused(&fx, &["discard", "p-00000000", "--say", SAY], "PROPOSAL_UNKNOWN", 1, "es");
+    assert!(!local.exists());
+    // A command that ends well keeps it, its lock and caches.
+    ok(&fx.run(&["discard", &id, "--say", SAY]));
+    assert!(local.join("lock").exists());
+}
