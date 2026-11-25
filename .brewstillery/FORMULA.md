@@ -141,7 +141,10 @@ Supersedes 1c point 1's lines, REQ-FER-2's numbered points as the only points, R
 check of the point and REQ-FER-10's place of the skills. Criterion: the 6.7 edit approved; sweep tests on both forms,
 the conversion from 1c's included, with numbered and unnumbered ideas; a published fixture whose remote never
 receives a fermento's text; a proposal approved after its idea was cleared from the fermento; this repository's
-fermento converted with its input unchanged.
+fermento converted with its input unchanged. The independent review's confirmation that its last two findings (F1E-16,
+F1E-17) are closed, whose passes the reviewer's service cut short twice at the same point, is carried to 1f's first
+review pass by the maestro's decision; 1e is accepted without it, each finding with a test that fails without its
+correction.
 
 ### 1f. Commands for agents and people
 
@@ -157,7 +160,7 @@ fermento converted with its input unchanged.
 
 Criterion: a test renders every printed command and parses it in sh and fish; the sizes measured; the README shows no
 Fabrewk command but the installation's, and the onboarding instructions Fabrewk prints name only commands that exist and
-leave every person's move to the maestro.
+leave every person's move to the maestro. 1f's first review pass also confirms F1E-16 and F1E-17 closed (1e).
 
 ### 1g. Global and team extensions
 
