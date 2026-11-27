@@ -210,6 +210,15 @@ The integrator proposes each one with its permissions, provenance, version and e
 them. A maestro approves it with one signed move, in the chat or the fermento: the skill's files are written, or the
 declaration is put in the project file, which the same move adopts, each in a commit of its own.
 
+From what is approved, Fabrewk writes the files each tool loads them from, so that a clone loads them with nothing set
+up by hand: each skill in `.claude/skills/` for Claude Code and `.agents/skills/` for Codex; the MCP servers in
+`.mcp.json` and `.codex/config.toml`; the hooks in `.claude/settings.json` and `.codex/hooks.json`. Every command that
+writes writes them again, never over a file that is not the one it wrote; in the published mode the record commit
+takes them, in the others the product's own commit does. `fabrewk check` reports one missing, changed by hand or not
+Fabrewk's (`TOOL_FILE_CHANGED`), and `fabrewk config` lists them with each extension a tool cannot load and why. Each
+tool still asks what it asks on its own: Claude Code, to approve the project's MCP servers; Codex, to trust the
+project before it reads `.codex/`, and to review each hook. Fabrewk confirms none of it for anyone.
+
 ## Extensions
 
 A program named `fabrewk-<name>` runs as `fabrewk <name>` when `[extensions.<name>]` in the settings permits it. It

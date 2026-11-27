@@ -356,7 +356,7 @@ fn each_role_launches_headless_with_its_discovery_off_its_own_sandbox_required_a
 #[test]
 fn req_sec_7_and_s_4_the_adapter_declares_its_markers_its_names_its_program_and_its_credential() {
     assert_eq!(ADAPTER.markers, ["CLAUDECODE"]);
-    assert_eq!(ADAPTER.protected, ["CLAUDE.md", ".claude"]);
+    assert_eq!(ADAPTER.protected, ["CLAUDE.md", ".claude", ".mcp.json"]);
     // Each name it declares is in `gate.protectedNames`' default (S-4), which the core declares for every adapter.
     let Def::Lit(default) = settings::declared("gate.protectedNames").unwrap().default else { panic!() };
     for name in ADAPTER.protected {

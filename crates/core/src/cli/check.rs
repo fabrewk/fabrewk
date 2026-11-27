@@ -271,6 +271,7 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
             let docs = [&alambique::ALAMBIQUE, &alambique::FORMULA];
             found.extend(docs.iter().filter_map(|doc| alambique::check(r, d, doc).err()).map(|e| ("C7", unknown(e))));
             found.extend(crate::globals::check(r, d).into_iter().map(|e| ("C7", unknown(e))));
+            found.extend(crate::globals::check_loads(&cx.root, r, cx.adapters).into_iter().map(|e| ("C7", unknown(e))));
         }
         Err(_) if !absent => found.push(("C7", refuse(CheckUnknown, Some(d), "the record does not replay"))),
         Err(_) => {}

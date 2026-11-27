@@ -47,18 +47,18 @@ Shows every effective setting with its source, the changes not adopted, the keys
 
 Moves it may cause: none.
 
-Documents with --json: `fabrewk.config/3`, `fabrewk.value/1`
+Documents with --json: `fabrewk.config/4`, `fabrewk.value/1`
 
 Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
-- `fabrewk.config/3` `config`: policy person backend tools/*
-- `fabrewk.config/3` `value`: key source from value
-- `fabrewk.config/3` `pending`: key effect place
-- `fabrewk.config/3` `key`: alias kind touch
-- `fabrewk.config/3` `machine`: space name present how version path
-- `fabrewk.config/3` `extension`: name path digest
-- `fabrewk.config/3` `control`: subject at guard control
-- `fabrewk.config/3` `residual`: from risk
+- `fabrewk.config/4` `config`: policy person backend tools/*
+- `fabrewk.config/4` `value`: key source from value
+- `fabrewk.config/4` `pending`: key effect place
+- `fabrewk.config/4` `key`: alias kind touch
+- `fabrewk.config/4` `machine`: space name present how version path
+- `fabrewk.config/4` `extension`: name path digest
+- `fabrewk.config/4` `control`: subject at guard control
+- `fabrewk.config/4` `residual`: from risk
 - `fabrewk.value/1` `value`: key source from value
 
 Refusals
@@ -96,7 +96,7 @@ Compact form (--compact), each line's tag and fields; a field written as a dot i
 | C4 | The record is present and has not rolled back: effective where Git's history is walked, cooperative on one machine. | `RECORD_ABSENT`, `RECORD_ROLLBACK`, `MARK_INVALID` | effective |
 | C5 | STATUS.md and RULES.md are what a fresh generation from the record gives. | `VIEW_STALE` | effective |
 | C6 | Each fermento has its Maestro heading and then its Agent heading, each once outside fenced code blocks; or, until its first sweep, the lines or the separator Fabrewk wrote before them. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | effective |
-| C7 | The alambique and the formula are the texts a maestro last approved, and each skill the version a maestro approved. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | effective |
+| C7 | The alambique and the formula are the texts a maestro last approved, each skill the version a maestro approved, and the tools' files those Fabrewk writes from them. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | effective |
 | C8 | The domain's entries, the aliases, its ignore file, and the product's ignore rule. | `DOMAIN_UNKNOWN_ENTRY`, `ALIAS_INVALID`, `GITIGNORE_CHANGED`, `DOMAIN_NOT_IGNORED` | effective |
 | C9 | No file looks like a credential: a heuristic. | `CREDENTIAL_SUSPECTED` | cooperative |
 | C10 | The record's files are committed where the publication mode commits them. | `RECORD_UNCOMMITTED` | effective |

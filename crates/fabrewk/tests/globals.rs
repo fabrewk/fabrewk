@@ -233,3 +233,94 @@ fn formula_1g_1_refusals_write_nothing() {
     refused(&fx, &["approve", &id, "--say", SAY], "PROPOSAL_STALE", 1, "es");
     assert_eq!(fx.snapshot(), kept);
 }
+
+/// The two tools of the catalogue, appended to the fixture's project file.
+const TOOLS: &str = "\n[tools.claude]\nadapter = \"claude-code\"\nproviders = [\"anthropic\"]\n\n[tools.codex]\nadapter = \"codex\"\nproviders = [\"openai\"]\n";
+
+/// A write command that changes nothing the tools load: a sweep of an empty fermento.
+fn sweep(fx: &Fx) {
+    fs::write(fx.domain.join("xel/fermento.md"), fermento("\n")).unwrap();
+    let answer = fx.root.parent().unwrap().join("answer.json");
+    let doc = json!({"agent": serde_json::from_str::<Value>(AGENT).unwrap(), "ideas": []});
+    fs::write(&answer, serde_json::to_vec(&doc).unwrap()).unwrap();
+    ok(&fx.run(&["sweep", "xel", "--answer", answer.to_str().unwrap()]));
+}
+
+fn check_reports(fx: &Fx, path: &str) {
+    let ran = fx.run(&["check", "--json"]);
+    assert!(ran.status != 0 && ran.stdout.contains("TOOL_FILE_CHANGED") && ran.stdout.contains(path), "{ran:?}");
+}
+
+#[test]
+fn formula_1g_3_the_tools_files_are_written_from_the_record_committed_and_checked() {
+    let fx = Fx::new_with("globals-loads", "published", TOOLS);
+    let files = [("SKILL.md", SKILL), ("references/terms.md", "Terms.\n")];
+    approved(&fx, "skill.json", skill_edit(&fx, "house-style", Some(&files)));
+    approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(MCP)));
+    approved(&fx, "hook.json", declaration_edit(&fx, "format", Some(HOOK)));
+    let read = |rel: &str| fs::read_to_string(fx.root.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+    for folder in [".claude/skills", ".agents/skills"] {
+        assert_eq!(read(&format!("{folder}/house-style/SKILL.md")), SKILL);
+        assert_eq!(read(&format!("{folder}/house-style/references/terms.md")), "Terms.\n");
+    }
+    let mcp: Value = serde_json::from_str(&read(".mcp.json")).unwrap();
+    assert_eq!(mcp, json!({"mcpServers": {"playwright": {"command": "npx", "args": ["@playwright/mcp@0.0.41"]}}}));
+    assert_eq!(
+        read(".codex/config.toml"),
+        "[mcp_servers.playwright]\ncommand = \"npx\"\nargs = [\"@playwright/mcp@0.0.41\"]\n"
+    );
+    let settings: Value = serde_json::from_str(&read(".claude/settings.json")).unwrap();
+    let hook = json!({"hooks": {"PostToolUse": [{"matcher": "Edit", "hooks": [{"type": "command", "command": "cargo fmt"}]}]}});
+    assert_eq!(settings, hook);
+    // The hook is Claude Code's alone.
+    assert!(!fx.root.join(".codex/hooks.json").exists());
+    // Committed with the record: the tree is clean, and a clone holds them with nothing set up.
+    assert_eq!(fx.git(&["status", "--porcelain"]), "");
+    let clone = fx.root.parent().unwrap().join("globals-loads-clone");
+    fx.git(&["clone", "-q", fx.root.to_str().unwrap(), clone.to_str().unwrap()]);
+    for rel in [
+        ".mcp.json",
+        ".codex/config.toml",
+        ".claude/settings.json",
+        ".claude/skills/house-style/SKILL.md",
+        ".agents/skills/house-style/SKILL.md",
+    ] {
+        assert_eq!(fs::read(clone.join(rel)).unwrap(), fs::read(fx.root.join(rel)).unwrap(), "{rel}");
+    }
+    ok(&fx.run(&["check"]));
+    let ran = fx.run(&["config", "--json"]);
+    assert!(ran.doc()["loads"]["files"].as_array().unwrap().contains(&json!(".mcp.json")), "{ran:?}");
+    // Changed by hand: check reports it, and a command that writes leaves it as it is.
+    fs::write(fx.root.join(".mcp.json"), "{}\n").unwrap();
+    check_reports(&fx, ".mcp.json");
+    sweep(&fx);
+    assert_eq!(read(".mcp.json"), "{}\n");
+    fx.git(&["checkout", "--", ".mcp.json"]);
+    // Missing: reported, and the next command that writes writes it again.
+    fs::remove_file(fx.root.join(".claude/settings.json")).unwrap();
+    check_reports(&fx, ".claude/settings.json");
+    sweep(&fx);
+    assert_eq!(serde_json::from_str::<Value>(&read(".claude/settings.json")).unwrap(), hook);
+    // Not Fabrewk's: a file in a tool's skills folder that no approved skill has.
+    fs::create_dir_all(fx.root.join(".claude/skills/stray")).unwrap();
+    fs::write(fx.root.join(".claude/skills/stray/SKILL.md"), SKILL).unwrap();
+    check_reports(&fx, ".claude/skills/stray/SKILL.md");
+    fs::remove_dir_all(fx.root.join(".claude/skills/stray")).unwrap();
+    ok(&fx.run(&["check"]));
+    // A hook on an event the tool lacks is one it cannot load, and config says so.
+    approved(
+        &fx,
+        "hook-2.json",
+        declaration_edit(&fx, "format", Some(&HOOK.replace("PostToolUse", "AfterEverything"))),
+    );
+    let cannot = &fx.run(&["config", "--json"]).doc()["loads"]["cannot"];
+    assert!(
+        cannot.as_array().unwrap().contains(&json!({"name": "format", "tool": "claude", "why": "event"})),
+        "{cannot}"
+    );
+    // No hook left: its file leaves the tree and the commit, the rest as it was.
+    assert!(!fx.root.join(".claude/settings.json").exists());
+    assert_eq!(fx.git(&["ls-files", ".claude/settings.json"]), "");
+    assert_eq!(fx.git(&["status", "--porcelain"]), "");
+    ok(&fx.run(&["check"]));
+}

@@ -57,6 +57,11 @@ fn entry(cx: &Cx, key: &str, v: &Val, s: &Source) -> (Value, String) {
     (doc, format!("  {key} = {}\n      {}; {words}\n", written(v), about(cx, key)))
 }
 
+/// Why a tool cannot load an extension, in the catalogue's words.
+fn word_of(cx: &Cx, why: &str) -> String {
+    cx.t(&format!("loads.{why}"), &[])
+}
+
 pub(super) fn run(cx: &Cx, key: Option<&str>) -> Result<Out, Failed> {
     if let Err(errors) = &cx.record
         && errors.iter().any(|e| e.code() != Some(Code::RecordAbsent))
@@ -167,6 +172,20 @@ pub(super) fn run(cx: &Cx, key: Option<&str>) -> Result<Out, Failed> {
         text += &format!("  {line}\n");
         extensions.push(doc);
     }
+    // What the tools load the global extensions from, and why a tool cannot load one (formula 1g point 3).
+    let (files, cannot) = cx.record.as_ref().map(|r| crate::globals::loads(r, cx.adapters)).unwrap_or_default();
+    if !files.is_empty() || !cannot.is_empty() {
+        text += &format!("\n{}\n", cx.t("config.loads", &[]));
+    }
+    for path in files.keys() {
+        text += &format!("  {path}\n");
+    }
+    for (name, tool, why) in &cannot {
+        text +=
+            &format!("  {}\n", cx.t("config.cannot", &[("name", name), ("tool", tool), ("why", &word_of(cx, why))]));
+    }
+    let cannot: Vec<Value> = cannot.iter().map(|(n, t, w)| json!({"name": n, "tool": t, "why": w})).collect();
+    let loads = json!({"files": files.keys().collect::<Vec<_>>(), "cannot": cannot});
     text += &format!("\n{}\n", cx.t("config.controls", &[]));
     let mut controls = Vec::new();
     let mode = cx.record.as_ref().ok().and_then(crate::domain::publication);
@@ -200,9 +219,9 @@ pub(super) fn run(cx: &Cx, key: Option<&str>) -> Result<Out, Failed> {
         text += &format!("  {}\n", cx.t("config.no-backend", &[]));
     }
     let doc = json!({
-        "schema": "fabrewk.config/3", "policy": policy.digest, "person": cx.person, "values": values,
+        "schema": "fabrewk.config/4", "policy": policy.digest, "person": cx.person, "values": values,
         "pending": changes, "keys": keys, "machine": present, "tools": tools, "extensions": extensions, "controls": controls,
-        "backend": backend.map(|b| b.0), "residual": residual,
+        "backend": backend.map(|b| b.0), "residual": residual, "loads": loads,
     });
     Ok(Out::new(doc, text))
 }

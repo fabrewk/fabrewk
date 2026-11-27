@@ -18,7 +18,8 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 
 /// The default protected names (D-076), as `gate.protectedNames` declares them.
-const NAMES: [&str; 7] = [".gitattributes", ".gitmodules", "CLAUDE.md", ".claude", "AGENTS.md", ".codex", ".agents"];
+const NAMES: [&str; 8] =
+    [".gitattributes", ".gitmodules", "CLAUDE.md", ".claude", ".mcp.json", "AGENTS.md", ".codex", ".agents"];
 
 const AGENT: Agent = Agent { tool: "fake-agent", provider: "nowhere", model: "fake-1" };
 

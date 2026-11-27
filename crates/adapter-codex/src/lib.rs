@@ -5,7 +5,7 @@
 //! network and its credential's folder unreadable; its stream is read by one grammar, which the audit of a reviewer's
 //! examinations shares. Its machine rule (6.38): it is never launched where another repository lies.
 
-use fabrewk_core::adapter::{self, Adapter, Launch, Report, Role};
+use fabrewk_core::adapter::{self, Adapter, Global, Launch, Loads, Report, Role, pretty, shell_line};
 use fabrewk_core::detect::Program;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -28,7 +28,7 @@ pub const ADAPTER: Adapter = Adapter {
     // and its thread's, seen inside it whatever its network.
     markers: &["CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_THREAD_ID"],
     protected: &["AGENTS.md", ".codex", ".agents"],
-    residual: &["tool-credential", "audit-limit", "tool-flags"],
+    residual: &["tool-credential", "audit-limit", "tool-flags", "project-trust"],
     machine: &[".git"],
     credential: ".codex/auth.json",
     expiry,
@@ -37,7 +37,71 @@ pub const ADAPTER: Adapter = Adapter {
     command,
     preflight,
     read,
+    project_skills: ".agents/skills",
+    loads,
 };
+
+/// The hook events Codex's documentation lists (`learn.chatgpt.com/docs/hooks`, read 2026-11-27).
+const EVENTS: &[&str] = &[
+    "SessionStart",
+    "SessionEnd",
+    "PreToolUse",
+    "PermissionRequest",
+    "PostToolUse",
+    "UserPromptSubmit",
+    "Stop",
+    "SubagentStart",
+    "SubagentStop",
+    "PreModelRequest",
+    "PostModelRequest",
+    "PreCompact",
+    "PostCompact",
+    "Interrupt",
+];
+
+/// A TOML basic string: JSON's escapes, which TOML reads alike, and the one control character JSON leaves bare.
+fn toml_string(s: &str) -> String {
+    serde_json::to_string(s).unwrap_or_default().replace('\u{7f}', "\\u007F")
+}
+
+/// The project's MCP servers in `.codex/config.toml`, each by its command or, remote, by its URL; its hooks in
+/// `.codex/hooks.json`, each command a shell line (formula 1g point 3). Codex reads a project's `.codex/` only once the
+/// person trusts the project, and asks them to review each hook; a hook whose event it does not have is one it cannot
+/// load.
+fn loads(globals: &[Global]) -> Loads {
+    let (mut out, mut config, mut hooks) = (Loads::default(), String::new(), serde_json::Map::new());
+    for g in globals {
+        match (g.kind.as_str(), g.event.as_deref()) {
+            ("mcp", _) => {
+                config += &format!("[mcp_servers.{}]\n", g.name);
+                config += &match &g.url {
+                    Some(url) => format!("url = {}\n\n", toml_string(url)),
+                    None => {
+                        let args: Vec<String> = g.command[1..].iter().map(|a| toml_string(a)).collect();
+                        format!("command = {}\nargs = [{}]\n\n", toml_string(&g.command[0]), args.join(", "))
+                    }
+                };
+            }
+            (_, Some(event)) if EVENTS.contains(&event) => {
+                let hook = serde_json::json!({"type": "command", "command": shell_line(&g.command)});
+                let entry = serde_json::json!({"matcher": g.matcher.clone().unwrap_or_default(), "hooks": [hook]});
+                let list = hooks.entry(event.to_owned()).or_insert_with(|| serde_json::json!([]));
+                if let Some(l) = list.as_array_mut() {
+                    l.push(entry);
+                }
+            }
+            _ => out.cannot.push((g.name.clone(), "event")),
+        }
+    }
+    if !config.is_empty() {
+        out.files
+            .push((".codex/config.toml".into(), config.trim_end().as_bytes().iter().chain(b"\n").copied().collect()));
+    }
+    if !hooks.is_empty() {
+        out.files.push((".codex/hooks.json".into(), pretty(&serde_json::json!({"hooks": hooks}))));
+    }
+    out
+}
 
 /// How long Codex keeps a ChatGPT login before it renews it, rewriting its credential: about eight days, by its
 /// documentation (D-081).

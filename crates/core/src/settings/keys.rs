@@ -99,7 +99,7 @@ pub const KEYS: &[Key] = &[
         Strs,
         PST,
         Lit(
-            "[\".gitattributes\", \".gitmodules\", \"CLAUDE.md\", \".claude\", \"AGENTS.md\", \".codex\", \".agents\"]",
+            "[\".gitattributes\", \".gitmodules\", \"CLAUDE.md\", \".claude\", \".mcp.json\", \"AGENTS.md\", \".codex\", \".agents\"]",
         ),
         Narrows,
         "Names protected at any depth",

@@ -47,6 +47,8 @@ pub struct Session {
     staged: Vec<PathBuf>,
     /// The paths the record commit watches besides its own files (see [`Session::guard`]).
     guarded: Vec<String>,
+    /// The files the record commit takes out of the tree, gone from disk (see [`Session::remove`]).
+    removed: Vec<PathBuf>,
 }
 
 /// Ending a session releases the lock on its open file description, not only this descriptor: a process another
@@ -126,7 +128,18 @@ impl Session {
             fs::remove_file(leftover).map_err(io_at(leftover))?;
         }
         let (appended, notes, staged, guarded) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        Ok(Session { domain: domain.to_path_buf(), _lock: lock, appended, git, record, notes, staged, guarded })
+        let removed = Vec::new();
+        Ok(Session {
+            domain: domain.to_path_buf(),
+            _lock: lock,
+            appended,
+            git,
+            record,
+            notes,
+            staged,
+            guarded,
+            removed,
+        })
     }
 
     /// The record as replayed when the command began, or at its last [`Session::refresh`]; `None` if there was none.
@@ -294,7 +307,7 @@ impl Session {
                 &self.domain,
                 branch,
                 start,
-                (&files, &[], &self.staged, &self.guarded, false),
+                (&files, &self.removed, &self.staged, &self.guarded, false),
                 &message,
                 notes,
             );
@@ -352,6 +365,12 @@ impl Session {
     /// nothing, as for the commit's own files: an import's `bootstrap/` (D-113 point 6).
     pub fn guard(&mut self, paths: Vec<String>) {
         self.guarded = paths;
+    }
+
+    /// Files (absolute, gone from disk) the record commit takes out of the tree: a tool's file no extension needs any
+    /// more (formula 1g point 3).
+    pub fn remove(&mut self, paths: Vec<PathBuf>) {
+        self.removed = paths;
     }
 
     /// What failed in Git that this session's commits went on from, taken (D-089).

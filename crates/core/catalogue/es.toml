@@ -278,7 +278,7 @@ finding = "{check} ({severity}, {control}): {about}"
 passed = "La verificación pasó sin errores; advertencias: {warnings}."
 failed = "La verificación encontró problemas; errores: {errors}, advertencias: {warnings}."
 C6 = "Cada fermento tiene su encabezado Maestro y después su encabezado Agente, cada uno una sola vez fuera de bloques de código; o, hasta su primer barrido, las líneas o el separador que Fabrewk escribía antes de ellos."
-C7 = "El alambique y la fórmula son los textos que un maestro aprobó por última vez, y cada skill la versión que aprobó un maestro."
+C7 = "El alambique y la fórmula son los textos que un maestro aprobó por última vez, cada skill la versión que aprobó un maestro, y los archivos de las herramientas los que Fabrewk escribe con ellos."
 C12 = "Cada directorio de mantenedor está listado en la política, y su fermento, si tiene uno, es un archivo regular."
 C13 = "Después de la importación, bootstrap/ contiene exactamente los archivos importados, byte por byte, sin enlaces ni directorios vacíos."
 
@@ -450,12 +450,16 @@ no-backend = "No existe un backend de confinamiento para este sistema operativo:
 extensions = "Extensiones que la política permite, como este equipo las encuentra:"
 extension = "{name}: {path}, digest {digest}"
 extension-absent = "{name}: ausente"
+loads = "Archivos de los que las herramientas cargan las extensiones globales del proyecto, como Fabrewk los escribe:"
+cannot = "{name} ({tool}): {why}"
 
 [residual]
 check-proves = "Una verificación prueba solo lo que sus archivos protegidos la hacen probar: un candidato puede hacer pasar una verificación no protegida sin probar nada."
 reviewer-steered = "Un revisor lee el candidato, cuyo texto puede orientarlo; las verificaciones y la aceptación de la persona acompañan su veredicto."
 same-user = "Otro proceso del mismo usuario, sin confinar, puede editar el dominio o cambiar una carpeta entre una comprobación y la escritura que protege: toda protección contra él es cooperativa."
 outbound-network = "La red de un agente es privada pero se conecta hacia afuera: la red local e Internet son alcanzables, así que un agente puede enviar su copia a cualquier parte."
+mcp-approval = "Claude Code le pide a cada persona aprobar los servidores MCP del proyecto antes de usarlos; Fabrewk los escribe en .mcp.json y no aprueba ninguno."
+project-trust = "Codex lee los archivos .codex/ de un proyecto, sus servidores MCP y sus hooks, solo cuando la persona confía en el proyecto, y le pide revisar cada hook; Fabrewk no confía en nada por ella."
 kernel = "El kernel, bwrap, pasta, git y ssh-keygen son de confianza: un defecto en ellos, o una llamada al sistema que el filtro no rechaza, puede abrir una celda."
 resources = "Nada limita la memoria, los procesadores, los procesos o el disco que una celda escribe durante su ejecución: solo su tiempo y los bytes que se guardan de su salida."
 host-names = "Dentro de una celda se ven nombres del anfitrión: las rutas de lo que se monta, que pueden llevar el nombre de la persona, y las descripciones y números de serie de las llaves del kernel."
@@ -859,6 +863,17 @@ next = "Haz que el agente SSH guarde esa llave con una confirmación en cada uso
 [code.SKILL_CHANGED]
 reason = "Una carpeta de .brewstillery/skills/ tiene una skill que ningún maestro aprobó, distinta de la versión aprobada, o ya no está, o guarda algo que no es un archivo común."
 next = "Vuelve a poner la versión aprobada, o propón la skill como debe quedar para que un maestro la apruebe; nadie edita una skill a mano."
+
+[loads]
+incomplete = "a su declaración le falta lo que su tipo necesita: un command o una url para un servidor MCP, un event y un command para un hook"
+plugin = "Fabrewk aún no escribe la declaración de un plugin; cada persona lo instala con la herramienta"
+machine = "ningún archivo de una herramienta la carga: cada equipo la instala, como la declara el archivo del proyecto"
+tool = "el archivo del proyecto no declara esa herramienta"
+event = "la herramienta no tiene un evento de hook con ese nombre"
+
+[code.TOOL_FILE_CHANGED]
+reason = "Falta un archivo con que Claude Code o Codex cargan las extensiones aprobadas, se cambió a mano, no lo escribió Fabrewk o se llega a él por un enlace, o la carpeta de skills de una herramienta guarda un archivo que ninguna skill aprobada tiene."
+next = "Vuelve a poner el archivo como lo escribió Fabrewk, desde Git, o quita el que no es de Fabrewk: el siguiente comando que escribe lo vuelve a escribir donde falta. Nadie edita estos archivos a mano."
 
 [code.TOOL_FAILED]
 reason = "Una herramienta externa falló; lo que imprimió se guarda como evidencia y nunca se muestra aquí."

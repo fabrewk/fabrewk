@@ -228,6 +228,16 @@ los muestra. Un maestro la aprueba con un solo movimiento firmado, en el chat o 
 archivos de la skill, o la declaración entra al archivo del proyecto, que el mismo movimiento adopta, cada una en un
 commit propio.
 
+Con lo aprobado, Fabrewk escribe los archivos de los que cada herramienta las carga, para que un clon las cargue sin
+configurar nada a mano: cada skill en `.claude/skills/` para Claude Code y en `.agents/skills/` para Codex; los
+servidores MCP en `.mcp.json` y `.codex/config.toml`; los hooks en `.claude/settings.json` y `.codex/hooks.json`. Cada
+comando que escribe los vuelve a escribir, nunca sobre un archivo que no es el que escribió; en el modo publicado los
+toma el commit del registro, en los otros el commit propio del producto. `fabrewk check` reporta uno que falta, que se
+cambió a mano o que no es de Fabrewk (`TOOL_FILE_CHANGED`), y `fabrewk config` los lista con cada extensión que una
+herramienta no puede cargar y por qué. Cada herramienta sigue pidiendo lo que pide por su cuenta: Claude Code, aprobar
+los servidores MCP del proyecto; Codex, confiar en el proyecto antes de leer `.codex/`, y revisar cada hook. Fabrewk no
+confirma nada de eso por nadie.
+
 ## Extensiones
 
 Un programa llamado `fabrewk-<nombre>` corre como `fabrewk <nombre>` cuando `[extensions.<nombre>]` en la

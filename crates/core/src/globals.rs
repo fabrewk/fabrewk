@@ -3,13 +3,14 @@
 //! project file's `globals` tables; the edit that proposes one, what approving it writes, and the replay's and
 //! `check`'s hold on both. A declaration's approval is an adoption of the project file that names its proposal.
 
+use crate::adapter::{Adapter, Global};
 use crate::alambique::Doc;
 use crate::code::{Code, Error, io_at, refuse};
 use crate::fermento::Proposal;
 use crate::record::{Event, Replay, Repo, committed, sha256_hex, staged, subject_digest};
 use crate::settings::{self, Level, Policy};
 use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// The folder of the skills, in the domain.
@@ -58,12 +59,18 @@ pub fn plain(path: &str) -> bool {
 /// The files of skill `name` as they stand in the domain, none when its folder is absent: regular files only, none
 /// reached through a link and each at a plain path; anything else is `SKILL_CHANGED`.
 pub fn on_disk(domain: &Path, name: &str) -> Result<Files, Error> {
-    let root = domain.join(SKILLS).join(name);
+    files_in(domain, &format!("{SKILLS}/{name}"), Code::SkillChanged)
+}
+
+/// The files under `base/rel`, as [`on_disk`] reads a skill's, refused with `code`.
+fn files_in(base: &Path, rel: &str, code: Code) -> Result<Files, Error> {
+    let changed = |path: &Path, why: &str| refuse(code, Some(path), why.to_owned());
+    let root = base.join(rel);
     let mut out = Files::new();
     match std::fs::symlink_metadata(&root) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
         Err(e) => return Err(io_at(&root)(e)),
-        Ok(m) if !m.is_dir() || !crate::code::unlinked(domain, &format!("{SKILLS}/{name}")) => {
+        Ok(m) if !m.is_dir() || !crate::code::unlinked(base, rel) => {
             return Err(changed(&root, "not a folder, or reached through a link"));
         }
         Ok(_) => {}
@@ -141,6 +148,165 @@ pub fn write(
         written.push(at);
     }
     Ok((written, gone))
+}
+
+/// Each approved skill's files, by name, as its approval's proposal gives them: the record's, never the folder's.
+pub fn approved_skills(record: &Replay) -> BTreeMap<String, Files> {
+    let (all, mut out) = (crate::fermento::proposals(record).unwrap_or_default(), BTreeMap::new());
+    let incorporated =
+        record.streams.get("project").into_iter().flatten().filter(|e| e.kind == "proposal-incorporated");
+    for p in incorporated.map(|e| &e.value["payload"]) {
+        let (name, id) = (p["name"].as_str().unwrap_or_default(), p["id"].as_str().unwrap_or_default());
+        let listed = all.get(id).map(|q| &q.payload["units"][0]["files"]).and_then(Value::as_array);
+        let file = |f: &Value| {
+            (f["path"].as_str().unwrap_or_default().to_owned(), f["text"].as_str().unwrap_or_default().into())
+        };
+        let files: Files = listed.into_iter().flatten().map(file).collect();
+        match files.is_empty() {
+            true => _ = out.remove(name),
+            false => _ = out.insert(name.to_owned(), files),
+        }
+    }
+    out
+}
+
+/// The declarations of the policy in force, each with the tools it names.
+fn declared(policy: &Policy) -> Vec<(Global, Vec<String>)> {
+    use settings::Val;
+    let tables = policy.settings.tables.keys().filter_map(|t| t.strip_prefix("globals.")).filter(|n| !n.contains('.'));
+    let get =
+        |name: &str, key: &str| policy.settings.values.get(&format!("globals.{name}.{key}")).map(|e| e.value.clone());
+    let text = |v: Option<Val>| if let Some(Val::Str(s)) = v { Some(s) } else { None };
+    let list = |v: Option<Val>| if let Some(Val::List(l)) = v { l } else { Vec::new() };
+    let one = |name: &str| {
+        let g = Global {
+            name: name.to_owned(),
+            kind: text(get(name, "kind")).unwrap_or_default(),
+            command: list(get(name, "command")),
+            url: text(get(name, "url")),
+            event: text(get(name, "event")),
+            matcher: text(get(name, "matcher")),
+        };
+        (g, list(get(name, "tools")))
+    };
+    tables.map(one).collect()
+}
+
+/// The tools' files by their path from the repository's root, and the extensions a tool cannot load from one: each with
+/// the tool and the catalogue's key `loads.<why>`.
+pub type ToolFiles = (BTreeMap<String, Vec<u8>>, Vec<(String, String, &'static str)>);
+
+/// What the tools load the project's global extensions from (formula 1g point 3): every file by its path from the
+/// repository's root, each approved skill's under each adopted tool's skills folder and what each adapter writes for
+/// the MCP servers and hooks naming its tool; and each extension a tool cannot load from a file, with the tool and the
+/// catalogue's key `loads.<why>`. All from the record, the policy in force and the skills approved.
+pub fn loads(record: &Replay, adapters: &[&Adapter]) -> ToolFiles {
+    let (mut files, mut cannot) = (BTreeMap::new(), Vec::new());
+    let Some(policy) = settings::in_force(record).ok().flatten() else { return (files, cannot) };
+    let (skills, declared) = (approved_skills(record), declared(&policy));
+    let tools: Vec<&str> = policy.settings.tables.keys().filter_map(|t| t.strip_prefix("tools.")).collect();
+    for tool in &tools {
+        let name = policy.settings.values.get(&format!("tools.{tool}.adapter")).map(|e| &e.value);
+        let adapter =
+            adapters.iter().find(|a| name == Some(&settings::Val::Str(a.program.adapter.unwrap_or_default().into())));
+        let Some(a) = adapter else { continue };
+        for (skill, held) in &skills {
+            files.extend(held.iter().map(|(p, b)| (format!("{}/{skill}/{p}", a.project_skills), b.clone())));
+        }
+        let mut mine = Vec::new();
+        for (g, _) in declared.iter().filter(|(_, t)| t.iter().any(|t| t == tool)) {
+            let why = match g.kind.as_str() {
+                "mcp" if !g.command.is_empty() || g.url.is_some() => None,
+                "hook" if g.event.is_some() && !g.command.is_empty() => None,
+                "mcp" | "hook" => Some("incomplete"),
+                "plugin" => Some("plugin"),
+                _ => Some("machine"),
+            };
+            match why {
+                None => mine.push(g.clone()),
+                Some(why) => cannot.push((g.name.clone(), (*tool).to_owned(), why)),
+            }
+        }
+        let l = (a.loads)(&mine);
+        files.extend(l.files);
+        cannot.extend(l.cannot.into_iter().map(|(n, why)| (n, (*tool).to_owned(), why)));
+    }
+    for (g, named) in &declared {
+        cannot
+            .extend(named.iter().filter(|t| !tools.contains(&t.as_str())).map(|t| (g.name.clone(), t.clone(), "tool")));
+    }
+    (files, cannot)
+}
+
+/// Writes under `root` the tools' files `after` gives, and takes away those only `before` gave, each only where the
+/// file is absent or is what `before` gave, so that none changed by hand or not Fabrewk's is touched, and none
+/// reached through a link: the absolute paths written and those removed, for the record commit.
+pub fn write_loads(
+    root: &Path,
+    before: &BTreeMap<String, Vec<u8>>,
+    after: &BTreeMap<String, Vec<u8>>,
+) -> Result<(Vec<PathBuf>, Vec<PathBuf>), Error> {
+    let (mut written, mut removed) = (Vec::new(), Vec::new());
+    let disk = |rel: &str| {
+        let at = root.join(rel);
+        let plain = std::fs::symlink_metadata(&at).is_ok_and(|m| m.is_file());
+        (crate::code::unlinked(root, rel), if plain { std::fs::read(&at).ok() } else { None }, at)
+    };
+    for (rel, bytes) in after {
+        let (unlinked, now, at) = disk(rel);
+        let ours = now.is_none() && std::fs::symlink_metadata(&at).is_err() || now.as_ref() == before.get(rel);
+        if unlinked && ours && now.as_ref() != Some(bytes) {
+            let dir = at.parent().unwrap_or(root);
+            std::fs::create_dir_all(dir).map_err(io_at(dir))?;
+            crate::record::write_atomic(&at, bytes)?;
+            written.push(at);
+        }
+    }
+    for (rel, bytes) in before.iter().filter(|(rel, _)| !after.contains_key(*rel)) {
+        let (unlinked, now, at) = disk(rel);
+        if unlinked && now.as_ref() == Some(bytes) {
+            std::fs::remove_file(&at).map_err(io_at(&at))?;
+            for dir in at.ancestors().skip(1).take_while(|d| *d != root) {
+                if std::fs::remove_dir(dir).is_err() {
+                    break;
+                }
+            }
+            removed.push(at);
+        }
+    }
+    Ok((written, removed))
+}
+
+/// C7 for the tools' files (formula 1g point 3): each is what Fabrewk writes from the record, and each adopted tool's
+/// skills folder holds only the approved skills' files; anything else is `TOOL_FILE_CHANGED`.
+pub fn check_loads(root: &Path, record: &Replay, adapters: &[&Adapter]) -> Vec<Error> {
+    let bad = |rel: &str, why: &str| refuse(Code::ToolFileChanged, Some(&root.join(rel)), why.to_owned());
+    let (files, _) = loads(record, adapters);
+    let mut out = Vec::new();
+    for (rel, bytes) in &files {
+        let at = root.join(rel);
+        let now = std::fs::symlink_metadata(&at).ok().filter(|m| m.is_file()).and_then(|_| std::fs::read(&at).ok());
+        match now {
+            _ if !crate::code::unlinked(root, rel) => out.push(bad(rel, "reached through a link")),
+            None => out.push(bad(rel, "missing: the next command that writes writes it")),
+            Some(now) if now != *bytes => out.push(bad(rel, "changed by hand, or not written by Fabrewk")),
+            Some(_) => {}
+        }
+    }
+    let folders: BTreeSet<&str> = adapters.iter().map(|a| a.project_skills).collect();
+    for folder in folders.into_iter().filter(|f| files.keys().any(|k| k.starts_with(&format!("{f}/")))) {
+        match files_in(root, folder, Code::ToolFileChanged) {
+            Ok(found) => out.extend(
+                found
+                    .keys()
+                    .map(|p| format!("{folder}/{p}"))
+                    .filter(|p| !files.contains_key(p))
+                    .map(|p| bad(&p, "not a file of an approved skill")),
+            ),
+            Err(e) => out.push(e),
+        }
+    }
+    out
 }
 
 /// The digest each skill was last approved at, by name; one an approval removed is not listed.

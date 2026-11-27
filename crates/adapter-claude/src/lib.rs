@@ -4,7 +4,7 @@
 //! no network for those commands, and the permissions of its role; its stream is read by one grammar, which the audit
 //! of a reviewer's examinations shares.
 
-use fabrewk_core::adapter::{Adapter, Launch, Report, Role};
+use fabrewk_core::adapter::{Adapter, Global, Launch, Loads, Report, Role, pretty, shell_line};
 use fabrewk_core::detect::Program;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -24,8 +24,8 @@ pub const ADAPTER: Adapter = Adapter {
     },
     provider: "anthropic",
     markers: &["CLAUDECODE"],
-    protected: &["CLAUDE.md", ".claude"],
-    residual: &["tool-credential", "audit-limit", "tool-flags"],
+    protected: &["CLAUDE.md", ".claude", ".mcp.json"],
+    residual: &["tool-credential", "audit-limit", "tool-flags", "mcp-approval"],
     machine: &[".git"],
     credential: ".claude/.credentials.json",
     expiry,
@@ -34,7 +34,81 @@ pub const ADAPTER: Adapter = Adapter {
     command,
     preflight,
     read,
+    project_skills: ".claude/skills",
+    loads,
 };
+
+/// The hook events Claude Code's documentation lists (`code.claude.com/docs/en/hooks`, read 2026-11-27).
+const EVENTS: &[&str] = &[
+    "SessionStart",
+    "Setup",
+    "UserPromptSubmit",
+    "UserPromptExpansion",
+    "PreSkillShellCommand",
+    "PreToolUse",
+    "PermissionRequest",
+    "PermissionDenied",
+    "PostToolUse",
+    "PostToolUseFailure",
+    "PostToolBatch",
+    "Notification",
+    "MessageDisplay",
+    "SubagentStart",
+    "SubagentStop",
+    "TaskCreated",
+    "TaskCompleted",
+    "Stop",
+    "StopFailure",
+    "TeammateIdle",
+    "InstructionsLoaded",
+    "ConfigChange",
+    "CwdChanged",
+    "DirectoryAdded",
+    "FileChanged",
+    "WorktreeCreate",
+    "WorktreeRemove",
+    "PreCompact",
+    "PostCompact",
+    "PreModelSwitch",
+    "PostModelSwitch",
+    "Elicitation",
+    "ElicitationResult",
+    "SessionEnd",
+];
+
+/// The project's MCP servers in `.mcp.json`, each by its command or, remote, by its URL; its hooks in
+/// `.claude/settings.json`, each command a shell line (formula 1g point 3). Claude Code asks each person to approve the
+/// servers itself; a hook whose event it does not have is one it cannot load.
+fn loads(globals: &[Global]) -> Loads {
+    let (mut out, mut servers, mut hooks) = (Loads::default(), serde_json::Map::new(), serde_json::Map::new());
+    for g in globals {
+        match (g.kind.as_str(), g.event.as_deref()) {
+            ("mcp", _) => {
+                let server = match &g.url {
+                    Some(url) => serde_json::json!({"type": "http", "url": url}),
+                    None => serde_json::json!({"command": g.command[0], "args": g.command[1..]}),
+                };
+                servers.insert(g.name.clone(), server);
+            }
+            (_, Some(event)) if EVENTS.contains(&event) => {
+                let hook = serde_json::json!({"type": "command", "command": shell_line(&g.command)});
+                let entry = serde_json::json!({"matcher": g.matcher.clone().unwrap_or_default(), "hooks": [hook]});
+                let list = hooks.entry(event.to_owned()).or_insert_with(|| serde_json::json!([]));
+                if let Some(l) = list.as_array_mut() {
+                    l.push(entry);
+                }
+            }
+            _ => out.cannot.push((g.name.clone(), "event")),
+        }
+    }
+    if !servers.is_empty() {
+        out.files.push((".mcp.json".into(), pretty(&serde_json::json!({"mcpServers": servers}))));
+    }
+    if !hooks.is_empty() {
+        out.files.push((".claude/settings.json".into(), pretty(&serde_json::json!({"hooks": hooks}))));
+    }
+    out
+}
 
 /// No update, telemetry, error report or other traffic of the tool's own (REQ-SEC-6).
 const ENV: [(&str, &str); 5] = [

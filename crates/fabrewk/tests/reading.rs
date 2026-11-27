@@ -635,8 +635,8 @@ const PINNED: &[(&str, &str)] = &[
         ":object .checks:array .checks[]:object .checks[].check:string .checks[].control:string .errors:number .findings:array .findings[]:object .findings[].check:string .findings[].code:string .findings[].control:string .findings[].detail:string .findings[].next:string .findings[].path:null|string .findings[].reason:string .findings[].run:null|string .findings[].severity:string .schema:string .skills:array .skills[]:object .skills[].listed:bool .skills[].names:array .skills[].names[]:string .skills[].shadows:array .skills[].shadows[]:string .skills[].tool:string .warnings:number",
     ),
     (
-        "fabrewk.config/3",
-        ":object .backend:null|string .controls:array .controls[]:object .controls[].at:string .controls[].control:string .controls[].guard:string .controls[].subject:string .extensions:array .extensions[]:object .extensions[].digest:null|string .extensions[].name:string .extensions[].path:null|string .keys:array .keys[]:object .keys[].alias:string .keys[].kind:string .keys[].touch:string .machine:array .machine[]:object .machine[].how:null|string .machine[].name:string .machine[].path:null|string .machine[].present:bool .machine[].space:string .machine[].verified:null|string .machine[].version:null|string .pending:array .pending[]:object .pending[].effect:string .pending[].key:string .pending[].place:string .person:null|string .policy:string .residual:array .residual[]:object .residual[].from:string .residual[].risk:string .schema:string .tools:array .tools[]:string .values:array .values[]:object .values[].about:string .values[].from:null|string .values[].key:string .values[].source:string .values[].value:array|bool|number|string .values[].value[]:string",
+        "fabrewk.config/4",
+        ":object .backend:null|string .controls:array .controls[]:object .controls[].at:string .controls[].control:string .controls[].guard:string .controls[].subject:string .extensions:array .extensions[]:object .extensions[].digest:null|string .extensions[].name:string .extensions[].path:null|string .keys:array .keys[]:object .keys[].alias:string .keys[].kind:string .keys[].touch:string .loads:object .loads.cannot:array .loads.cannot[]:object .loads.cannot[].name:string .loads.cannot[].tool:string .loads.cannot[].why:string .loads.files:array .loads.files[]:string .machine:array .machine[]:object .machine[].how:null|string .machine[].name:string .machine[].path:null|string .machine[].present:bool .machine[].space:string .machine[].verified:null|string .machine[].version:null|string .pending:array .pending[]:object .pending[].effect:string .pending[].key:string .pending[].place:string .person:null|string .policy:string .residual:array .residual[]:object .residual[].from:string .residual[].risk:string .schema:string .tools:array .tools[]:string .values:array .values[]:object .values[].about:string .values[].from:null|string .values[].key:string .values[].source:string .values[].value:array|bool|number|string .values[].value[]:string",
     ),
     ("fabrewk.internal/1", ":object .path:string .schema:string"),
     (
@@ -920,11 +920,13 @@ fn req_sec_5_s7_config_lists_the_residual_risks_of_the_core_the_backend_and_the_
     assert_eq!(doc["backend"], backend.name);
     let mut declared: Vec<(&str, &str)> = fabrewk_core::confine::RESIDUAL.iter().map(|r| ("core", *r)).collect();
     declared.extend(backend.residual.iter().map(|r| (backend.name, *r)));
-    for (name, adapter) in
-        [("claude-code", &fabrewk_adapter_claude::ADAPTER), ("codex", &fabrewk_adapter_codex::ADAPTER)]
-    {
+    for (name, adapter, own) in [
+        ("claude-code", &fabrewk_adapter_claude::ADAPTER, "mcp-approval"),
+        ("codex", &fabrewk_adapter_codex::ADAPTER, "project-trust"),
+    ] {
         declared.extend(adapter.residual.iter().map(|r| (name, *r)));
-        assert_eq!(adapter.residual, ["tool-credential", "audit-limit", "tool-flags"]);
+        // Each tool's own confirmation of the extensions it loads (formula 1g point 3).
+        assert_eq!(adapter.residual, ["tool-credential", "audit-limit", "tool-flags", own]);
     }
     let listed: Vec<(&str, &str)> = doc["residual"]
         .as_array()

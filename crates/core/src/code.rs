@@ -89,6 +89,7 @@ pub enum Code {
     SettingsKeyNotPersonal,
     SignatureUnconfirmed,
     SkillChanged,
+    ToolFileChanged,
     StageClosed,
     StageOpenTasks,
     SweepMissing,

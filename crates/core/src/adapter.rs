@@ -96,6 +96,44 @@ pub struct Adapter {
     pub preflight: fn(&Path) -> Vec<Vec<OsString>>,
     /// Reads a finished run's standard output.
     pub read: fn(&[u8]) -> Report,
+    /// Where the tool loads a project's skills from, relative to the repository's root (formula 1g point 3).
+    pub project_skills: &'static str,
+    /// The files with which the tool loads the MCP servers and hooks the project declares for it (formula 1g point 3).
+    pub loads: fn(&[Global]) -> Loads,
+}
+
+/// A global extension the policy in force declares for a tool, an MCP server or a hook, whole (formula 1g point 3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Global {
+    pub name: String,
+    pub kind: String,
+    pub command: Vec<String>,
+    pub url: Option<String>,
+    pub event: Option<String>,
+    pub matcher: Option<String>,
+}
+
+/// What a tool loads the project's global extensions from: each file, by its path from the repository's root, with its
+/// bytes; and each extension it cannot load, with the catalogue's key `loads.<why>` that says why.
+#[derive(Debug, Default)]
+pub struct Loads {
+    pub files: Vec<(String, Vec<u8>)>,
+    pub cannot: Vec<(String, &'static str)>,
+}
+
+/// A command as one line of a POSIX shell, each word quoted unless it is plain, for a tool that runs a hook's command
+/// through a shell.
+pub fn shell_line(words: &[String]) -> String {
+    let plain = |w: &str| !w.is_empty() && w.bytes().all(|b| b.is_ascii_alphanumeric() || b"_./:=@%+,-".contains(&b));
+    let word = |w: &String| if plain(w) { w.clone() } else { format!("'{}'", w.replace('\'', "'\\''")) };
+    words.iter().map(word).collect::<Vec<_>>().join(" ")
+}
+
+/// JSON as a tool's file holds it: indented, with a final newline.
+pub fn pretty(v: &Value) -> Vec<u8> {
+    let mut out = serde_json::to_vec_pretty(v).unwrap_or_default();
+    out.push(b'\n');
+    out
 }
 
 /// One JSON value from `text`, or `None` when it is not one or an object in it names a member twice, of which

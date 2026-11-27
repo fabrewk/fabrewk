@@ -314,7 +314,7 @@ finding = "{check} ({severity}, {control}): {about}"
 passed = "The check passed with no error; warnings: {warnings}."
 failed = "The check found problems; errors: {errors}, warnings: {warnings}."
 C6 = "Each fermento has its Maestro heading and then its Agent heading, each once outside fenced code blocks; or, until its first sweep, the lines or the separator Fabrewk wrote before them."
-C7 = "The alambique and the formula are the texts a maestro last approved, and each skill the version a maestro approved."
+C7 = "The alambique and the formula are the texts a maestro last approved, each skill the version a maestro approved, and the tools' files those Fabrewk writes from them."
 C12 = "Every maintainer directory is listed in the policy, and its fermento, if it has one, is a regular file."
 C13 = "After the import, bootstrap/ contains exactly the imported files, byte for byte, with no links or empty directories."
 
@@ -496,6 +496,8 @@ no-backend = "No confinement backend exists for this operating system: no agent,
 extensions = "Extensions the policy permits, as this machine finds them:"
 extension = "{name}: {path}, digest {digest}"
 extension-absent = "{name}: absent"
+loads = "Files the tools load the project's global extensions from, as Fabrewk writes them:"
+cannot = "{name} ({tool}): {why}"
 
 [residual]
 about = "The residual risks config declares, of the core and of each module (REQ-SEC-5, S-7)"
@@ -503,6 +505,8 @@ check-proves = "A check proves only what its protected files make it prove: a ca
 reviewer-steered = "A reviewer reads the candidate, whose text can steer it; the checks and the person's acceptance stand beside its verdict."
 same-user = "Another process of the same user, unconfined, can edit the domain or swap a folder between a check and the write it guards: every guard against it is cooperative."
 outbound-network = "An agent's network is private but connects outwards: the local network and the Internet are reachable, so an agent can send its copy anywhere."
+mcp-approval = "Claude Code asks each person to approve the project's MCP servers before it uses them; Fabrewk writes them in .mcp.json and approves none."
+project-trust = "Codex reads a project's .codex/ files, its MCP servers and hooks, only once the person trusts the project, and asks them to review each hook; Fabrewk trusts nothing for them."
 kernel = "The kernel, bwrap, pasta, git and ssh-keygen are trusted: a defect in them, or a system call the filter does not refuse, can open a cell."
 resources = "Nothing bounds a cell's memory, processors, processes or the disk it writes during its run: only its time and the bytes kept of its output."
 host-names = "Names of the host are visible inside a cell: the paths of what is bound, which may hold the person's name, and the descriptions and serial numbers of the kernel's keys."
@@ -985,6 +989,19 @@ next = "Have the SSH agent hold that key with a confirmation on each use, which 
 about = "A skill of the project that is not the version a maestro approved (formula 1g point 1)"
 reason = "A folder of .brewstillery/skills/ holds a skill no maestro approved, differs from the version approved, or is gone, or holds something that is not a plain file."
 next = "Put the approved version back, or propose the skill as it should be so that a maestro approves it; no one edits a skill by hand."
+
+[loads]
+about = "Why a tool cannot load a global extension from a file Fabrewk writes (formula 1g point 3)"
+incomplete = "its declaration lacks what its kind needs: a command or a url for an MCP server, an event and a command for a hook"
+plugin = "Fabrewk does not write a plugin's declaration yet; each person installs it with the tool"
+machine = "no tool file loads it: each machine installs it, as the project file declares it"
+tool = "the project file declares no such tool"
+event = "the tool has no hook event of that name"
+
+[code.TOOL_FILE_CHANGED]
+about = "A file a tool loads the project's global extensions from that is not the one Fabrewk writes (formula 1g point 3)"
+reason = "A file with which Claude Code or Codex loads the approved extensions is missing, changed by hand, not written by Fabrewk, or reached through a link, or a tool's skills folder holds a file no approved skill has."
+next = "Put back the file as Fabrewk wrote it, from Git, or move away the one that is not Fabrewk's: the next command that writes writes it again where it is missing. No one edits these files by hand."
 
 [code.TOOL_FAILED]
 about = "An external tool failed"

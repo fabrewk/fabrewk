@@ -47,18 +47,18 @@ Muestra cada ajuste efectivo con su origen, los cambios no adoptados, las llaves
 
 Movimientos que puede causar: ninguno.
 
-Documentos con --json: `fabrewk.config/3`, `fabrewk.value/1`
+Documentos con --json: `fabrewk.config/4`, `fabrewk.value/1`
 
 Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
-- `fabrewk.config/3` `config`: policy person backend tools/*
-- `fabrewk.config/3` `value`: key source from value
-- `fabrewk.config/3` `pending`: key effect place
-- `fabrewk.config/3` `key`: alias kind touch
-- `fabrewk.config/3` `machine`: space name present how version path
-- `fabrewk.config/3` `extension`: name path digest
-- `fabrewk.config/3` `control`: subject at guard control
-- `fabrewk.config/3` `residual`: from risk
+- `fabrewk.config/4` `config`: policy person backend tools/*
+- `fabrewk.config/4` `value`: key source from value
+- `fabrewk.config/4` `pending`: key effect place
+- `fabrewk.config/4` `key`: alias kind touch
+- `fabrewk.config/4` `machine`: space name present how version path
+- `fabrewk.config/4` `extension`: name path digest
+- `fabrewk.config/4` `control`: subject at guard control
+- `fabrewk.config/4` `residual`: from risk
 - `fabrewk.value/1` `value`: key source from value
 
 Rechazos
@@ -96,7 +96,7 @@ Forma compacta (--compact), con la etiqueta y los campos de cada línea; un camp
 | C4 | El registro existe y no ha retrocedido: efectivo donde se recorre la historia de Git, cooperativo en un solo equipo. | `RECORD_ABSENT`, `RECORD_ROLLBACK`, `MARK_INVALID` | efectivo |
 | C5 | STATUS.md y RULES.md son lo que da una generación nueva a partir del registro. | `VIEW_STALE` | efectivo |
 | C6 | Cada fermento tiene su encabezado Maestro y después su encabezado Agente, cada uno una sola vez fuera de bloques de código; o, hasta su primer barrido, las líneas o el separador que Fabrewk escribía antes de ellos. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | efectivo |
-| C7 | El alambique y la fórmula son los textos que un maestro aprobó por última vez, y cada skill la versión que aprobó un maestro. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | efectivo |
+| C7 | El alambique y la fórmula son los textos que un maestro aprobó por última vez, cada skill la versión que aprobó un maestro, y los archivos de las herramientas los que Fabrewk escribe con ellos. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | efectivo |
 | C8 | Las entradas del dominio, los alias, su archivo de ignorados y la regla de ignorados del producto. | `DOMAIN_UNKNOWN_ENTRY`, `ALIAS_INVALID`, `GITIGNORE_CHANGED`, `DOMAIN_NOT_IGNORED` | efectivo |
 | C9 | Ningún archivo parece una credencial: una heurística. | `CREDENTIAL_SUSPECTED` | cooperativo |
 | C10 | Los archivos del registro están confirmados donde el modo de publicación los confirma. | `RECORD_UNCOMMITTED` | efectivo |

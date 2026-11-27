@@ -588,6 +588,9 @@ fn held<T>(
         return Ok(None);
     }
     let planned = plan(record)?;
+    // The tools' files as the record gives them before this command (formula 1g point 3): a file that is not those is
+    // not Fabrewk's to touch.
+    let loaded = crate::globals::loads(record, cx.adapters).0;
     let policy = state(cx, record)?.policy.digest;
     let mut heads: BTreeMap<String, Option<Head>> =
         planned.events.iter().map(|(s, _)| (s.clone(), head_in(record, s))).collect();
@@ -706,6 +709,15 @@ fn held<T>(
     crate::domain::convert_gitignore(&cx.domain)?;
     views.extend(crate::domain::check_gitignore(&cx.domain).is_ok().then(|| ".gitignore".into()));
     views.extend(view::write(&cx.domain, &record).map_err(late_view)?);
+    // The files with which the tools load the global extensions, from the record these events made, committed with it
+    // where the domain is the product's (formula 1g point 3); in the other modes the product's own commit takes them.
+    let after = crate::globals::loads(&record, cx.adapters).0;
+    let (tools, gone) =
+        crate::globals::write_loads(&cx.root, &loaded, &after).map_err(late("the next write command writes them"))?;
+    if mode == Publication::Published {
+        views.extend(tools);
+        session.remove(gone);
+    }
     let commit = session.finish_held(&PolicyVerifier, &views)?;
     caches(cx, session, machine.as_ref(), &used)?;
     Ok(Some((planned.out, Written { events: written, commit, ran, recovered: Vec::new() })))
