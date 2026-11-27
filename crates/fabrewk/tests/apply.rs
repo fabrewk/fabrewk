@@ -102,7 +102,11 @@ fn req_dom_7_own_repository_commits_in_the_domain_s_repository_and_unpublished_c
         // The entry files are left in the product's working tree, uncommitted, named with the commands that commit
         // them, which apply runs not.
         assert_eq!(doc["left"], json!(["AGENTS.md", "CLAUDE.md"]), "{mode}: {doc}");
-        assert_eq!(doc["run"], json!(["git add -- AGENTS.md CLAUDE.md", "git commit"]), "{mode}: {doc}");
+        assert_eq!(
+            doc["run"],
+            json!(["git add -f -- AGENTS.md CLAUDE.md", "git commit -- AGENTS.md CLAUDE.md"]),
+            "{mode}: {doc}"
+        );
         assert_eq!(doc["commit"].is_null(), mode == "unpublished", "{mode}: {doc}");
         let status = fx.git(&["status", "--porcelain"]);
         assert_eq!(status, "?? AGENTS.md\n?? CLAUDE.md", "{mode}");

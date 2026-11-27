@@ -214,7 +214,7 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
     let args = ["assess", "--alias", "ana", "--key", tabbed.to_str().unwrap(), "--publication", "published"];
     let human = fx.run(&args).stdout;
     assert!(
-        !human.contains("git config --worktree user.signingkey")
+        !human.contains("git config --worktree --replace-all user.signingkey")
             && human.contains(&cli::say("en", "assess.unpastable", &[])),
         "{human}"
     );
@@ -276,16 +276,26 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
             cli::messages(text).into_iter().filter(|(k, _)| k.ends_with(".run")).map(|(_, v)| (v, "run".into())),
         );
     }
+    // A verified task's status gives the acceptance it binds, `accept <task> --seen <digest>` (F1F-10).
+    let built = Fx::builder(
+        "commands-paste-verified",
+        "published",
+        &format!("mkdir -p src && printf 'new\\n' > src/new.txt\n{SUCCESS}"),
+    );
+    let id = verified_task(&built, json!({}), json!({}));
+    printed.extend(shown(&built.run(&["status", &id]).stdout));
+    listed(&built.run(&["status", &id, "--json"]).doc(), &mut printed);
     let kinds: std::collections::BTreeSet<&str> = printed.iter().map(|(_, k)| k.as_str()).collect();
     for kind in ["any", "human", "fermento", "view", "guide", "run"] {
         assert!(kinds.contains(kind), "no command of {kind} in {printed:?}");
     }
     for want in [
+        "fabrewk accept t-",
         "fabrewk approve p-",
         "fabrewk authorize t-",
         "fabrewk apply ",
-        "git config --worktree user.signingkey",
-        "git add -- ",
+        "git config --worktree --replace-all user.signingkey",
+        "git add -f -- ",
     ] {
         assert!(printed.iter().any(|(c, _)| c.starts_with(want)), "{want} in {printed:?}");
     }
@@ -439,6 +449,9 @@ fn formula_1f_3_help_says_what_each_person_s_move_does_and_what_its_words_are_fo
             assert!(help.contains(&format!("{}:\n  {words}\n", cli::say(lang, "help.words", &[]))), "{lang}: {help}");
             assert!(seen.insert(words), "{lang}: {} says what another move's words say", c.name);
         }
+        // What `run`'s words do when it finishes an accepted task's integration (F1F-21, F1F-27).
+        let run = cli::say(lang, "command.run.words", &[]);
+        assert!(run.contains("D-087") && !run.contains("o terminas") && !run.contains("or finish"), "{lang}: {run}");
         // A command that takes no words says nothing of them.
         let status = COMMANDS.iter().find(|c| c.name == "status").unwrap();
         assert!(!cli::help(lang, Some(status)).contains(&format!("{}:", cli::say(lang, "help.words", &[]))));
@@ -669,7 +682,52 @@ fn f1f_17_to_19_git_s_commands_to_sign_are_the_ones_that_take_effect() {
     let given = dir.join("ana.pub").to_str().unwrap().to_owned();
     let doc = fx.run(&["assess", "--alias", "ana", "--key", &given, "--publication", "published", "--json"]).doc();
     assert_eq!((doc["plan"]["git"]["signs"].clone(), doc["apply"].clone()), (json!(false), json!([])), "{doc}");
+    // A directory where Git names the private key is no key either (F1F-18).
+    fs::create_dir(dir.join("ana")).unwrap();
+    let doc = fx.run(&["assess", "--alias", "ana", "--key", &given, "--publication", "published", "--json"]).doc();
+    assert_eq!((doc["plan"]["git"]["signs"].clone(), doc["apply"].clone()), (json!(false), json!([])), "{doc}");
+    // The plan says to run Git's commands and assess again only when it prints one to run and the plan is complete
+    // otherwise (F1F-19).
+    let tabbed = fx.keys.join("a\tb.pub");
+    fs::copy(fx.keys.join("ana.pub"), &tabbed).unwrap();
+    let human =
+        fx.run(&["assess", "--alias", "ana", "--key", tabbed.to_str().unwrap(), "--publication", "published"]).stdout;
+    assert!(!human.contains(&cli::say("en", "assess.cannot-sign", &[])), "{human}");
+    let human = fx.run(&["assess", "--key", &given]).stdout;
+    assert!(!human.contains(&cli::say("en", "assess.cannot-sign", &[])), "{human}");
+    // Two values of the worktree's signing key, the last of which Git reads: the command replaces both (F1F-23).
+    let fx2 = product("commands-sign-two");
+    let ana = fx2.keys.join("ana.pub").to_str().unwrap().to_owned();
+    fx2.git(&["config", "extensions.worktreeConfig", "true"]);
+    for v in ["one.pub", "two.pub"] {
+        fx2.git(&["config", "--worktree", "--add", "user.signingkey", v]);
+    }
+    let args = ["assess", "--alias", "ana", "--key", &ana, "--publication", "published", "--json"];
+    for c in fx2.run(&args).doc()["plan"]["next"].as_array().unwrap().iter().filter_map(|c| c["command"].as_str()) {
+        fx2.program("sh", &["-c", c]);
+    }
+    assert!(!fx2.run(&args).doc()["apply"].as_array().unwrap().is_empty());
     // A key that is not there gives no command, and the plan does not say to run any.
     let human = fx.run(&["assess", "--alias", "ana", "--key", "nowhere.pub", "--publication", "published"]).stdout;
     assert!(!human.contains(&cli::say("en", "assess.cannot-sign", &[])), "{human}");
+}
+
+/// F1F-24, F1F-25: the Git commands apply prints to commit the entry files it left commit them, ignored or not, and
+/// nothing else the person staged.
+#[test]
+fn f1f_24_25_apply_s_git_commands_commit_the_entry_files_alone() {
+    let (fx, options) = Fx::installable("commands-entry-files", "own-repository", None);
+    fs::write(fx.root.join(".gitignore"), "/AGENTS.md\n").unwrap();
+    fx.commit("ignore AGENTS.md");
+    fs::write(fx.root.join("README.md"), "staged, not the entry files'\n").unwrap();
+    fx.git(&["add", "README.md"]);
+    let ran = fx.apply(&options, &[]);
+    ok(&ran);
+    let run = ran.doc()["run"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_owned()).collect::<Vec<_>>();
+    fx.program("sh", &["-c", &format!("{} && GIT_EDITOR=\"printf 'entry files\\n' >\" {}", run[0], run[1])]);
+    let committed = fx.git(&["show", "--name-only", "--format=", "HEAD"]);
+    let mut committed: Vec<&str> = committed.lines().collect();
+    committed.sort_unstable();
+    assert_eq!(committed, ["AGENTS.md", "CLAUDE.md"]);
+    assert_eq!(fx.git(&["diff", "--cached", "--name-only"]), "README.md");
 }

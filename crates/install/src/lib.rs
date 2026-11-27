@@ -699,17 +699,18 @@ fn assessed(asked: &Asked) -> Result<(Value, String), Error> {
             // The private key beside it counts only if it is there, as Git's signer needs it; never opened (F1F-18).
             None => {
                 !named.is_empty()
-                    && (same(root.join(&named)) || (root.join(&named).exists() && same(root.join(&public))))
+                    && (same(root.join(&named)) || (root.join(&named).is_file() && same(root.join(&public))))
             }
         };
         signs = ssh && held;
         if !ssh {
             // The worktree's setting, which wins over the repository's when it has one, and is the repository's when it
             // has none (`git config --worktree`; F1F-17).
-            next.extend(commands("git config --worktree gpg.format", &[(String::new(), "ssh")]));
+            next.extend(commands("git config --worktree --replace-all gpg.format", &[(String::new(), "ssh")]));
         }
         if !held {
-            next.extend(commands("git config --worktree user.signingkey", &[(String::new(), given)]));
+            // Every value it holds replaced by the one, as Git reads the last (F1F-23).
+            next.extend(commands("git config --worktree --replace-all user.signingkey", &[(String::new(), given)]));
         }
     }
     // The plan's files (point 5), for `adopt`; in a domain that holds `bootstrap/` and no record, an import (D-113).
@@ -949,7 +950,10 @@ fn render(lang: &str, plan: &Value, digest: &str, apply: &[Value]) -> String {
         "none" => "cannot-none",
         "review" => "cannot-review",
         // Only when the plan gives Git's commands to run (F1F-19).
-        _ if plan["git"]["signs"] == false && list(&plan["next"]).iter().any(|n| n.get("command").is_some()) => {
+        _ if plan["git"]["signs"] == false
+            && list(&plan["incomplete"]).is_empty()
+            && list(&plan["next"]).iter().any(|n| n.get("command").is_some() && pastes(n)) =>
+        {
             "cannot-sign"
         }
         _ => "cannot-incomplete",

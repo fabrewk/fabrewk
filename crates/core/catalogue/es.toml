@@ -797,7 +797,7 @@ run = "fabrewk status"
 
 [code.ROLE_FORBIDDEN]
 reason = "La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo."
-next = "Un maestro hace este movimiento con su propia llave."
+next = "Un maestro hace este movimiento con su propia llave; una propuesta desde el chat es de un maestro, y la idea de un colaborador pasa por su fermento."
 
 [code.ROLE_NOT_ENFORCED]
 reason = "La política lista un supervisor, un rol que Fabrewk aún no hace cumplir."

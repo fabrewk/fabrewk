@@ -911,7 +911,7 @@ run = "fabrewk status"
 [code.ROLE_FORBIDDEN]
 about = "A move by a key with no role, or with a role that may not make it"
 reason = "The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it."
-next = "A maestro makes this move with their own key."
+next = "A maestro makes this move with their own key; a proposal from the chat is a maestro's, and a contributor's idea goes through their fermento."
 
 [code.ROLE_NOT_ENFORCED]
 about = "A policy that lists a supervisor, a role not enforced yet"

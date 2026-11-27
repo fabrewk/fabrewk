@@ -754,9 +754,12 @@ fn attempt(
         let update = os(&["update-ref", "-m", "fabrewk: record", branch, &commit, &old]);
         let moved = run(command(repo, &update), b"")?;
         // A branch that did not move leaves the person's index as it was: a refusal changes nothing (F1E-17). Its bytes
-        // are put back, under Git's own lock, when nothing wrote it since; its entries otherwise.
+        // are put back, under Git's own lock, when nothing wrote it since; else its entries at a path it holds no other.
         if !moved.status.success() && !held.is_empty() && !saved.is_some_and(|s| swap_index(&person, untracked, &s)) {
-            let put = git(repo, &os(&["update-index", "-z", "--index-info"]), held.as_bytes(), None);
+            let now = String::from_utf8(git(repo, &os(&["ls-files", "-z"]), b"", None)?).unwrap_or_default();
+            let gone = |e: &&str| e.split_once('\t').is_some_and(|(_, p)| !now.split('\0').any(|n| n == p));
+            let back: String = held.split_terminator('\0').filter(gone).map(|e| format!("{e}\0")).collect();
+            let put = git(repo, &os(&["update-index", "-z", "--index-info"]), back.as_bytes(), None);
             earlier.extend(put.err().map(|e| e.detail()));
         }
         if moved.status.success() {

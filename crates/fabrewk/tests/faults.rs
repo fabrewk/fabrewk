@@ -2085,6 +2085,28 @@ fn f1e_17_a_lock_held_for_a_moment_is_waited_for_on_a_refused_race() {
     assert!(!lock.exists());
 }
 
+/// F1E-17: a fermento the person stages again while the record commit runs, after it left their index, keeps what
+/// they staged on a refused race: the entry put back is the one their index no longer held, never one over theirs.
+#[test]
+fn f1e_17_a_fermento_staged_again_while_the_record_commit_runs_is_kept() {
+    let fx = Fx::new("race-restaged", "published");
+    let rel = ".brewstillery/xel/fermento.md";
+    before_1e(&fx, &lines_fermento("OLD\n"));
+    empty_answer(&fx);
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let child = paused(&fx, &["sweep", "xel", "--answer", "answer.json"], "index-untracked", &steps);
+    fs::write(fx.domain.join("xel/fermento.md"), lines_fermento("STAGED AGAIN\n")).unwrap();
+    fx.git(&["add", "-f", rel]);
+    let theirs = fx.git(&["ls-files", "-s", "--", rel]);
+    fs::write(fx.domain.join("STATUS.md"), "Someone else's view\n").unwrap();
+    fx.git(&["add", ".brewstillery/STATUS.md"]);
+    fx.git(&["commit", "-q", "-m", "someone", "--only", ".brewstillery/STATUS.md"]);
+    let ran = resume(child, "index-untracked", &steps);
+    assert!(ran.status == 1 && ran.stderr.contains("RECORD_COMMIT_RACE"), "{ran:?}");
+    assert_eq!(fx.git(&["ls-files", "-s", "--", rel]), theirs);
+}
+
 /// F1E-17: an intent to add, `git add -N`, of an ignored fermento survives a refused race as it was.
 #[test]
 fn f1e_17_an_intent_to_add_survives_a_refused_race() {

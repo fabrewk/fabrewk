@@ -438,7 +438,10 @@ fn req_ins_2_the_publication_modes_and_git_s_signing() {
     };
     assert_eq!(
         next(&doc),
-        ["git config --worktree gpg.format 'ssh'".to_owned(), format!("git config --worktree user.signingkey '{key}'")]
+        [
+            "git config --worktree --replace-all gpg.format 'ssh'".to_owned(),
+            format!("git config --worktree --replace-all user.signingkey '{key}'")
+        ]
     );
     fx.git(&["config", "gpg.format", "ssh"]);
     fx.git(&["config", "user.signingkey", &key]);
@@ -1189,7 +1192,7 @@ fn p10a_34_a_repository_s_empty_signing_key_wins_over_the_global_one() {
     assert_eq!(doc["plan"]["git"]["signs"], false);
     let next: Vec<&str> =
         doc["plan"]["next"].as_array().unwrap().iter().filter_map(|n| n["command"].as_str()).collect();
-    assert!(next.iter().any(|c| c.starts_with("git config --worktree user.signingkey")), "{next:?}");
+    assert!(next.iter().any(|c| c.starts_with("git config --worktree --replace-all user.signingkey")), "{next:?}");
 }
 
 #[test]
@@ -1716,7 +1719,7 @@ fn req_ins_2_each_item_of_the_plan_in_the_case_that_tells_it() {
     assert_eq!(doc["plan"]["git"]["signs"], false, "{doc}");
     let next: Vec<&str> =
         doc["plan"]["next"].as_array().unwrap().iter().filter_map(|n| n["command"].as_str()).collect();
-    assert_eq!(next, [format!("git config --worktree user.signingkey '{}'", fx.key())], "{doc}");
+    assert_eq!(next, [format!("git config --worktree --replace-all user.signingkey '{}'", fx.key())], "{doc}");
     // In `own-repository`, only the domain's repository names a branch; a view names none.
     let doc = fx.assess(&["--publication", "own-repository"]);
     let files = doc["plan"]["files"].as_array().unwrap();

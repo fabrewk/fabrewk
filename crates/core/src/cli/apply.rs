@@ -381,7 +381,8 @@ fn out(cx: &Cx, digest: &str, applied: Option<(&Written, &[String], Publication)
         json!({"schema": "fabrewk.applied/1", "digest": digest, "applied": true, "files": receipt, "left": left});
     text += &super::adopt::written_lines(cx, written, &mut doc);
     if !left.is_empty() {
-        let run = [format!("git add -- {}", left.join(" ")), "git commit".to_owned()];
+        // Those files alone, ignored or not, whatever else is staged (F1F-24, F1F-25).
+        let run = [format!("git add -f -- {}", left.join(" ")), format!("git commit -- {}", left.join(" "))];
         text += &format!("{}\n  {}\n  {}\n", cx.t("apply.left", &[("path", &left.join(", "))]), run[0], run[1]);
         doc["run"] = json!(run);
     }

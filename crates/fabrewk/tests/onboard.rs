@@ -177,7 +177,11 @@ fn req_ins_4_a_plan_that_cannot_be_applied_is_shown_and_no_yes_is_asked() {
         let ran = onboard(&fx, &["en", mode, "published", "ana", &k, "", "", "", "", "no"]);
         assert_eq!(ran.status, 0, "{ran:?}");
         let sign = ran.stdout.find(&say("en", "onboard.sign", &[])).expect(&ran.stdout);
-        assert!(ran.stdout[sign..].contains(&format!("git config --worktree user.signingkey '{k}'")), "{}", ran.stdout);
+        assert!(
+            ran.stdout[sign..].contains(&format!("git config --worktree --replace-all user.signingkey '{k}'")),
+            "{}",
+            ran.stdout
+        );
         assert!(sign < ran.stdout.find(&say("en", "onboard.tools", &[])).unwrap());
         assert!(ran.stdout.contains(&say("en", &format!("assess.{why}"), &[])), "{}", ran.stdout);
         let confirm = ran.stdout.contains(&say("en", "onboard.confirm", &[]));
@@ -482,12 +486,20 @@ fn formula_1f_1_the_interview_s_git_commands_paste_as_they_are() {
     let ran = onboard(&fx, &["en", "adopt", "published", "ana", &other, "", "", "", ""]);
     assert_eq!(ran.status, 0, "{ran:?}");
     let lines: Vec<&str> = ran.stdout.lines().map(str::trim).filter(|l| l.starts_with("git ")).collect();
-    assert!(lines.iter().any(|l| l.starts_with("git config --worktree user.signingkey ")), "{}", ran.stdout);
+    assert!(
+        lines.iter().any(|l| l.starts_with("git config --worktree --replace-all user.signingkey ")),
+        "{}",
+        ran.stdout
+    );
     for line in lines {
         let words = git_words("fish", line);
         assert_eq!(words, git_words("dash", line), "{line}");
-        if words[2] == "user.signingkey" {
-            assert_eq!((words[1].as_str(), words[3].as_str()), ("--worktree", other.as_str()), "{line}");
+        if words[3] == "user.signingkey" {
+            assert_eq!(
+                (words[1].as_str(), words[2].as_str(), words[4].as_str()),
+                ("--worktree", "--replace-all", other.as_str()),
+                "{line}"
+            );
         }
     }
     assert!(ran.stdout.contains(&say("en", "assess.cannot-sign", &[])), "{}", ran.stdout);
@@ -499,13 +511,15 @@ fn formula_1f_1_the_interview_s_git_commands_paste_as_they_are() {
     let ran = onboard(&fx, &["en", "adopt", "published", "ana", quoted.to_str().unwrap(), "", "", "", ""]);
     let lines: Vec<&str> = ran.stdout.lines().map(str::trim).collect();
     let mut shells = Vec::new();
-    for (i, line) in lines.iter().enumerate().filter(|(_, l)| l.starts_with("git config --worktree user.signingkey")) {
+    for (i, line) in
+        lines.iter().enumerate().filter(|(_, l)| l.starts_with("git config --worktree --replace-all user.signingkey"))
+    {
         let shell = match lines[i - 1] {
             l if l == format!("{}:", say("en", "assess.shell-fish", &[])) => "fish",
             l if l == format!("{}:", say("en", "assess.shell-posix", &[])) => "dash",
             l => panic!("no shell's label above {line}: {l}"),
         };
-        assert_eq!(git_words(shell, line)[3], quoted.to_str().unwrap(), "{shell}: {line}");
+        assert_eq!(git_words(shell, line)[4], quoted.to_str().unwrap(), "{shell}: {line}");
         shells.push(shell);
     }
     // Where the key is asked, and again in the plan's next steps.
@@ -514,7 +528,7 @@ fn formula_1f_1_the_interview_s_git_commands_paste_as_they_are() {
     let tabbed = fx.keys.join("a\tb.pub");
     std::fs::copy(&other, &tabbed).unwrap();
     let ran = onboard(&fx, &["en", "adopt", "published", "ana", tabbed.to_str().unwrap(), "", "", "", ""]);
-    assert!(!ran.stdout.contains("git config --worktree user.signingkey"), "{}", ran.stdout);
+    assert!(!ran.stdout.contains("git config --worktree --replace-all user.signingkey"), "{}", ran.stdout);
     assert!(ran.stdout.contains(&say("en", "assess.unpastable", &[])), "{}", ran.stdout);
     std::fs::remove_file(&tabbed).unwrap();
     assert_eq!(fx.snapshot(), before);
