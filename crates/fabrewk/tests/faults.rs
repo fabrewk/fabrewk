@@ -2015,6 +2015,33 @@ fn f1e_17_a_refused_race_leaves_the_persons_index_as_it_was() {
     assert_eq!(after, before);
 }
 
+/// F1E-17: a person's Git that stages a file while the record commit runs, after the fermento left their index and
+/// before the branch is found moved, keeps what it staged: the index is not put back over it, and the fermento's entry
+/// is put back beside it.
+#[test]
+fn f1e_17_a_file_staged_while_the_record_commit_runs_is_kept_on_a_refused_race() {
+    let fx = Fx::new("race-staged", "published");
+    let rel = ".brewstillery/xel/fermento.md";
+    before_1e(&fx, &lines_fermento("OLD\n"));
+    fs::write(fx.domain.join("xel/fermento.md"), lines_fermento("NEW STAGED\n")).unwrap();
+    fx.git(&["add", rel]);
+    let staged = fx.git(&["ls-files", "-s", "--", rel]);
+    empty_answer(&fx);
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let child = paused(&fx, &["sweep", "xel", "--answer", "answer.json"], "index-untracked", &steps);
+    fs::write(fx.root.join("other.txt"), "the person's\n").unwrap();
+    fx.git(&["add", "other.txt"]);
+    // Someone else's commit of a view the record commit holds: the race is refused.
+    fs::write(fx.domain.join("STATUS.md"), "Someone else's view\n").unwrap();
+    fx.git(&["add", ".brewstillery/STATUS.md"]);
+    fx.git(&["commit", "-q", "-m", "someone", "--only", ".brewstillery/STATUS.md"]);
+    let ran = resume(child, "index-untracked", &steps);
+    assert!(ran.status == 1 && ran.stderr.contains("RECORD_COMMIT_RACE"), "{ran:?}");
+    assert!(fx.git(&["diff", "--cached", "--name-only", "HEAD"]).lines().any(|l| l == "other.txt"));
+    assert_eq!(fx.git(&["ls-files", "-s", "--", rel]), staged);
+}
+
 /// F1E-17: an intent to add, `git add -N`, of an ignored fermento survives a refused race as it was.
 #[test]
 fn f1e_17_an_intent_to_add_survives_a_refused_race() {

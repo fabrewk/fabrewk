@@ -109,7 +109,8 @@ preguntas en el chat y ejecuta `fabrewk assess` con tus respuestas como opciones
 `assess` no escribe nada, ni siquiera una caché, y no usa la red. Imprime el veredicto, el plan, el resumen
 criptográfico (digest) del plan y el comando `apply` exacto, entrecomillado para fish y para una shell POSIX, con el
 digest del plan dentro. Lees el plan y pegas ese comando tal cual en tu propia terminal, que después te pide tus
-propias palabras; por ejemplo:
+propias palabras. Mientras Git aún no firma con la llave, el plan da los comandos de Git que lo configuran y ningún
+comando `apply`: córrelos y evalúa de nuevo. Por ejemplo:
 
     fabrewk apply 3f1c…e9 --mode='adopt' --publication='published' --alias='ana' --key='/home/ana/.ssh/id_ed25519.pub' --lang='es-MX'
 

@@ -1157,6 +1157,7 @@ cannot-none = "Este plan no se puede aplicar mientras una razón de arriba lo im
 cannot-review = "El modo de revisión aún no está construido, así que este plan no se puede aplicar."
 cannot-incomplete = "Este plan no se puede aplicar hasta que esté completo."
 unpastable = "Un comando aquí tendría un carácter que una terminal no muestra tal cual, así que no se imprime: el documento --json de la evaluación lo tiene tal cual."
+cannot-sign = "Este plan no se puede aplicar hasta que Git firme con la llave del maestro: corre los comandos de arriba, evalúa de nuevo, y el plan nuevo da el comando que lo aplica."
 cannot-paste = "Un valor de este plan tiene un carácter que una terminal no muestra tal cual, así que su comando apply no se pegaría tal cual: aplícalo con la entrevista en tu propia terminal, o dale a apply los mismos valores de otra forma."
 shell-fish = "En fish"
 shell-posix = "En un shell POSIX"
@@ -1285,13 +1286,13 @@ stopped = "No se aplicó nada."
 title = "Incorporar este repositorio a Fabrewk {version}: lo que tú, el agente, sigues"
 
 [guide.ask]
-text = "1. Pregúntale a la persona en el chat, en su idioma, una pregunta a la vez: la etiqueta de idioma (en o es-MX) de la documentación canónica del proyecto y de tus interacciones con ella; el modo (adopt; review aún no se puede aplicar); dónde queda .brewstillery/ (published, con el producto; own-repository; o unpublished); su alias como primer maestro (minúsculas, dígitos y guiones); la ruta del archivo con su llave pública de OpenSSH, la que Git usa para firmar; y las herramientas que declara (claude, codex o ninguna). Si falta .brewstillery/ALAMBIQUE.md, pregunta también qué debe lograr el proyecto, para quién y qué deja fuera. Pasa cada respuesta tal cual, incluso una vacía; no redactes nada ni agregues ideas tuyas."
+text = "1. Pregúntale a la persona en el chat, en su idioma, una pregunta a la vez: la etiqueta de idioma (en o es-MX) de la documentación canónica del proyecto y de tus interacciones con ella; el modo (adopt; review aún no se puede aplicar); dónde queda .brewstillery/ (published, con el producto; own-repository; o unpublished); su alias como primer maestro (minúsculas, dígitos y guiones); la ruta del archivo con su llave pública de OpenSSH, la que Git usa para firmar; y las herramientas que declara (claude, codex o ninguna), salvo si .brewstillery/ tiene una carpeta bootstrap/ y ningún registro, una importación cuyo archivo del proyecto ya declara sus herramientas. Si falta .brewstillery/ALAMBIQUE.md, pregunta también qué debe lograr el proyecto, para quién y qué deja fuera. Pasa cada respuesta tal cual, incluso una vacía; no redactes nada ni agregues ideas tuyas."
 
 [guide.warn]
 text = "2. Antes de que elija dónde queda .brewstillery/, dale esta advertencia, en su idioma:"
 
 [guide.assess]
-text = "3. En la raíz del repositorio, evalúalo con sus respuestas, cada una como el valor de su opción (--lang, --mode, --publication, --alias, --key, --tool una vez por herramienta, y --purpose, --audience y --excluded solo si no hay alambique), entrecomilladas para tu shell. La evaluación no escribe nada. Sus opciones:"
+text = "3. En la raíz del repositorio, evalúalo con sus respuestas, cada una como el valor de su opción (--lang, --mode, --publication, --alias, --key, --tool una vez por herramienta y nunca en una importación, y --purpose, --audience y --excluded solo si no hay alambique), entrecomilladas para tu shell. La evaluación no escribe nada. Sus opciones:"
 run = "fabrewk assess --help"
 
 [guide.apply]

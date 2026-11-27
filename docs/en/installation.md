@@ -106,7 +106,9 @@ the assessment, and the moves it leaves to you. The agent asks you the same ques
 
 `assess` writes nothing, not even a cache, and uses no network. It prints the verdict, the plan, the plan's digest,
 and the exact `apply` command, quoted for fish and for a POSIX shell, with the plan's digest in it. You read the plan
-and paste that command as it is in your own terminal, which then asks for your own words; for example:
+and paste that command as it is in your own terminal, which then asks for your own words. While Git does not sign
+with the key yet, the plan gives Git's commands that set it up and no `apply` command: run them, then assess again.
+For example:
 
     fabrewk apply 3f1c…e9 --mode='adopt' --publication='published' --alias='ana' --key='/home/ana/.ssh/id_ed25519.pub' --lang='en'
 

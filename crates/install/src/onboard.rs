@@ -91,7 +91,7 @@ fn asked(i: &mut Interview, o: &mut Options) -> Result<Option<String>, Error> {
     let commands: Vec<&Value> =
         doc["plan"]["next"].as_array().into_iter().flatten().filter(|n| n.get("command").is_some()).collect();
     if !commands.is_empty() {
-        let lines: String = commands.iter().map(|c| super::shell_line(lang, c, "")).collect();
+        let lines: String = commands.iter().map(|c| super::step(lang, c)).collect();
         put(i, &format!("{}\n{lines}", q("sign")))?;
     }
     let names: Vec<&str> = i.adapters.iter().map(|a| a.program.executable).collect();

@@ -841,9 +841,11 @@ fn assessed(asked: &Asked) -> Result<(Value, String), Error> {
     }
     let bytes = encode(&plan).ok_or_else(|| refuse(Code::CheckUnknown, None, "the plan cannot be encoded"))?;
     let digest = sha256_hex(&bytes);
+    // Applied only once Git signs with the key: the commands that set it up change the plan they are in (F1F-12).
     let ready = verdict == "adopt"
         && incomplete.is_empty()
         && key.is_some()
+        && signs
         && !plan["reasons"].as_array().into_iter().flatten().any(|x| x["reason"] == "settings-invalid");
     let apply = if ready { apply_commands(&digest, &answers) } else { Vec::new() };
     let text = render(lang, &plan, &digest, &apply);
@@ -931,27 +933,37 @@ fn render(lang: &str, plan: &Value, digest: &str, apply: &[Value]) -> String {
     if !list(&plan["next"]).is_empty() {
         out += &format!("\n{}:\n", say(lang, "ui.next-steps", &[]));
     }
-    // A command whose values hold a character a terminal does not show as it is would not paste as it is (F1F-1,
-    // F1F-11): it is not printed, and the document holds it.
-    let pastes =
-        |c: &&Value| !s(&c["command"]).chars().any(|c| c != '\n' && printable(&c.to_string()) != c.to_string());
     for n in list(&plan["next"]) {
-        out +=
-            &if pastes(&&n) { shell_line(lang, &n, &s(&n["text"])) } else { format!("  {}\n", t("unpastable", &[])) };
+        out += &step(lang, &n);
     }
     out += &format!("\n{}\n", t("digest", &[("digest", digest)]));
     let why = match s(&plan["verdict"]).as_str() {
-        _ if apply.iter().any(|c| !pastes(&c)) => "cannot-paste",
+        _ if apply.iter().any(|c| !pastes(c)) => "cannot-paste",
         _ if !apply.is_empty() => "apply",
         "none" => "cannot-none",
         "review" => "cannot-review",
+        _ if plan["git"]["signs"] == false && list(&plan["incomplete"]).is_empty() => "cannot-sign",
         _ => "cannot-incomplete",
     };
     out += &format!("{}\n", t(why, &[]));
-    for c in apply.iter().filter(pastes) {
+    for c in apply.iter().filter(|c| pastes(c)) {
         out += &shell_line(lang, c, "");
     }
     out
+}
+
+/// Whether a command pastes as it is: no value holds a character a terminal does not show as it is (F1F-1, F1F-11).
+fn pastes(c: &Value) -> bool {
+    !c["command"].as_str().unwrap_or_default().chars().any(|c| c != '\n' && printable(&c.to_string()) != c.to_string())
+}
+
+/// One next step as `shell_line` gives it, or, for a command that would not paste, why it is not printed: the
+/// assessment's document holds it.
+fn step(lang: &str, v: &Value) -> String {
+    match pastes(v) {
+        true => shell_line(lang, v, v["text"].as_str().unwrap_or_default()),
+        false => format!("  {}\n", say(lang, "assess.unpastable", &[])),
+    }
 }
 
 /// One next step: a sentence, or a command, named for its shell when it serves only one.

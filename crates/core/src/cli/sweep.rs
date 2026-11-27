@@ -94,7 +94,11 @@ fn plan(cx: &Cx, alias: &str, answer: &Value, path: &Path, record: &Replay) -> R
     for g in given {
         let Some(edit) = g.get("edit") else { continue };
         let (id, payload) = recorded(alias, "idea", json!(idea(g)), edit)?;
-        // The same edit swept again is the proposal already on record; an identifier two different edits share is not.
+        // The same edit swept again is the proposal already on record; an identifier two different edits share is not,
+        // whether on record or in this answer (F1F-14).
+        if out.recorded.contains(&id) {
+            return Err(refuse(Code::RecordIdCollision, Some(path), format!("{id} names two proposals")).into());
+        }
         match known.get(&id) {
             Some(Proposal { alias: from, payload: old, .. }) if from == alias && *old == payload => continue,
             Some(_) => {

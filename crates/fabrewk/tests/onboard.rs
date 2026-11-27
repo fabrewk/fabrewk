@@ -59,8 +59,10 @@ fn req_ins_4_onboard_applies_the_plan_after_the_yes_and_the_words_in_spanish_and
     for (tag, mode, yes, words, purpose) in cases {
         let fx = product(&format!("onboard-{tag}"));
         let lang = &tag[..2];
-        // A key given from the home is read as a shell reads it.
+        // A key given from the home is read as a shell reads it; Git signs with it, so the plan can be applied (F1F-12).
         std::fs::copy(fx.keys.join("ana.pub"), fx.home.join("ana.pub")).unwrap();
+        std::fs::copy(fx.keys.join("ana"), fx.home.join("ana")).unwrap();
+        fx.git(&["config", "user.signingkey", fx.home.join("ana.pub").to_str().unwrap()]);
         let mut lines = vec![tag, "adopt", mode];
         if mode == "unpublished" {
             // The warning's exits are offered, and keeping it unpublished is an answer.
@@ -170,7 +172,8 @@ fn req_ins_4_a_plan_that_cannot_be_applied_is_shown_and_no_yes_is_asked() {
     fx.git(&["config", "--unset", "user.signingkey"]);
     let k = key(&fx);
     let before = fx.snapshot();
-    for (mode, why) in [("review", "cannot-review"), ("adopt", "apply")] {
+    // While Git does not sign with it, an adoption's plan is not offered either: Git's commands change it (F1F-12).
+    for (mode, why) in [("review", "cannot-review"), ("adopt", "cannot-sign")] {
         let ran = onboard(&fx, &["en", mode, "published", "ana", &k, "", "", "", "", "no"]);
         assert_eq!(ran.status, 0, "{ran:?}");
         let sign = ran.stdout.find(&say("en", "onboard.sign", &[])).expect(&ran.stdout);
@@ -178,7 +181,7 @@ fn req_ins_4_a_plan_that_cannot_be_applied_is_shown_and_no_yes_is_asked() {
         assert!(sign < ran.stdout.find(&say("en", "onboard.tools", &[])).unwrap());
         assert!(ran.stdout.contains(&say("en", &format!("assess.{why}"), &[])), "{}", ran.stdout);
         let confirm = ran.stdout.contains(&say("en", "onboard.confirm", &[]));
-        assert_eq!(confirm, mode == "adopt", "{}", ran.stdout);
+        assert!(!confirm, "{}", ran.stdout);
         assert_eq!(fx.snapshot(), before);
     }
 }
@@ -453,5 +456,47 @@ fn a_language_without_a_catalogue_or_no_tag_and_a_line_that_is_not_utf_8_ask_not
     assert_eq!(out.status.code(), Some(0), "{text}");
     assert!(text.trim_end().ends_with(&say("en", "onboard.stopped", &[])), "{text}");
     assert!(!text.contains(&say("en", "onboard.alias", &[])), "{text}");
+    assert_eq!(fx.snapshot(), before);
+}
+
+/// The words each shell gives `git` when it runs `command`, `git` being a function that prints them.
+fn git_words(shell: &str, command: &str) -> Vec<String> {
+    let script = match shell {
+        "fish" => format!("function git; for a in $argv; printf '%s\\0' $a; end; end; {command}"),
+        _ => format!("git() {{ for a; do printf '%s\\0' \"$a\"; done; }}; {command}"),
+    };
+    let flag = if shell == "fish" { "--no-config" } else { "-e" };
+    let out = Command::new(shell).args([flag, "-c", &script]).output().unwrap();
+    assert!(out.status.success(), "{shell}: {command}");
+    String::from_utf8(out.stdout).unwrap().split('\0').filter(|a| !a.is_empty()).map(str::to_owned).collect()
+}
+
+/// Formula 1f point 1 in the interview (F1F-10, F1F-11, F1F-12): the Git commands it shows to sign with the key paste
+/// as they are, in fish and in a POSIX shell, and give Git the path typed; at a path holding a tab, none is printed and
+/// it says why; and, while Git does not sign with the key, the plan is not offered to apply.
+#[test]
+fn formula_1f_1_the_interview_s_git_commands_paste_as_they_are() {
+    let fx = product("onboard-git-commands");
+    let before = fx.snapshot();
+    let other = fx.keys.join("stranger.pub").to_str().unwrap().to_owned();
+    let ran = onboard(&fx, &["en", "adopt", "published", "ana", &other, "", "", "", ""]);
+    assert_eq!(ran.status, 0, "{ran:?}");
+    let lines: Vec<&str> = ran.stdout.lines().map(str::trim).filter(|l| l.starts_with("git ")).collect();
+    assert!(lines.iter().any(|l| l.starts_with("git config user.signingkey ")), "{}", ran.stdout);
+    for line in lines {
+        let words = git_words("fish", line);
+        assert_eq!(words, git_words("dash", line), "{line}");
+        if words[1] == "user.signingkey" {
+            assert_eq!(words[2], other, "{line}");
+        }
+    }
+    assert!(ran.stdout.contains(&say("en", "assess.cannot-sign", &[])), "{}", ran.stdout);
+    assert!(!ran.stdout.contains(&say("en", "onboard.confirm", &[])), "{}", ran.stdout);
+    let tabbed = fx.keys.join("a\tb.pub");
+    std::fs::copy(&other, &tabbed).unwrap();
+    let ran = onboard(&fx, &["en", "adopt", "published", "ana", tabbed.to_str().unwrap(), "", "", "", ""]);
+    assert!(!ran.stdout.contains("git config user.signingkey"), "{}", ran.stdout);
+    assert!(ran.stdout.contains(&say("en", "assess.unpastable", &[])), "{}", ran.stdout);
+    std::fs::remove_file(&tabbed).unwrap();
     assert_eq!(fx.snapshot(), before);
 }

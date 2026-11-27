@@ -550,6 +550,20 @@ fn fermento_removals(repo: &Repo, index: Option<&Path>) -> Result<(String, Strin
     Ok((out, held))
 }
 
+/// Puts `bytes` in place of the index at `index` when it still holds `expected`, as Git writes an index: through its
+/// lock file, made only if no other Git holds it, then renamed over it (F1E-17). False when it could not.
+fn swap_index(index: &Path, expected: Option<Vec<u8>>, bytes: &[u8]) -> bool {
+    let lock = index.with_extension("lock");
+    let Ok(mut f) = std::fs::OpenOptions::new().write(true).create_new(true).open(&lock) else { return false };
+    let done = std::fs::read(index).ok() == expected
+        && f.write_all(bytes).and_then(|_| f.sync_all()).is_ok()
+        && std::fs::rename(&lock, index).is_ok();
+    if !done {
+        let _ = std::fs::remove_file(&lock);
+    }
+    done
+}
+
 /// Applies `fermento_removals` to an index; gives the entries it took out, as `--index-info` reads them, so that a
 /// refusal can put them back (F1E-17).
 fn untrack_fermentos(repo: &Repo, index: Option<&Path>) -> Result<String, Error> {
@@ -722,16 +736,14 @@ fn attempt(
         let held = untrack_fermentos(repo, None)?;
         let untracked = std::fs::read(&index).ok();
         fault::point();
+        fault::pause("index-untracked");
         let old = base.clone().unwrap_or_default();
         let update = os(&["update-ref", "-m", "fabrewk: record", branch, &commit, &old]);
         let moved = run(command(repo, &update), b"")?;
         // A branch that did not move leaves the person's index as it was: a refusal changes nothing (F1E-17). Its bytes
-        // are put back when nothing wrote it since; its entries otherwise.
-        if !moved.status.success() && !held.is_empty() {
-            let put = match saved.filter(|_| std::fs::read(&index).ok() == untracked) {
-                Some(bytes) => crate::record::write_atomic(&index, &bytes),
-                None => git(repo, &os(&["update-index", "-z", "--index-info"]), held.as_bytes(), None).map(|_| ()),
-            };
+        // are put back, under Git's own lock, when nothing wrote it since; its entries otherwise.
+        if !moved.status.success() && !held.is_empty() && !saved.is_some_and(|s| swap_index(&index, untracked, &s)) {
+            let put = git(repo, &os(&["update-index", "-z", "--index-info"]), held.as_bytes(), None);
             earlier.extend(put.err().map(|e| e.detail()));
         }
         if moved.status.success() {

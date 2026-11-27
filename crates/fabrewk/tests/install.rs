@@ -538,6 +538,9 @@ fn argv(shell: &str, command: &str) -> Vec<String> {
 fn pd_38_the_apply_command_assess_prints_gives_the_same_options_in_fish_and_in_a_posix_shell() {
     let fx = product("ins-2-quoting");
     let key = fx.key();
+    // Git signs with the key: a plan is applied only then (F1F-12).
+    fx.git(&["config", "gpg.format", "ssh"]);
+    fx.git(&["config", "user.signingkey", &key]);
     // Values a shell would split, expand or unquote; with a single quote or a backslash, one command for each shell.
     let cases: [(&[&str], usize); 3] = [
         (&["--tool", "claude", "--purpose", "A $HOME `x` * ; | & > < \"q\" {a,b} ~ # !", "--excluded=-flag-like"], 1),
@@ -1694,6 +1697,9 @@ fn p10a_9_an_include_of_a_private_folder_not_yet_made_is_refused() {
 #[test]
 fn req_ins_2_each_item_of_the_plan_in_the_case_that_tells_it() {
     let fx = product("ins-2-items");
+    // Git signs with the key, so that the plan can be applied (F1F-12).
+    fx.git(&["config", "gpg.format", "ssh"]);
+    fx.git(&["config", "user.signingkey", &fx.key()]);
     // A reason that informs leaves the plan applicable.
     std::fs::remove_file(fx.root.join("LICENSE")).unwrap();
     fx.commit("no licence");

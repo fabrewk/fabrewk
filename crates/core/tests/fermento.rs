@@ -556,6 +556,26 @@ fn formula_1e_3_a_proposal_recorded_before_1e_is_titled_by_its_numbered_point() 
     );
 }
 
+/// F1F-16: a proposal is tied to one of a numbered point, an idea or the words asked in the chat, never to two.
+#[test]
+fn f1f_16_a_proposal_is_tied_to_exactly_one_of_point_idea_and_words_asked() {
+    let base = json!({"id": "p-aaaaaaaa", "target": "rules", "base": H, "keys": [], "result": H,
+                      "units": [{"kind": "rule", "n": 1, "text": "One."}]});
+    let point = json!({"number": 1, "digest": H});
+    let asked = json!({"text": "Agrega la regla.", "lang": "es-MX"});
+    let ties = [("point", point), ("idea", json!(H)), ("asked", asked)];
+    for n in 0..8u32 {
+        let mut p = base.clone();
+        for (i, (k, v)) in ties.iter().enumerate() {
+            if n & (1 << i) != 0 {
+                p[*k] = v.clone();
+            }
+        }
+        let alone = n.count_ones() == 1;
+        assert_eq!(fermento::check("proposal-recorded", &p).is_ok(), alone, "{p}");
+    }
+}
+
 /// F1F-8: an idea's proposals of before 1e count, by the digest of their point's text: one pending keeps it from being
 /// one to delete, and one discarded makes it one.
 #[test]

@@ -68,13 +68,21 @@ fn pastes(command: &str, shell: &str) {
     }
 }
 
-/// The commands a human output shows a person: each line that, trimmed, starts with `fabrewk ` or `git `.
-fn shown(text: &str) -> Vec<String> {
-    text.lines()
-        .map(str::trim)
-        .filter(|l| l.starts_with("fabrewk ") || l.starts_with("git "))
-        .map(str::to_owned)
-        .collect()
+/// The commands a human output shows a person: each line that, trimmed, starts with `fabrewk ` or `git `, with the
+/// shell the line above names when it names one (`In fish:`, in any catalogue), else `human` (F1F-10).
+fn shown(text: &str) -> Vec<(String, String)> {
+    let label = |l: &str, shell: &str| {
+        CATALOGUES.iter().any(|(lang, _)| l == format!("{}:", cli::say(lang, &format!("assess.shell-{shell}"), &[])))
+    };
+    let mut out = Vec::new();
+    let mut shell = "human";
+    for l in text.lines().map(str::trim) {
+        if l.starts_with("fabrewk ") || l.starts_with("git ") {
+            out.push((l.to_owned(), shell.to_owned()));
+        }
+        shell = ["fish", "posix"].into_iter().find(|s| label(l, s)).unwrap_or("human");
+    }
+    out
 }
 
 /// The commands a document lists: its `next`, `run` and `apply` fields, at any depth, each with its shell.
@@ -158,23 +166,43 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
     // commands to sign; no place for the words, which `apply` asks on the terminal.
     let fx = product("commands-paste-install");
     let mut printed: Vec<(String, String)> = Vec::new();
-    // With a key Git does not sign with yet, the plan also gives Git's commands to set it up.
+    // With a key Git does not sign with yet, the plan gives Git's commands to set it up, and no apply until it is
+    // assessed again (F1F-12); with one it signs with, the apply command, for each shell when they differ.
     for (who, more) in [
         ("stranger", &["--purpose", "A $HOME `x` * ; | & > < \"q\" {a,b} ~ # !"][..]),
+        ("ana", &["--purpose", "A $HOME `x` * ; | & > < \"q\" {a,b} ~ # !"][..]),
         ("ana", &["--audience", "it's \\'"]),
     ] {
         let key = fx.keys.join(format!("{who}.pub")).to_str().unwrap().to_owned();
         let args = [&["assess", "--alias", "ana", "--key", &key, "--publication", "published"][..], more].concat();
         let doc = fx.run(&[&args[..], &["--json"]].concat()).doc();
-        assert!(!doc["apply"].as_array().unwrap().is_empty(), "{doc}");
+        assert_eq!(doc["apply"].as_array().unwrap().is_empty(), who == "stranger", "{doc}");
         listed(&doc, &mut printed);
-        // The human output prints the document's commands as they are: none differs from what the plan binds.
+        // The human output prints the document's commands as they are, each under its shell's label when it serves
+        // one: none differs from what the plan binds.
         let human = fx.run(&args).stdout;
-        for c in doc["apply"].as_array().unwrap() {
-            assert!(human.contains(&format!("  {}\n", c["command"].as_str().unwrap())), "{human}");
+        assert_eq!(human.contains(&cli::say("en", "assess.cannot-sign", &[])), who == "stranger", "{human}");
+        for c in doc["apply"].as_array().unwrap().iter().chain(doc["plan"]["next"].as_array().unwrap()) {
+            let Some(command) = c["command"].as_str() else { continue };
+            let label = match c["shell"].as_str().unwrap() {
+                "any" => String::new(),
+                shell => format!("  {}:\n", cli::say("en", &format!("assess.shell-{shell}"), &[])),
+            };
+            assert!(human.contains(&format!("{label}  {command}\n")), "{label}{command} in {human}");
         }
-        printed.extend(shown(&human).into_iter().map(|c| (c, "human".into())));
+        printed.extend(shown(&human));
     }
+    // Followed as printed, Git's commands and then the new plan's apply apply it (F1F-12).
+    let fx2 = product("commands-paste-follow");
+    let key = fx2.keys.join("stranger.pub").to_str().unwrap().to_owned();
+    let args = ["assess", "--alias", "ana", "--key", &key, "--publication", "published", "--json"];
+    for c in fx2.run(&args).doc()["plan"]["next"].as_array().unwrap().iter().filter_map(|c| c["command"].as_str()) {
+        fx2.program("sh", &["-c", c]);
+    }
+    let doc = fx2.run(&args).doc();
+    let words = argv("dash", doc["apply"][0]["command"].as_str().unwrap());
+    let words: Vec<&str> = words[1..].iter().map(String::as_str).collect();
+    ok(&fx2.run(&[&words[..], &["--say", "Lo decido."]].concat()));
     // A value a terminal does not show as it is (a tab) gives no command to paste, but says why (F1F-1), Git's to sign
     // with a key at such a path included (F1F-11).
     let key = fx.keys.join("ana.pub").to_str().unwrap().to_owned();
@@ -199,7 +227,7 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
             let digest =
                 fx.run(&[&["assess", "--json"][..], &opts].concat()).doc()["digest"].as_str().unwrap().to_owned();
             ran = fx.run(&[&["apply", &digest][..], &opts, &["--say", "Lo decido."]].concat());
-            printed.extend(shown(&ran.stdout).into_iter().map(|c| (c, "human".into())));
+            printed.extend(shown(&ran.stdout));
         } else {
             listed(&ran.doc(), &mut printed);
         }
@@ -227,19 +255,19 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
     runs.push(vec!["sweep", "xel"]);
     for args in &runs {
         let human = fx.run(args);
-        printed.extend(shown(&human.all()).into_iter().map(|c| (c, "human".into())));
+        printed.extend(shown(&human.all()));
         let doc = fx.run(&[&args[..], &["--json"]].concat());
         if doc.stdout.starts_with('{') {
             listed(&doc.doc(), &mut printed);
         }
     }
-    printed.extend(shown(&fermento_text(&fx)).into_iter().map(|c| (c, "fermento".into())));
+    printed.extend(shown(&fermento_text(&fx)).into_iter().map(|(c, _)| (c, "fermento".into())));
     let status = fs::read_to_string(fx.domain.join("STATUS.md")).unwrap();
     for code in status.split('`').skip(1).step_by(2).filter(|c| c.starts_with("fabrewk ")) {
         printed.push((code.to_owned(), "view".into()));
     }
     printed.extend(
-        shown(&fx.run_env(&["onboard"], &[("CLAUDECODE", "1")]).stdout).into_iter().map(|c| (c, "guide".into())),
+        shown(&fx.run_env(&["onboard"], &[("CLAUDECODE", "1")]).stdout).into_iter().map(|(c, _)| (c, "guide".into())),
     );
     // Every command of the catalogue's run fields, in every language.
     for (_, text) in CATALOGUES {
@@ -269,11 +297,43 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
     }
 }
 
+/// A compact field's values, as its form says to read them: items joined by commas, each bare or a JSON string; a
+/// field that is not one value or a list of them panics.
+fn items(field: &str) -> Vec<String> {
+    let (mut out, mut rest) = (Vec::new(), field);
+    loop {
+        if rest.starts_with('"') {
+            let mut it = serde_json::Deserializer::from_str(rest).into_iter::<String>();
+            out.push(it.next().unwrap().unwrap_or_else(|e| panic!("{field}: {e}")));
+            rest = &rest[it.byte_offset()..];
+        } else {
+            let end = rest.find(',').unwrap_or(rest.len());
+            assert!(!rest[..end].contains('"'), "{field}");
+            out.push(rest[..end].to_owned());
+            rest = &rest[end..];
+        }
+        match rest.strip_prefix(',') {
+            Some(more) => rest = more,
+            None if rest.is_empty() => return out,
+            None => panic!("{field}: {rest}"),
+        }
+    }
+}
+
 #[test]
 fn formula_1f_2_each_reading_command_gives_a_compact_form_with_stable_fields_smaller_than_its_json() {
-    let fx = Fx::new("commands-compact", "published");
+    // A list whose item holds a comma, which the item's quotes keep whole.
+    let fx = Fx::new_with("commands-compact", "published", "\n[gate]\nprotectedPaths = [\"a,b\", \"z\"]\n");
     let (stage, task) = fx.stage_and_task();
     let layouts = fabrewk_core::cli::COMPACT_LAYOUTS;
+    let line = fx
+        .run(&["config", "--compact"])
+        .stdout
+        .lines()
+        .find(|l| l.starts_with("value\tgate.protectedPaths\t"))
+        .unwrap()
+        .to_owned();
+    assert_eq!(items(line.rsplit('\t').next().unwrap()), ["a,b", "z"], "{line}");
     let mut sizes = Vec::new();
     for args in [
         vec!["status"],
@@ -302,9 +362,8 @@ fn formula_1f_2_each_reading_command_gives_a_compact_form_with_stable_fields_sma
             assert_eq!(fields.len(), names.len() + 1, "{schema}: {line}");
             for f in &fields[1..] {
                 assert!(!f.is_empty() && !f.chars().any(char::is_control), "{schema}: {line}");
-                if f.starts_with('"') {
-                    assert!(serde_json::from_str::<String>(f).is_ok(), "{schema}: {f}");
-                }
+                // A field reads as one value, or as a list of them (F1F-13).
+                assert!(!items(f).is_empty(), "{schema}: {f}");
             }
         }
         assert!(
@@ -522,4 +581,40 @@ fn formula_1f_6_the_answer_names_each_idea_whose_proposals_are_all_decided_as_on
         .unwrap();
     ok(&fx.run(&["sweep", "xel", "--answer", &answer(&fx, &[])]));
     assert!(!fermento_text(&fx).contains(&delete), "{}", fermento_text(&fx));
+}
+
+/// F1F-14: two ideas of one answer whose drafts give the same identifier (the first 8 digits of a digest, so two may
+/// meet) are refused with nothing written, as an identifier the record already holds is.
+#[test]
+fn f1f_14_two_proposals_of_one_sweep_that_share_an_identifier_are_refused() {
+    let fx = Fx::new("commands-collision", "published");
+    let (a, b) = ("Edit note 036601.", "Edit note 047760.");
+    let edit = rules_edit(&fx, 1, "One.");
+    let id = |idea: &str| {
+        let mut p = json!({"idea": fabrewk_core::record::sha256_hex(idea.as_bytes())});
+        for f in ["target", "base", "units", "keys", "result"] {
+            p[f] = edit[f].clone();
+        }
+        fabrewk_core::record::subject_digest(&json!({"fermento": "xel", "proposal": p})).unwrap()[..8].to_owned()
+    };
+    assert_eq!(id(a), id(b), "the two passages give one identifier");
+    fs::write(fx.domain.join("xel/fermento.md"), fermento(&format!("{a}\n\n{b}\n\n"))).unwrap();
+    let rec = json!({"point": "A note", "clarify": "Say it.", "destination": "rules"});
+    let rows: Vec<Value> = [a, b].iter().map(|i| json!({"idea": i, "recommendation": rec, "edit": edit})).collect();
+    let doc = json!({"agent": serde_json::from_str::<Value>(AGENT).unwrap(), "ideas": rows});
+    let path = fx.root.parent().unwrap().join("twins.json");
+    fs::write(&path, serde_json::to_vec(&doc).unwrap()).unwrap();
+    refused(&fx, &["sweep", "xel", "--answer", path.to_str().unwrap()], "RECORD_ID_COLLISION", 1, "es");
+    ok(&fx.run(&["check"]));
+}
+
+/// F1F-15: the guide asks for no tool in an import, whose project file declares its tools (D-113 point 2).
+#[test]
+fn f1f_15_the_guide_leaves_the_tools_out_of_an_import() {
+    for (lang, word) in [("en", "import"), ("es", "importación")] {
+        for step in ["ask", "assess"] {
+            let text = cli::say(lang, &format!("guide.{step}.text"), &[]);
+            assert!(text.contains(word) && text.contains("bootstrap/") == (step == "ask"), "{lang} {step}: {text}");
+        }
+    }
 }
