@@ -197,13 +197,27 @@ The extensions the alambique now holds (section 2, 6.38, 6.51) and rule R1 are b
    this machine's memory, cores, limits, paths and toolchain go to its private folder, which Fabrewk reads and shows
    the agent as this machine's limits, so that the agent never reads the folder (6.38).
 7. Rule R9 says that the tools load the approved skills themselves, through a rules proposal approved before the cut.
+8. The integrator of a phase creates, changes and retires its subagents itself, with no signature, in its tool's own
+   format and folder (`.claude/agents/` for Claude Code), as alambique 6.35 says. Their frame is the project file's
+   ceiling, proposed and adopted as point 2 adopts a declaration (the tools, models and permission modes allowed, how
+   many run at once, and what is never allowed: tools or permissions beyond the integrator's, a mode that skips the
+   tool's confirmations, another provider, an extension not adopted), and the phase's bounds (1b point 1) for their
+   paths and budget. Fabrewk does not write them: `check` and a cut's report read each definition against the frame, a
+   field Fabrewk does not know counting as outside it, and report each one outside with a code of its own naming the
+   bound; a cut is not reported while one stands. The record keeps each definition's digest at the cut's report, and
+   each subagent's use is measured with the phase's usage. Once the cut is accepted the integrator retires them, and the
+   next cut does not open while one stands. A permanent one a maestro approves is a global extension in
+   `.brewstillery/agents/`, written by Fabrewk for each tool as point 3 says; points 3 and 4 report neither kind as
+   foreign or as a machine's.
 
 Criterion: in a published fixture, a skill, an MCP server and a hook proposed, approved and adopted, the files each
 tool loads them from written, and a clean clone in which Claude Code and Codex find them with nothing set up by hand;
 such a file changed by hand, one missing and one foreign reported; a machine's extension that bears a global's name
 warned about and left as it was; a need missing reported, and a token in the private folder never printed;
-`verify-part` and `codex-review` holding no figure of this machine and run on it with the limits `config` shows; this
-repository's global extensions approved and adopted.
+`verify-part` and `codex-review` holding no figure of this machine and run on it with the limits `config` shows; a
+phase's subagent inside the frame written with no signature and found by Claude Code in a clean clone, one beyond each
+bound and one with a field Fabrewk does not know reported and the cut's report refused, and the next cut refused while
+one stands; this repository's global extensions approved and adopted.
 
 ### 1h. Checks that build Rust, and the profiles
 
