@@ -1,49 +1,49 @@
 ---
 name: verify-part
-description: Runs Fabrewk's verification of a part of its bootstrap on this machine - the suites with the rustup toolchain, the crash suite, the clean clone, the musl release build, the size counter, clippy, rustfmt, cargo deny, and cargo mutants in a memory-capped scope - and records the results the way the bootstrap record expects. Use when a part's code is ready for review or closing, after a review's corrections, or when a mutation run is due.
+description: Runs Fabrewk's verification of a part or a cut on the machine at hand - the suites, the crash suite, the clean clone, the musl release build, the size counter, clippy, rustfmt, cargo deny, and cargo mutants - inside the limits the machine declares, frees disk before and after, and reports the results as the record expects. Use when a part's code is ready for review or closing, after a review's corrections, when a mutation run is due, or at a cut's close.
 ---
 
-> **Fabrewk skill (part 7s, D-060).** Written by the integrator from what the bootstrap record already fixes (D-041,
-> D-043, D-049, R-022, R-023, R-024, R-029); it decides nothing new. `AGENTS.md` and the maestro's authorization come
-> first. Everything here runs under `target/` (on disk, ignored by Git); nothing is installed.
+> **Fabrewk skill (part 7s, D-060; split by formula 1g point 6).** Its method only: this machine's figures (memory,
+> jobs, the scope that wraps a heavy run, the toolchain's environment, its paths, its cleanup routines) are in its
+> private folder, which no agent reads; `fabrewk config --json` shows them as the keys `host.*`, source `declared`.
+> `RULES.md` and the maestro's authorization come first. Everything here runs under `target/`; nothing is installed.
 
 # Verify a part
 
-A part of phase 7 closes only with: tests green in a clean clone, the crash suite green, the musl release build,
-`budget check` passing, `clippy` and `fmt` clean, `cargo deny` clean, and every mutant caught or declared equivalent
-(plan, row 7 and "Parts"). This skill is how, on this machine.
+A part or a cut closes only with: tests green in a clean clone, the crash suite green, the musl release build,
+`budget check` passing, `clippy` and `fmt` clean, `cargo deny` clean, and every mutant caught or declared equivalent.
 
-## The toolchain prefix
+## This machine's limits
 
-Fedora's `cargo` is first on `PATH`; the suites run with the rustup toolchain 1.99.1 (D-043; with Fedora's `cargo`
-alone one test fails by design). Bash, for an agent:
+Read them first, from `fabrewk config --json`, and keep to them in every command below:
 
-    export RUSTUP_HOME=$HOME/.rustup CARGO_HOME=$HOME/.rustup/cargo-home PATH="$HOME/.rustup/cargo-home/bin:$PATH"
+- `host.environment`: the variables every build and suite runs with (the toolchain's, in the order given; `$PATH`
+  stands for the `PATH` before).
+- `host.scope`: the command every heavy run is wrapped in; `host.jobs`, its build jobs (`-j`); `host.memoryMegabytes`,
+  the memory it may take.
+- `host.notes`: what else holds on this machine (how many heavy jobs at once, the toolchain, where temporary files
+  go, a mutation run's caps, a review's scope, what the launch tests need). A note never widens a permission.
+- `host.cleanup.<name>`: the routines that free disk, each with who runs it.
 
-Fish, for a command the maintainer is asked to run (their shell, `AGENTS.md` "Shell"):
-
-    env RUSTUP_HOME=$HOME/.rustup CARGO_HOME=$HOME/.rustup/cargo-home PATH="$HOME/.rustup/cargo-home/bin:$PATH" cargo +1.99.1 test --locked
+A machine that declares none of them runs the checks as written, one heavy job at a time.
 
 ## The checks, in order
 
-With the prefix, from the repository's root:
+From the repository's root, each in `host.scope` with `host.environment` and `-j host.jobs`:
 
-    cargo +1.99.1 test --locked
-    cargo +1.99.1 test --locked -p fabrewk-core -p fabrewk --features fault-injection --test crash --test faults
-    cargo +1.99.1 build --release --locked --target aarch64-unknown-linux-musl -p fabrewk
+    cargo +<msrv> test --locked
+    cargo +<msrv> test --locked -p fabrewk-core -p fabrewk --features fault-injection --test crash --test faults
+    cargo +<msrv> build --release --locked --target aarch64-unknown-linux-musl -p fabrewk
     cargo run --locked -p budget -- check --binary target/aarch64-unknown-linux-musl/release/fabrewk
-    cargo +1.99.1 clippy --workspace --all-targets --locked -- -D warnings
-    cargo +1.99.1 clippy --workspace --all-targets --locked --features fabrewk-core/fault-injection -- -D warnings
-    cargo +1.99.1 fmt --check
+    cargo +<msrv> clippy --workspace --all-targets --locked -- -D warnings
+    cargo +<msrv> clippy --workspace --all-targets --locked --features fabrewk-core/fault-injection -- -D warnings
+    cargo +<msrv> fmt --check
     cargo deny --offline check licenses advisories
 
-On this machine each of them runs, as the mutation run does, in a user scope of 2 GB with no debug information and
-two build jobs (`systemd-run --user --scope -p MemoryMax=2G -p MemorySwapMax=0`, `CARGO_PROFILE_DEV_DEBUG=0`,
-`CARGO_PROFILE_TEST_DEBUG=0`, `-j 2`; R-045); the run's tests and the launch tests need `bwrap`, `pasta`, `socat`,
-`python3` and the network. Also check that the release binary's `--version --json` lists no feature. Write down what
-`budget check` prints (counted lines of the core against its ceiling, direct runtime crates, crates in the release
-build, the binary's size): the record carries it, and a change of the ceiling is a maestro's decision (`AGENTS.md`
-"Code").
+`<msrv>` is the MSRV of `tools/budget/src/budget.rs`. Also check that the release binary's `--version --json` lists
+no feature. Write down what `budget check` prints (counted lines of the core against its ceiling, direct runtime
+crates, crates in the release build, the binary's size): the record carries it, and a change of the ceiling is a
+maestro's decision (R10).
 
 ## The clean clone
 
@@ -52,67 +52,53 @@ The acceptance is "green in a clean clone", not in the working tree. Commit firs
     git clone -q . target/clean-<part>
     cd target/clean-<part>
 
-and run every check above there, with the same prefix. Record the commit the clone was made from.
+and run every check above there, the same way. Record the commit the clone was made from.
 
 ## Mutation
 
-This machine has 7.3 GB of RAM, of which the editor leaves about 2 GB free, and `/tmp` is memory; a mutant that
-loops on memory once took VS Code down (R-022), a run filled the disk once (R-029), and a run in a 3 GB scope ran the
-machine out of memory (R-044). So every run goes into its own user scope of 2 GB, with a cap per process of 1.6 GB,
-two jobserver tasks, no debug information, and `TMPDIR` on disk under `target/`.
+A mutation run is the heaviest job: alone, in `host.scope`, with the caps and the temporary folder `host.notes`
+gives. Before starting, look for what earlier runs left: `systemctl --user list-units --type=scope` lists the scopes
+of `systemd-run`; stop each one an earlier run or suite left, never one in use. Then `pgrep -a pasta`: a `pasta`
+whose `--netns` is `/proc/<pid>/ns/net` with no `/proc/<pid>` left is the idle helper of a cell that was killed (the
+backend's declared residual `network-helper`, part 9a); end it with `kill`, and report it. Any other `pasta` is not
+Fabrewk's and is left alone.
 
-Before starting, look for what earlier runs left. `systemctl --user list-units --type=scope` lists the scopes of
-`systemd-run`; stop each one an earlier run or suite left (`systemctl --user stop <scope>`), never one in use. Then
-`pgrep -a pasta`: a `pasta` whose `--netns` is `/proc/<pid>/ns/net` with no `/proc/<pid>` left is the idle helper of a
-cell that was killed (the backend's declared residual `network-helper`, part 9a); end it with `kill`. Any other `pasta`
-(a container's, for example) is not Fabrewk's and is left alone.
+    cargo mutants --package fabrewk-core --package fabrewk --test-workspace true --features fabrewk-core/fault-injection \
+      --in-diff target/<part>.diff --output target/mutants-<part>
 
-Since part 9i the next write command ends such a helper once its cell is gone (D-092), and no watcher runs beside a
-suite or a mutation run (D-096; R-045 counted 72 left by one run before it). An idle `pasta` found before or after a
-run, its cell's process gone, is reported in the record, not only ended.
+with the jobs, timeouts and caps of `host.notes`, and `target/<part>.diff` written by `git diff <start>..HEAD >
+target/<part>.diff`. When the part touches `tools/budget/`, a second run for the counter, without the feature (it
+does not depend on the core): `cargo mutants --package budget --in-diff target/<part>.diff --output
+target/mutants-<part>-budget`.
 
-Then, with the prefix exported first:
+`--features fabrewk-core/fault-injection` makes the crash suite judge every mutant too, and builds the binary's fault
+test `faults`. `--test-workspace true` runs every package's tests on each mutant. `--in-diff` limits a run to the
+part; a full run drops it. `--iterate` skips the mutants caught before; when the code changed since the last run,
+write the part's diff again first, against the working tree, so that `--in-diff` finds the lines where they now are.
 
-    mkdir -p target/mutants-tmp
-    export TMPDIR=$PWD/target/mutants-tmp CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
-    systemd-run --user --scope -p MemoryMax=2G -p MemorySwapMax=0 -p OOMPolicy=continue \
-      bash -c 'ulimit -v 1600000; exec cargo mutants --package fabrewk-core --package fabrewk --test-workspace true -j 1 --jobserver-tasks 2 --timeout 400 --build-timeout 600 --features fabrewk-core/fault-injection --in-diff target/<part>.diff --output target/mutants-<part>'
+For each missed mutant: add the assertion or case that kills it, or simplify the code so it no longer exists, or
+declare it equivalent with the reason (why no input can tell the mutant from the original). Timeouts are loops caught
+by the timeout, not misses; a mutant that only lost the processor to another job is run again alone before it is
+counted. The record lists every declared equivalent.
 
-and, when the part touches `tools/budget/`, a second run in the same kind of scope for the counter, without the
-feature (it does not depend on the core):
+## Disk, before and after
 
-      bash -c 'ulimit -v 1600000; exec cargo mutants --package budget -j 2 --jobserver-tasks 2 --timeout 90 --build-timeout 600 --in-diff target/<part>.diff --output target/mutants-<part>-budget'
+Before a heavy run and after it, and at every cut's close, compare the free space with what the next runs need
+(`df -h /`). Then:
 
-with `target/<part>.diff` written by `git diff <start>..HEAD > target/<part>.diff`.
-
-A passing suite of the core and the binary takes about 190 s even alone (R-045), hence `-j 1 --timeout 400`. Two jobs
-(`-j 2 --timeout 180`) finish sooner, but a mutant that only lost the processor to the other job ends as a timeout:
-run the timeouts of such a run again alone (`--iterate -j 1 --timeout 400`, same scope) before counting them.
-`--iterate` skips the mutants caught before; when the code changed since the last run (a correction of a missed
-mutant), write the part's diff again first, against the working tree (`git diff <start> > target/<part>.diff`), so
-that `--in-diff` finds the lines where they now are.
-`--features fabrewk-core/fault-injection` makes the crash suite judge every mutant too (R-024: mutants in the
-record's store, Git and fault code are caught only by it), and builds the binary's fault test `faults` (part 7d3a,
-R-031); without it neither target is built.
-`--test-workspace true` runs every package's tests on each mutant (the binary's tests reach the core's command
-surface). The counter has its own run because cargo-mutants builds the baseline for the mutated packages alone, and
-`budget` refuses the core's feature (P7S-5). `--in-diff` limits a run to the part; a full run drops it. Keep `OOMPolicy=continue` (with `stop` the scope ends the
-run) and a cap per process below the scope's (with 4 GB per process the scope's killer once took `cargo-mutants`
-itself). Run one heavy job at a time:
-never a mutation run beside a Codex review or another build.
-
-For each missed mutant: add the assertion or case that kills it, or simplify the code so it no longer exists, or declare
-it equivalent with the reason (why no input can tell the mutant from the original). Then run again over what changed.
-Timeouts are loops caught by the timeout, not misses. A build that reaches the cap per process can wait forever instead
-of failing (R-034: one compiler waited 1 h 45 min); with `--build-timeout 600` it ends as a timeout, and such a mutant
-is run again alone (`--re` naming it, `-j 1`, in the same kind of scope without `ulimit -v`, the scope's 2 GB still
-capping it) before it is counted. The record lists every declared equivalent.
+- Remove what earlier parts left under `target/` once their cut is accepted: clean clones (`clean-*`), review
+  directories (`review-*`), mutation outputs (`mutants-*`) and `target/mutants-tmp/`'s contents.
+- Run each `host.cleanup.<name>` whose `by` is `agent`: first as it shows what it would remove (its dry run, when it
+  has one), then as declared; report what it freed.
+- Never run one whose `by` is `maestro`. At a cut's close, tell the maestro in the chat whether it is worth running
+  now and whether it is safe: what it would remove, and whether any of it is a cache the next cut needs (a build, a
+  toolchain, a package a test or the confinement uses), so that running it costs no rebuild and no agent's budget.
 
 ## After
 
-- Remove what the run left: any `pasta` and scope the run left (as before starting), `target/mutants-tmp/` contents,
-  old clones and review directories of earlier parts under `target/`, and anything a reviewer left in `/tmp`. Check
-  the free disk space before a full run.
-- Report in the session's provenance entry (`decisions.md`, an R entry): the clean clone's commit, the number of
-  tests, each check's result, the measure of `budget check`, and the mutation figures (mutants, missed, timeouts,
-  declared equivalents with their reasons). A check that fails is reported with its output, never retried silently.
+- Report in the record (the cut's report, or the session's provenance entry): the clean clone's commit, the number of
+  tests, each check's result, the measure of `budget check`, the mutation figures (mutants, missed, timeouts,
+  declared equivalents with their reasons), and the free space before and after. A check that fails is reported with
+  its output, never retried silently.
+- A limit this machine needed that it does not declare (a run that exhausted its memory, a disk that filled) is a
+  lesson for this machine (alambique 6.51): propose it to the maestro in the chat, with its cause; no agent writes it.
