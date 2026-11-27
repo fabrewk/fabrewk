@@ -758,7 +758,7 @@ fn attempt(
         if !moved.status.success() && !held.is_empty() && !saved.is_some_and(|s| swap_index(&person, untracked, &s)) {
             let now = String::from_utf8(git(repo, &os(&["ls-files", "-z"]), b"", None)?).unwrap_or_default();
             let gone = |e: &&str| e.split_once('\t').is_some_and(|(_, p)| !now.split('\0').any(|n| n == p));
-            let back: String = held.split_terminator('\0').filter(gone).map(|e| format!("{e}\0")).collect();
+            let back: String = held.split('\0').filter(gone).map(|e| format!("{e}\0")).collect();
             let put = git(repo, &os(&["update-index", "-z", "--index-info"]), back.as_bytes(), None);
             earlier.extend(put.err().map(|e| e.detail()));
         }
