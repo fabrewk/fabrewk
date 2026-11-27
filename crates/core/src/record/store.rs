@@ -294,7 +294,7 @@ impl Session {
                 &self.domain,
                 branch,
                 start,
-                (&files, &self.staged, &self.guarded, false),
+                (&files, &[], &self.staged, &self.guarded, false),
                 &message,
                 notes,
             );
@@ -372,28 +372,49 @@ impl Session {
     /// Git names its author and with no co-author (REQ-FER-5); nothing when the mode does not commit or the branch
     /// already holds the file as it is. The record commit that follows starts from it.
     pub fn commit_alone(&mut self, file: &Path, message: &str) -> Result<Option<String>, Error> {
+        self.commit_files(&[file.to_path_buf()], &[], message)
+    }
+
+    /// Commits `files` and the removal of `removed` (absolute; these gone from disk) alone, as [`Self::commit_alone`]
+    /// commits one file: a skill's version (formula 1g point 2).
+    pub fn commit_files(
+        &mut self,
+        files: &[PathBuf],
+        removed: &[PathBuf],
+        message: &str,
+    ) -> Result<Option<String>, Error> {
         let Some((repo, branch, start)) = &mut self.git else {
             return Ok(None);
         };
-        let rel = file.strip_prefix(&self.domain).unwrap_or(file);
-        let (bytes, held) = (fs::read(file).map_err(io_at(file))?, git::committed(repo, rel)?);
-        if held.as_deref() == Some(bytes.as_slice()) && git::staged(repo, rel)?.as_deref() == Some(bytes.as_slice()) {
+        let mut wanted = Vec::new();
+        for (file, read) in files.iter().map(|f| (f, true)).chain(removed.iter().map(|f| (f, false))) {
+            let bytes = if read { Some(fs::read(file).map_err(io_at(file))?) } else { None };
+            wanted.push((file, file.strip_prefix(&self.domain).unwrap_or(file).to_path_buf(), bytes));
+        }
+        let mut same = true;
+        for (_, rel, bytes) in &wanted {
+            same &= git::committed(repo, rel)? == *bytes && git::staged(repo, rel)? == *bytes;
+        }
+        if same {
             return Ok(None);
         }
-        let files = [file.to_path_buf()];
         let commit = git::commit_record(
             repo,
             &self.domain,
             branch,
             start.as_deref(),
-            (&files, &[], &[], true),
+            (files, removed, &[], &[], true),
             message,
             &mut self.notes,
         )?;
         *start = Some(commit.clone());
         // The branch has moved; if the person's index could not follow (another Git held it), it still holds the text
         // before, which the next `git commit` would take for a reversion: say so, with the commit made.
-        if git::staged(repo, rel)?.as_deref() != Some(bytes.as_slice()) {
+        let mut behind = None;
+        for (file, rel, bytes) in &wanted {
+            behind = behind.or((git::staged(repo, rel)? != *bytes).then_some(*file));
+        }
+        if let Some(file) = behind {
             // The repository is named, for in `own-repository` the record's is not the product's.
             let (root, name) = (repo.root.display().to_string(), file.strip_prefix(&repo.root).unwrap_or(file));
             let name = name.display().to_string();
@@ -433,7 +454,8 @@ impl Session {
         files.extend(crate::domain::check_gitignore(&self.domain).is_ok().then(|| self.domain.join(".gitignore")));
         let message = git::record_message(&digests);
         let (base, notes) = (start.as_deref(), &mut self.notes);
-        let commit = git::commit_record(repo, &self.domain, branch, base, (&files, &[], &[], false), &message, notes)?;
+        let commit =
+            git::commit_record(repo, &self.domain, branch, base, (&files, &[], &[], &[], false), &message, notes)?;
         *start = Some(commit.clone());
         Ok(Some(commit))
     }

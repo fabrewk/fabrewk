@@ -372,6 +372,9 @@ pub(super) struct Edit {
     pub before: String,
     pub bytes: Option<Vec<u8>>,
     pub message: String,
+    /// A skill's approval instead of `doc`'s file (formula 1g point 2): its name, its files, and the paths of its
+    /// version before that it no longer holds; `before` is the digest of its folder as the plan saw it.
+    pub skill: Option<(String, crate::globals::Files, Vec<String>)>,
 }
 
 /// A maintainer's fermento whose answer the command rewrites from the record once its events are written (REQ-FER-3):
@@ -619,7 +622,12 @@ fn held<T>(
     // of it, in the record branch's tip and the person's index; it is checked again once the events are written.
     let repo = Repo::for_domain(&cx.domain, mode);
     let unchanged = |edit: &Edit| -> Result<(), Error> {
-        alambique::unchanged(&cx.domain, repo.as_ref(), &edit.before, edit.bytes.is_some(), edit.doc).map(drop)
+        match &edit.skill {
+            Some((name, ..)) => crate::globals::unchanged(&cx.domain, repo.as_ref(), &edit.before, name),
+            None => {
+                alambique::unchanged(&cx.domain, repo.as_ref(), &edit.before, edit.bytes.is_some(), edit.doc).map(drop)
+            }
+        }
     };
     if let Some(a) = &planned.alambique {
         crate::record::fault::pause("before-alambique");
@@ -667,7 +675,13 @@ fn held<T>(
         if let Some(bytes) = &a.bytes {
             crate::record::write_atomic(&path, bytes).map_err(late)?;
         }
-        session.commit_alone(&path, &a.message).map_err(late)?;
+        match &a.skill {
+            Some((name, files, removed)) => {
+                let (written, gone) = crate::globals::write(&cx.domain, name, files, removed).map_err(late)?;
+                session.commit_files(&written, &gone, &a.message).map_err(late)?;
+            }
+            None => _ = session.commit_alone(&path, &a.message).map_err(late)?,
+        }
     }
     // The views are generated from the record these events made: the fermento's answer, whose input is checked once
     // more first, and `STATUS.md` and `RULES.md` (REQ-VIEW-3). A change now leaves the events written and the views not.

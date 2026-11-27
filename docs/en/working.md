@@ -193,6 +193,23 @@ scripts. The reading commands, `status`, `config`, `check` and `assess`, also ta
 schema on the first line, then a line per entry, its tag and its fields in a fixed order separated by tabs, as the
 command reference lists them. Every built-in command takes `--help`, which prints text. [The commands](commands.md) lists them all.
 
+## The project's global extensions
+
+A global extension is something an agent tool loads besides its model, adopted by the project for every machine that
+clones it: a skill, an MCP server, a plugin, a hook, a direct installation. Each is pinned to the version a maestro
+approved and holds no credential and nothing of a machine.
+
+- A skill lives in `.brewstillery/skills/<name>/`, its `SKILL.md` first. `fabrewk check` reports one no maestro
+  approved, one changed since its approval, and one approved and gone (`SKILL_CHANGED`); no one edits a skill by hand.
+- Every other one is a table `[globals.<name>]` of the project file: its `kind` (`mcp`, `plugin`, `hook`, `install` or
+  `other`), its `source`, the `version` approved and the `tools` that load it; the `command` the tool runs, the `url`
+  it reaches, or a hook's `event` and `matcher`, when its kind has them; and in `needs`, by name only, what a machine
+  needs for it. A value with a home's path or the shape of a token is refused.
+
+The integrator proposes each one with its permissions, provenance, version and effects, and the fermento's answer shows
+them. A maestro approves it with one signed move, in the chat or the fermento: the skill's files are written, or the
+declaration is put in the project file, which the same move adopts, each in a commit of its own.
+
 ## Extensions
 
 A program named `fabrewk-<name>` runs as `fabrewk <name>` when `[extensions.<name>]` in the settings permits it. It

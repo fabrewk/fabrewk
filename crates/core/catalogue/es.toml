@@ -136,7 +136,7 @@ name = "un nombre para la tarea, que una tarea posterior del archivo puede dar e
 optional = "(opcional)"
 answer = "El archivo de la respuesta: un objeto con estos campos"
 chat = "El archivo de una edición pedida en el chat, en cambio: un objeto con estos campos; asked lleva el alias del mantenedor que la pidió, sus palabras tal como las dijo, que el registro guarda con la propuesta, y la etiqueta de idioma de esas palabras; edit se redacta como en la respuesta de un barrido"
-answer-note = "Cada idea es un pasaje del texto del mantenedor, tal como está y una sola vez en su entrada, numerada o no; las ideas van en el orden en que el integrador las responde, y el registro guarda solo el digest de cada una. withdraw retira propuestas pendientes de ese fermento. La unidad de una edición es la apertura (kind opening), una sección (kind section, n), un punto (kind point, n y m), una regla (kind rule, n; un texto null la quita) o el texto completo de la fórmula (kind formula); target es alambique, rules o formula, una edición de rules lleva solo unidades de regla y una de la fórmula su única unidad formula."
+answer-note = "Cada idea es un pasaje del texto del mantenedor, tal como está y una sola vez en su entrada, numerada o no; las ideas van en el orden en que el integrador las responde, y el registro guarda solo el digest de cada una. withdraw retira propuestas pendientes de ese fermento. La unidad de una edición es la apertura (kind opening), una sección (kind section, n), un punto (kind point, n y m), una regla (kind rule, n; un texto null la quita) o el texto completo de la fórmula (kind formula); target es alambique, rules, formula o extensions, una edición de rules lleva solo unidades de regla y una de la fórmula su única unidad formula. Una edición de extensions lleva una sola unidad, con su nombre (name) y su evaluación (assessment: permissions, provenance, version, effects): una skill (kind skill, text null, files cada uno con su path y su text, SKILL.md entre ellos; files null la quita), cuyos base y result son los digests de sus archivos antes y después, o una declaración (kind declaration, text la tabla [globals.<name>] sola; null la quita), cuyo base es la política vigente y result el archivo del proyecto que da."
 
 [type]
 text = "texto"
@@ -278,7 +278,7 @@ finding = "{check} ({severity}, {control}): {about}"
 passed = "La verificación pasó sin errores; advertencias: {warnings}."
 failed = "La verificación encontró problemas; errores: {errors}, advertencias: {warnings}."
 C6 = "Cada fermento tiene su encabezado Maestro y después su encabezado Agente, cada uno una sola vez fuera de bloques de código; o, hasta su primer barrido, las líneas o el separador que Fabrewk escribía antes de ellos."
-C7 = "El alambique y la fórmula son los textos que un maestro aprobó por última vez."
+C7 = "El alambique y la fórmula son los textos que un maestro aprobó por última vez, y cada skill la versión que aprobó un maestro."
 C12 = "Cada directorio de mantenedor está listado en la política, y su fermento, si tiene uno, es un archivo regular."
 C13 = "Después de la importación, bootstrap/ contiene exactamente los archivos importados, byte por byte, sin enlaces ni directorios vacíos."
 
@@ -538,6 +538,15 @@ declared = "{path}, {version}; declarado en machine.toml; verificado por uso por
 "extensions.*.digest" = "El resumen de la extensión"
 "extensions.*.network" = "Si la extensión tiene red"
 "extensions.*.minutes" = "El límite de tiempo de la extensión"
+"globals.*.kind" = "El tipo de la extensión global"
+"globals.*.source" = "De dónde viene la extensión global"
+"globals.*.version" = "La versión que aprobó un maestro"
+"globals.*.tools" = "Las herramientas que la cargan"
+"globals.*.needs" = "Lo que un equipo necesita para ella, solo por su nombre"
+"globals.*.command" = "Lo que corre la herramienta"
+"globals.*.url" = "Dónde la alcanza la herramienta"
+"globals.*.event" = "El evento de un hook"
+"globals.*.matcher" = "Lo que reconoce el evento de un hook"
 
 [code.AGENT_ENVIRONMENT]
 reason = "Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno."
@@ -847,6 +856,10 @@ run = "fabrewk assess"
 reason = "El movimiento que lleva un agente lo firma solo el agente SSH, y no dio ninguna firma: no se alcanza ningún agente SSH (SSH_AUTH_SOCK), no tiene la llave con que firma Git, o no se confirmó el uso de la llave."
 next = "Haz que el agente SSH guarde esa llave con una confirmación en cada uso, la que da ssh-add -c, y confirma en la ventana que abre; no se escribió nada."
 
+[code.SKILL_CHANGED]
+reason = "Una carpeta de .brewstillery/skills/ tiene una skill que ningún maestro aprobó, distinta de la versión aprobada, o ya no está, o guarda algo que no es un archivo común."
+next = "Vuelve a poner la versión aprobada, o propón la skill como debe quedar para que un maestro la apruebe; nadie edita una skill a mano."
+
 [code.TOOL_FAILED]
 reason = "Una herramienta externa falló; lo que imprimió se guarda como evidencia y nunca se muestra aquí."
 next = "Repara lo indicado y corre el comando de nuevo."
@@ -923,6 +936,8 @@ rules = "Se aprobó la propuesta {id}: las reglas del proyecto son ahora {digest
 direct = "Se aprobó la edición directa del alambique: es ahora {digest}."
 baseline = "Se registró la base del alambique: {digest}."
 formula = "Se aprobó la propuesta {id}: la fórmula es ahora {digest}."
+skill = "Se aprobó la propuesta {id}: la skill queda fija en {digest}, en un commit propio."
+declaration = "Se aprobó la propuesta {id}: el archivo del proyecto, con su declaración, es la política vigente, {digest}, en un commit propio."
 formula-direct = "Se aprobó la fórmula como está: es ahora {digest}."
 
 [fermento]
@@ -949,6 +964,14 @@ skill-none = "{tool}: ninguna"
 skill-unknown = "{tool}: desconocido, no se pudo listar una carpeta"
 skill-shadow = "{tool} carga una skill llamada {name}, que es también una skill aprobada de este proyecto."
 
+assessment = """Permisos: {permissions}
+
+Procedencia: {provenance}
+
+Versión: {version}
+
+Efectos: {effects}"""
+
 [fermento.proposal]
 pending = "Una propuesta para {target}, sobre: {idea}"
 stale = "Una propuesta para {target}, obsoleta, sobre: {idea}"
@@ -957,16 +980,19 @@ stale = "Una propuesta para {target}, obsoleta, sobre: {idea}"
 alambique = "Aprobarla pone este texto en el alambique en lugar de lo que reemplaza, y registra la decisión del maestro con sus palabras y su firma."
 rules = "Aprobarla cambia las reglas del proyecto como se muestra, regenera RULES.md, y registra la decisión del maestro con sus palabras y su firma."
 formula = "Aprobarla hace de este texto la fórmula que siguen los agentes, lo que autoriza el trabajo dentro de sus límites, y registra la decisión del maestro con sus palabras y su firma."
+extensions = "Aprobarla hace de esta extensión una del proyecto, fija en esta versión: escribe la skill en .brewstillery/skills/, o la declaración en el archivo del proyecto, que adopta, cada una en un commit propio, y registra la decisión del maestro con sus palabras y su firma."
 
 [fermento.moved]
 alambique = "Ya no se puede aprobar: el alambique cambió desde que se redactó. Un maestro la descarta con este comando, que le pide sus palabras; un barrido posterior puede redactarla de nuevo sobre el alambique como está."
 rules = "Ya no se puede aprobar: las reglas del proyecto cambiaron desde que se redactó. Un maestro la descarta con este comando, que le pide sus palabras; un barrido posterior puede redactarla de nuevo sobre las reglas como están."
 formula = "Ya no se puede aprobar: la fórmula cambió desde que se redactó. Un maestro la descarta con este comando, que le pide sus palabras; un barrido posterior puede redactarla de nuevo sobre la fórmula como está."
+extensions = "Ya no se puede aprobar: la skill o la política vigente cambió desde que se redactó. Un maestro la descarta con este comando, que le pide sus palabras; un barrido posterior puede redactarla de nuevo como están."
 
 [fermento.target]
 alambique = "el alambique"
 formula = "la fórmula"
 rules = "las reglas del proyecto"
+extensions = "las extensiones globales del proyecto"
 
 [fermento.unit]
 opening = "La apertura, reemplazada completa:"
@@ -975,6 +1001,10 @@ point = "El punto {n}.{m}, reemplazado completo:"
 rule = "La regla R{n}, con este texto:"
 rule-removed = "La regla R{n} se quita."
 formula = "La fórmula, su texto completo:"
+skill = "La skill {name}, en .brewstillery/skills/{name}/, con estos archivos: {files}."
+skill-removed = "La skill {name} se quita de .brewstillery/skills/."
+declaration = "La declaración de {name}, en el archivo del proyecto:"
+declaration-removed = "La declaración de {name} se quita del archivo del proyecto."
 
 [code.ANSWER_INVALID]
 reason = "El archivo de la respuesta no tiene la forma que lee sweep, o uno de sus textos rompería las partes del fermento: un encabezado Maestro o Agente, una línea MAESTRO: o AGENTE:, o la marca del separador anterior."

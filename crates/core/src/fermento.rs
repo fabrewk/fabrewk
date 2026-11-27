@@ -92,6 +92,13 @@ fn moved(record: &Replay, p: &Proposal) -> bool {
             crate::alambique::approved(record, &crate::alambique::ALAMBIQUE).is_some_and(|d| d != base)
         }
         Some("formula") => crate::alambique::approved(record, &crate::alambique::FORMULA).is_some_and(|d| d != base),
+        // An extension's: the skill's version last approved, or the policy in force (formula 1g point 2).
+        Some("extensions") if p.payload["units"][0]["kind"] == "skill" => {
+            let name = p.payload["units"][0]["name"].as_str().unwrap_or_default();
+            let pins = crate::globals::pins(record);
+            pins.get(name).cloned().unwrap_or_else(|| crate::globals::digest(&Default::default())) != base
+        }
+        Some("extensions") => crate::settings::in_force(record).ok().flatten().is_some_and(|p| p.digest != base),
         _ => false,
     }
 }
@@ -218,11 +225,24 @@ pub(crate) fn heading(line: &str) -> bool {
         && rest[hashes..].chars().next().is_none_or(|c| c == ' ' || c == '\t')
 }
 
-/// The unit kinds an edit replaces whole (REQ-FER-6): the formula's is its whole text (formula 1a).
-const UNITS: &[&str] = &["opening", "section", "point", "rule", "formula"];
-const TARGETS: &[&str] = &["alambique", "rules", "formula"];
+/// The unit kinds an edit replaces whole (REQ-FER-6): the formula's is its whole text (formula 1a); an extension's is
+/// one skill, its files, or one declaration, the project file's table (formula 1g point 2).
+const UNITS: &[&str] = &["opening", "section", "point", "rule", "formula", "skill", "declaration"];
+const TARGETS: &[&str] = &["alambique", "rules", "formula", "extensions"];
 const POINT_REF: T = T::Obj(&[("number", T::Count), ("digest", T::Hex(64))]);
-const UNIT: T = T::Obj(&[("kind", T::One(UNITS)), ("?n", T::Count), ("?m", T::Count), ("text", T::Nullable(&T::Text))]);
+const FILE: T = T::Obj(&[("path", T::Text), ("text", T::Copied)]);
+/// What a maestro reads before approving an extension (formula 1g point 2).
+const ASSESSMENT: T =
+    T::Obj(&[("permissions", T::Text), ("provenance", T::Text), ("version", T::Text), ("effects", T::Text)]);
+const UNIT: T = T::Obj(&[
+    ("kind", T::One(UNITS)),
+    ("?n", T::Count),
+    ("?m", T::Count),
+    ("?name", T::Text),
+    ("?files", T::Nullable(&T::List(&FILE))),
+    ("?assessment", ASSESSMENT),
+    ("text", T::Nullable(&T::Text)),
+]);
 const KEY: T = T::Obj(&[("point", T::Text), ("key", T::Text)]);
 const EDIT: T = T::Obj(&[
     ("target", T::One(TARGETS)),
@@ -272,7 +292,8 @@ const CUT: T =
 /// The maestro's audit of a cut reported (formula 1d point 4): it accepts it, rejects it or asks for changes.
 const AUDITED: T =
     T::Obj(&[("cut", T::Text), ("verdict", T::One(&["accept", "reject", "changes"])), ("formula", T::Hex(64))]);
-const INCORPORATED: T = T::Obj(&[("id", T::Id('p')), ("result", T::Hex(64)), ("?rules", T::Map(&T::Text))]);
+const INCORPORATED: T =
+    T::Obj(&[("id", T::Id('p')), ("result", T::Hex(64)), ("?rules", T::Map(&T::Text)), ("?name", T::Text)]);
 /// A proposal withdrawn: before formula 1e, because its point was gone; since, because the integrator's answer says so.
 const WITHDRAWN: T = T::Obj(&[("id", T::Id('p')), ("why", T::One(&["point-gone", "answer"]))]);
 const DISCARDED: T = T::Obj(&[("id", T::Id('p'))]);
@@ -296,10 +317,14 @@ fn invalid(why: impl Into<String>) -> Error {
 }
 
 /// An edit's content beyond its shape: at least one unit, each of a kind its target takes with the numbers its kind
-/// needs and a text (a rule alone may be removed, with `null`), no unit twice; the formula's one unit is its text.
+/// needs and a text (a rule alone may be removed, with `null`), no unit twice; the formula's one unit is its text, and
+/// an extension's is one skill or one declaration (formula 1g point 2, [`extension`]).
 pub(crate) fn edit(e: &Value) -> Result<(), Error> {
     let units = e["units"].as_array().map(Vec::as_slice).unwrap_or_default();
-    let (rules, formula) = (e["target"] == "rules", e["target"] == "formula");
+    let (rules, formula, ext) = (e["target"] == "rules", e["target"] == "formula", e["target"] == "extensions");
+    if ext {
+        return extension(units);
+    }
     let mut seen = BTreeSet::new();
     for u in units {
         let (kind, n, m) = (u["kind"].as_str().unwrap_or_default(), u.get("n"), u.get("m"));
@@ -309,7 +334,8 @@ pub(crate) fn edit(e: &Value) -> Result<(), Error> {
             _ => n.is_some() && m.is_none(),
         };
         let key = (kind, n.and_then(Value::as_u64), m.and_then(Value::as_u64));
-        let wrong = (kind == "rule") != rules || (kind == "formula") != formula;
+        let extra = ["name", "files", "assessment"].iter().any(|k| u.get(*k).is_some());
+        let wrong = (kind == "rule") != rules || (kind == "formula") != formula || UNITS[5..].contains(&kind) || extra;
         if !numbers || wrong || (u["text"].is_null() && kind != "rule") || !seen.insert(key) {
             return Err(invalid(format!(
                 "units: {u} is not a unit of the {} once",
@@ -318,6 +344,33 @@ pub(crate) fn edit(e: &Value) -> Result<(), Error> {
         }
     }
     if units.is_empty() { Err(invalid("units: at least one")) } else { Ok(()) }
+}
+
+/// An extension's one unit (formula 1g point 2): its name, a plain name; its assessment; and either a skill's files,
+/// each at a plain path once, `SKILL.md` among them (`null` removes the skill), or a declaration's table, its header
+/// `[globals.<name>]` its only one (`null` removes it).
+fn extension(units: &[Value]) -> Result<(), Error> {
+    let [u] = units else { return Err(invalid("units: an extension's edit has one unit")) };
+    let name = u["name"].as_str().filter(|n| crate::record::is_name(n));
+    let kind = u["kind"].as_str().unwrap_or_default();
+    let ok = match (kind, name) {
+        (_, None) => false,
+        _ if u.get("assessment").is_none() || u.get("n").is_some() || u.get("m").is_some() => false,
+        ("skill", _) if !u["text"].is_null() || u.get("files").is_none() => false,
+        ("skill", _) => u["files"].as_array().is_none_or(|files| {
+            let paths: Vec<&str> = files.iter().filter_map(|f| f["path"].as_str()).collect();
+            let once = paths.iter().collect::<BTreeSet<_>>().len() == paths.len();
+            once && paths.contains(&"SKILL.md") && paths.iter().all(|p| crate::globals::plain(p))
+        }),
+        ("declaration", Some(name)) if u.get("files").is_none() => u["text"].as_str().is_none_or(|t| {
+            let headers: Vec<&str> = t.lines().map(str::trim).filter(|l| l.starts_with('[')).collect();
+            headers == [format!("[globals.{name}]")]
+        }),
+        _ => false,
+    };
+    let why = "units: not one skill (SKILL.md among its files, each at a plain path once) or one declaration (its \
+               table alone), with a plain name and an assessment";
+    if ok { Ok(()) } else { Err(invalid(why)) }
 }
 
 fn strings(v: &Value, out: &mut Vec<String>) {
@@ -471,18 +524,23 @@ fn bad(e: &Event, why: impl Into<String>) -> Error {
 pub fn proposals(record: &Replay) -> Result<BTreeMap<String, Proposal>, Vec<Error>> {
     let (mut out, mut errors) = (BTreeMap::new(), Vec::new());
     let fermentos = record.streams.iter().filter(|(s, _)| stream_kind(s) == Some(StreamKind::Fermento));
-    let decided = record.streams.iter().filter(|(s, _)| matches!(s.as_str(), "alambique" | "rules" | "formula"));
+    let decided =
+        record.streams.iter().filter(|(s, _)| matches!(s.as_str(), "alambique" | "rules" | "formula" | "project"));
     for (stream, events) in fermentos.chain(decided) {
         let alias = stream.strip_prefix("fermento-").unwrap_or_default();
-        for e in events.iter().filter(|e| e.kind.starts_with("proposal-") || e.kind == "sweep-recorded") {
-            let step = |state: Option<&str>| table::step("proposal", state, &e.kind).map_err(|x| bad(e, x.detail()));
+        // An adoption that names a proposal incorporates it: a declaration's approval (formula 1g point 2).
+        let adopts = |e: &Event| e.kind == "policy-adopted" && e.value["payload"].get("proposal").is_some();
+        for e in events.iter().filter(|e| e.kind.starts_with("proposal-") || e.kind == "sweep-recorded" || adopts(e)) {
+            let kind = if adopts(e) { "proposal-incorporated" } else { e.kind.as_str() };
+            let step = |state: Option<&str>| table::step("proposal", state, kind).map_err(|x| bad(e, x.detail()));
             let mut apply = || -> Result<(), Error> {
                 check(&e.kind, &e.value["payload"]).map_err(|x| match x.code() {
                     Some(Code::AnswerInvalid) => bad(e, x.detail()),
                     _ => x,
                 })?;
-                let id = e.value["payload"]["id"].as_str().unwrap_or_default().to_owned();
-                match (e.kind.as_str(), out.get_mut(&id)) {
+                let id = e.value["payload"][if adopts(e) { "proposal" } else { "id" }].as_str().unwrap_or_default();
+                let id = id.to_owned();
+                match (kind, out.get_mut(&id)) {
                     ("sweep-recorded", _) => {}
                     ("proposal-recorded", None) => {
                         let state = step(None)?.to;
@@ -615,13 +673,23 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
         out += &format!("**{title}**\n\n{}\n\n", t("changes", &[]));
         for u in p.payload["units"].as_array().into_iter().flatten() {
             let (kind, num) = (u["kind"].as_str().unwrap_or_default(), |k: &str| u[k].to_string());
-            let params = [("n", num("n")), ("m", num("m"))];
+            // A skill's files by their paths; an extension's assessment after it (formula 1g point 2).
+            let files: Vec<&str> =
+                u["files"].as_array().into_iter().flatten().filter_map(|f| f["path"].as_str()).collect();
+            let name = one_line(u["name"].as_str().unwrap_or_default());
+            let params = [("n", num("n")), ("m", num("m")), ("name", name), ("files", files.join(", "))];
             let params: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
-            match u["text"].as_str() {
-                Some(text) => {
+            match (u["text"].as_str(), kind) {
+                (_, "skill") if !files.is_empty() => out += &format!("{}\n\n", t("unit.skill", &params)),
+                (Some(text), _) => {
                     out += &format!("{}\n\n{f}\n{text}\n{f}\n\n", t(&format!("unit.{kind}"), &params), f = fence(text));
                 }
-                None => out += &format!("{}\n\n", t("unit.rule-removed", &params)),
+                (None, _) => out += &format!("{}\n\n", t(&format!("unit.{kind}-removed"), &params)),
+            }
+            if let Some(a) = u.get("assessment") {
+                let a = |k: &str| one_line(a[k].as_str().unwrap_or_default());
+                let keys = ["permissions", "provenance", "version", "effects"].map(|k| (k, a(k)));
+                out += &format!("{}\n\n", t("assessment", &keys.each_ref().map(|(k, v)| (*k, v.as_str()))));
             }
         }
         for k in p.payload["keys"].as_array().into_iter().flatten() {

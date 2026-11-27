@@ -208,6 +208,26 @@ scripts. Los comandos de lectura, `status`, `config`, `check` y `assess`, acepta
 agentes: el schema en la primera línea y luego una línea por entrada, con su etiqueta y sus campos en un orden fijo
 separados por tabuladores, como los lista la referencia de comandos. Todo comando integrado acepta `--help`, que imprime texto. [Los comandos](commands.md) los enumera todos.
 
+## Las extensiones globales del proyecto
+
+Una extensión global es algo que una herramienta de agentes carga además de su modelo, adoptado por el proyecto para
+cada equipo que lo clona: una skill, un servidor MCP, un plugin, un hook, una instalación directa. Cada una queda fija
+en la versión que aprobó un maestro y no guarda ninguna credencial ni nada de un equipo.
+
+- Una skill vive en `.brewstillery/skills/<nombre>/`, con su `SKILL.md` primero. `fabrewk check` reporta una que
+  ningún maestro aprobó, una que cambió desde su aprobación y una aprobada que ya no está (`SKILL_CHANGED`); nadie
+  edita una skill a mano.
+- Cada una de las demás es una tabla `[globals.<nombre>]` del archivo del proyecto: su `kind` (`mcp`, `plugin`,
+  `hook`, `install` u `other`), su `source`, la `version` aprobada y las `tools` que la cargan; el `command` que corre
+  la herramienta, la `url` a la que llega, o el `event` y el `matcher` de un hook, cuando su tipo los tiene; y en
+  `needs`, solo por su nombre, lo que un equipo necesita para ella. Un valor con la ruta de un home o la forma de un
+  token se rechaza.
+
+El integrador propone cada una con sus permisos, su procedencia, su versión y sus efectos, y la respuesta del fermento
+los muestra. Un maestro la aprueba con un solo movimiento firmado, en el chat o en el fermento: se escriben los
+archivos de la skill, o la declaración entra al archivo del proyecto, que el mismo movimiento adopta, cada una en un
+commit propio.
+
 ## Extensiones
 
 Un programa llamado `fabrewk-<nombre>` corre como `fabrewk <nombre>` cuando `[extensions.<nombre>]` en la

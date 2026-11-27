@@ -88,6 +88,7 @@ pub enum Code {
     SettingsInvalid,
     SettingsKeyNotPersonal,
     SignatureUnconfirmed,
+    SkillChanged,
     StageClosed,
     StageOpenTasks,
     SweepMissing,

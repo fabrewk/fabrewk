@@ -96,7 +96,7 @@ Forma compacta (--compact), con la etiqueta y los campos de cada línea; un camp
 | C4 | El registro existe y no ha retrocedido: efectivo donde se recorre la historia de Git, cooperativo en un solo equipo. | `RECORD_ABSENT`, `RECORD_ROLLBACK`, `MARK_INVALID` | efectivo |
 | C5 | STATUS.md y RULES.md son lo que da una generación nueva a partir del registro. | `VIEW_STALE` | efectivo |
 | C6 | Cada fermento tiene su encabezado Maestro y después su encabezado Agente, cada uno una sola vez fuera de bloques de código; o, hasta su primer barrido, las líneas o el separador que Fabrewk escribía antes de ellos. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | efectivo |
-| C7 | El alambique y la fórmula son los textos que un maestro aprobó por última vez. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | efectivo |
+| C7 | El alambique y la fórmula son los textos que un maestro aprobó por última vez, y cada skill la versión que aprobó un maestro. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | efectivo |
 | C8 | Las entradas del dominio, los alias, su archivo de ignorados y la regla de ignorados del producto. | `DOMAIN_UNKNOWN_ENTRY`, `ALIAS_INVALID`, `GITIGNORE_CHANGED`, `DOMAIN_NOT_IGNORED` | efectivo |
 | C9 | Ningún archivo parece una credencial: una heurística. | `CREDENTIAL_SUSPECTED` | cooperativo |
 | C10 | Los archivos del registro están confirmados donde el modo de publicación los confirma. | `RECORD_UNCOMMITTED` | efectivo |
@@ -369,6 +369,13 @@ El archivo de una edición pedida en el chat, en cambio: un objeto con estos cam
       kind: texto
       n (opcional): un número entero, 1 o más
       m (opcional): un número entero, 1 o más
+      name (opcional): texto
+      files (opcional): una lista, cada elemento un objeto con estos campos, o null
+      assessment (opcional): un objeto con estos campos
+        permissions: texto
+        provenance: texto
+        version: texto
+        effects: texto
       text: texto, o null
     keys: una lista, cada elemento un objeto con estos campos
       point: texto
@@ -683,6 +690,13 @@ El archivo de la respuesta: un objeto con estos campos
         kind: texto
         n (opcional): un número entero, 1 o más
         m (opcional): un número entero, 1 o más
+        name (opcional): texto
+        files (opcional): una lista, cada elemento un objeto con estos campos, o null
+        assessment (opcional): un objeto con estos campos
+          permissions: texto
+          provenance: texto
+          version: texto
+          effects: texto
         text: texto, o null
       keys: una lista, cada elemento un objeto con estos campos
         point: texto
@@ -690,7 +704,7 @@ El archivo de la respuesta: un objeto con estos campos
       result: dígitos hexadecimales
   withdraw (opcional): una lista, cada elemento el identificador de una propuesta (p-…)
 
-Cada idea es un pasaje del texto del mantenedor, tal como está y una sola vez en su entrada, numerada o no; las ideas van en el orden en que el integrador las responde, y el registro guarda solo el digest de cada una. withdraw retira propuestas pendientes de ese fermento. La unidad de una edición es la apertura (kind opening), una sección (kind section, n), un punto (kind point, n y m), una regla (kind rule, n; un texto null la quita) o el texto completo de la fórmula (kind formula); target es alambique, rules o formula, una edición de rules lleva solo unidades de regla y una de la fórmula su única unidad formula.```
+Cada idea es un pasaje del texto del mantenedor, tal como está y una sola vez en su entrada, numerada o no; las ideas van en el orden en que el integrador las responde, y el registro guarda solo el digest de cada una. withdraw retira propuestas pendientes de ese fermento. La unidad de una edición es la apertura (kind opening), una sección (kind section, n), un punto (kind point, n y m), una regla (kind rule, n; un texto null la quita) o el texto completo de la fórmula (kind formula); target es alambique, rules, formula o extensions, una edición de rules lleva solo unidades de regla y una de la fórmula su única unidad formula. Una edición de extensions lleva una sola unidad, con su nombre (name) y su evaluación (assessment: permissions, provenance, version, effects): una skill (kind skill, text null, files cada uno con su path y su text, SKILL.md entre ellos; files null la quita), cuyos base y result son los digests de sus archivos antes y después, o una declaración (kind declaration, text la tabla [globals.<name>] sola; null la quita), cuyo base es la política vigente y result el archivo del proyecto que da.```
 
 Rechazos
 

@@ -105,6 +105,17 @@ pub const KEYS: &[Key] = &[
         "Names protected at any depth",
     ),
     k("git.signOff", Bool, P, Lit("false"), Neutral, "Sign-off on Fabrewk's commits"),
+    // The project's global extensions besides its skills (formula 1g point 1): each pinned to the version a maestro
+    // approved, with what a machine needs for it by name only; none holds a credential or a machine's data.
+    k("globals.*.kind", Enum(&["mcp", "plugin", "hook", "install", "other"]), P, Required, Widens, "Its kind"),
+    k("globals.*.source", Str, P, Required, Widens, "Where it comes from"),
+    k("globals.*.version", Str, P, Required, Widens, "The version a maestro approved"),
+    k("globals.*.tools", Strs, P, Required, Widens, "The tools that load it"),
+    k("globals.*.needs", Strs, P, Lit("[]"), Neutral, "What a machine needs for it, by name"),
+    k("globals.*.command", Command, P, Absent, Widens, "What the tool runs"),
+    k("globals.*.url", Str, P, Absent, Widens, "Where the tool reaches it"),
+    k("globals.*.event", Str, P, Absent, Widens, "A hook's event"),
+    k("globals.*.matcher", Str, P, Absent, Widens, "What a hook's event matches"),
     k("extensions.*.digest", Str, P, Absent, Neutral, "The extension's digest"),
     k("extensions.*.network", Bool, P, Lit("false"), Widens, "Whether the extension has network"),
     k("extensions.*.minutes", Int, P, Lit("30"), Widens, "The extension's time limit"),

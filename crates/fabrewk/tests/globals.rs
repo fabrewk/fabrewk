@@ -1,0 +1,235 @@
+//! The project's global extensions (formula 1g points 1 and 2): a skill and declarations of an MCP server and a hook,
+//! each proposed from the chat with its assessment, approved by a maestro's signed move, written, committed alone and
+//! adopted; a skill changed by hand reported by `check`; and the refusals that write nothing.
+
+mod common;
+
+use common::*;
+use fabrewk_core::globals::{Files, declare, digest};
+use fabrewk_core::record::sha256_hex;
+use fabrewk_core::settings::{Level, parse};
+use serde_json::{Value, json};
+use std::fs;
+
+const SAY: &str = "Lo apruebo: es la extensión que pedí.";
+const AGENT: &str = r#"{"tool": "claude-code", "provider": "anthropic", "model": "claude-opus-5-5"}"#;
+
+fn assessment() -> Value {
+    json!({"permissions": "Reads the repository; runs no command.", "provenance": "Written for this project, MIT-0.",
+           "version": "1.0.0", "effects": "The agents read it before a review."})
+}
+
+/// The file of an extension's edit `xel` asked for in the chat, written outside the repository as `name`.
+fn chat(fx: &Fx, name: &str, edit: Value) -> String {
+    let doc = json!({"agent": serde_json::from_str::<Value>(AGENT).unwrap(),
+                     "asked": {"alias": "xel", "text": "Agrega esta extensión al proyecto.", "lang": "es-MX"},
+                     "edit": edit});
+    let path = fx.root.parent().unwrap().join(name);
+    fs::write(&path, serde_json::to_vec(&doc).unwrap()).unwrap();
+    path.to_str().unwrap().to_owned()
+}
+
+/// A skill's edit: `files` (path and text) replacing its folder as it stands, or removing it with `None`.
+fn skill_edit(fx: &Fx, name: &str, files: Option<&[(&str, &str)]>) -> Value {
+    let before = fabrewk_core::globals::on_disk(&fx.domain, name).unwrap();
+    let after: Files = files.into_iter().flatten().map(|(p, t)| ((*p).to_owned(), t.as_bytes().to_vec())).collect();
+    let listed = files.map(|f| f.iter().map(|(p, t)| json!({"path": p, "text": t})).collect::<Vec<_>>());
+    json!({"target": "extensions", "base": digest(&before), "keys": [], "result": digest(&after),
+           "units": [{"kind": "skill", "name": name, "text": null, "files": listed, "assessment": assessment()}]})
+}
+
+/// A declaration's edit: `table` as the table `globals.<name>` of the project file as it stands, or none.
+fn declaration_edit(fx: &Fx, name: &str, table: Option<&str>) -> Value {
+    let path = fx.domain.join("settings.toml");
+    let text = fs::read_to_string(&path).unwrap();
+    let settings = parse(&path, &text, Level::Project).unwrap();
+    let after = declare(&text, &settings, name, table);
+    json!({"target": "extensions", "base": sha256_hex(text.as_bytes()), "keys": [],
+           "result": sha256_hex(after.as_bytes()),
+           "units": [{"kind": "declaration", "name": name, "text": table, "assessment": assessment()}]})
+}
+
+/// Proposes `edit` from the chat and approves it; gives the proposal's identifier.
+fn approved(fx: &Fx, name: &str, edit: Value) -> String {
+    let ran = fx.run(&["propose", &chat(fx, name, edit), "--json"]);
+    assert_eq!(ran.status, 0, "{ran:?}");
+    let id = ran.doc()["id"].as_str().unwrap().to_owned();
+    let ran = fx.run(&["approve", &id, "--say", SAY]);
+    assert_eq!(ran.status, 0, "{ran:?}");
+    id
+}
+
+fn ok(ran: &Ran) {
+    assert_eq!(ran.status, 0, "{ran:?}");
+}
+
+/// The last commit's message and the paths it changed.
+fn last_commit(fx: &Fx, back: usize) -> (String, Vec<String>) {
+    let at = format!("HEAD~{back}");
+    let message = fx.git(&["log", "-1", "--format=%s", &at]);
+    let names = fx.git(&["show", "--name-only", "--format=", &at]);
+    (message, names.lines().map(str::to_owned).collect())
+}
+
+const SKILL: &str = "---\nname: house-style\ndescription: How this project writes.\n---\n\n# House style\n";
+const MCP: &str = "[globals.playwright]\nkind = \"mcp\"\nsource = \"npm:@playwright/mcp\"\nversion = \"0.0.41\"\ntools = [\"claude\", \"codex\"]\ncommand = [\"npx\", \"@playwright/mcp@0.0.41\"]\nneeds = [\"node\"]\n";
+const HOOK: &str = "[globals.format]\nkind = \"hook\"\nsource = \"this repository\"\nversion = \"1\"\ntools = [\"claude\"]\nevent = \"PostToolUse\"\nmatcher = \"Edit\"\ncommand = [\"cargo\", \"fmt\"]\n";
+
+#[test]
+fn formula_1g_2_a_skill_is_proposed_approved_and_pinned() {
+    let fx = Fx::new("globals-skill", "published");
+    let files = [("SKILL.md", SKILL), ("references/terms.md", "Terms.\n")];
+    let id = approved(&fx, "skill.json", skill_edit(&fx, "house-style", Some(&files)));
+    let dir = fx.domain.join("skills/house-style");
+    assert_eq!(fs::read_to_string(dir.join("SKILL.md")).unwrap(), SKILL);
+    assert_eq!(fs::read_to_string(dir.join("references/terms.md")).unwrap(), "Terms.\n");
+    // The skill's files in a commit of their own, before the record's.
+    let (message, names) = last_commit(&fx, 1);
+    assert_eq!(message, format!("extensions: proposal {id}"));
+    let mut expected =
+        vec![".brewstillery/skills/house-style/SKILL.md", ".brewstillery/skills/house-style/references/terms.md"];
+    expected.sort();
+    assert_eq!(names, expected);
+    let incorporated = fx.events("project").pop().unwrap();
+    assert_eq!(incorporated["kind"], "proposal-incorporated");
+    assert_eq!(incorporated["payload"]["name"], "house-style");
+    assert_eq!(fx.git(&["status", "--porcelain"]), "");
+    ok(&fx.run(&["check"]));
+    // Changed by hand, it is not the version approved: check reports it, and its next proposal starts from what stands.
+    fs::write(dir.join("SKILL.md"), "Changed.\n").unwrap();
+    let ran = fx.run(&["check", "--json"]);
+    assert!(ran.status != 0 && ran.stdout.contains("SKILL_CHANGED"), "{ran:?}");
+    fx.git(&["checkout", "--", "."]);
+    ok(&fx.run(&["check"]));
+    // A new version without a file: the file leaves the folder and the commit.
+    approved(&fx, "skill-2.json", skill_edit(&fx, "house-style", Some(&[("SKILL.md", SKILL)])));
+    assert!(!dir.join("references").exists());
+    let (_, names) = last_commit(&fx, 1);
+    assert_eq!(names, [".brewstillery/skills/house-style/references/terms.md"]);
+    ok(&fx.run(&["check"]));
+    // Removed: its folder is gone, and check finds nothing approved missing.
+    approved(&fx, "skill-3.json", skill_edit(&fx, "house-style", None));
+    assert!(!dir.exists());
+    assert_eq!(fx.git(&["status", "--porcelain"]), "");
+    ok(&fx.run(&["check"]));
+    // A skill no maestro approved is reported.
+    fs::create_dir_all(fx.domain.join("skills/stray")).unwrap();
+    fs::write(fx.domain.join("skills/stray/SKILL.md"), SKILL).unwrap();
+    let ran = fx.run(&["check", "--json"]);
+    assert!(ran.status != 0 && ran.stdout.contains("SKILL_CHANGED"), "{ran:?}");
+}
+
+#[test]
+fn formula_1g_2_a_declaration_is_approved_and_adopted_by_the_same_move() {
+    let fx = Fx::new("globals-declaration", "published");
+    let before = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+    let id = approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(MCP)));
+    let text = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+    assert_eq!(text, format!("{before}\n{MCP}"));
+    // One event, the person's adoption, naming its proposal and the widening it makes.
+    let adopted = fx.events("project").pop().unwrap();
+    assert_eq!(adopted["kind"], "policy-adopted");
+    assert_eq!(adopted["payload"]["proposal"], id.as_str());
+    assert_eq!(adopted["payload"]["digest"], sha256_hex(text.as_bytes()).as_str());
+    assert_eq!(adopted["payload"]["widened"], json!(["globals.playwright"]));
+    assert!(adopted["payload"]["heads"].as_object().is_some_and(|h| !h.is_empty()));
+    let (message, names) = last_commit(&fx, 1);
+    assert_eq!(
+        (message.as_str(), names.as_slice()),
+        (format!("extensions: proposal {id}").as_str(), &[".brewstillery/settings.toml".to_owned()][..])
+    );
+    let ran = fx.run(&["config", "globals.playwright.version", "--json"]);
+    assert!(ran.status == 0 && ran.stdout.contains("0.0.41"), "{ran:?}");
+    ok(&fx.run(&["check"]));
+    // A hook beside it, then a new version of the server: its table is replaced, the hook's kept.
+    approved(&fx, "hook.json", declaration_edit(&fx, "format", Some(HOOK)));
+    let newer = MCP.replace("0.0.41", "0.0.42");
+    approved(&fx, "mcp-2.json", declaration_edit(&fx, "playwright", Some(&newer)));
+    let text = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+    assert!(text.contains(HOOK) && text.contains(&newer) && !text.contains("0.0.41"), "{text}");
+    assert!(text.starts_with(&before), "{text}");
+    ok(&fx.run(&["check"]));
+    // Removed: the table leaves the file, the rest as it was.
+    approved(&fx, "hook-2.json", declaration_edit(&fx, "format", None));
+    let text = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+    assert!(!text.contains("globals.format") && text.contains(&newer), "{text}");
+    ok(&fx.run(&["check"]));
+}
+
+#[test]
+fn formula_1g_2_the_answer_shows_an_extension_with_its_assessment() {
+    let fx = Fx::new("globals-answer", "published");
+    ok(&fx.run(&["propose", &chat(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(MCP)))]));
+    let files = [("SKILL.md", SKILL)];
+    let ran = fx.run(&["propose", &chat(&fx, "skill.json", skill_edit(&fx, "house-style", Some(&files))), "--json"]);
+    let id = ran.doc()["id"].as_str().unwrap().to_owned();
+    fs::write(fx.domain.join("xel/fermento.md"), fermento("\n")).unwrap();
+    let answer = fx.root.parent().unwrap().join("answer.json");
+    let doc = json!({"agent": serde_json::from_str::<Value>(AGENT).unwrap(), "ideas": []});
+    fs::write(&answer, serde_json::to_vec(&doc).unwrap()).unwrap();
+    ok(&fx.run(&["sweep", "xel", "--answer", answer.to_str().unwrap()]));
+    let zone = fs::read_to_string(fx.domain.join("xel/fermento.md")).unwrap();
+    for needed in [
+        "las extensiones globales del proyecto",
+        "La declaración de playwright, en el archivo del proyecto:",
+        "La skill house-style, en .brewstillery/skills/house-style/, con estos archivos: SKILL.md.",
+        "Permisos: Reads the repository; runs no command.",
+        "Procedencia: Written for this project, MIT-0.",
+        "Versión: 1.0.0",
+        "Efectos: The agents read it before a review.",
+        &format!("fabrewk approve {id}"),
+    ] {
+        assert!(zone.contains(needed), "{needed}: {zone}");
+    }
+    // Once the policy moves, the declaration drafted on the one before is out of date.
+    approved(&fx, "hook.json", declaration_edit(&fx, "format", Some(HOOK)));
+    ok(&fx.run(&["sweep", "xel", "--answer", answer.to_str().unwrap()]));
+    let zone = fs::read_to_string(fx.domain.join("xel/fermento.md")).unwrap();
+    assert!(zone.contains("la skill o la política vigente cambió"), "{zone}");
+}
+
+#[test]
+fn formula_1g_1_refusals_write_nothing() {
+    let fx = Fx::new("globals-refusals", "published");
+    let before = fx.snapshot();
+    // At the proposal: a skill without SKILL.md, a path out of its folder, two units, a declaration of another table.
+    let mut bad = skill_edit(&fx, "house-style", Some(&[("README.md", SKILL)]));
+    refused(&fx, &["propose", &chat(&fx, "a.json", bad.clone())], "ANSWER_INVALID", 1, "es");
+    bad["units"][0]["files"] = json!([{"path": "SKILL.md", "text": SKILL}, {"path": "../escape.md", "text": "x"}]);
+    refused(&fx, &["propose", &chat(&fx, "b.json", bad.clone())], "ANSWER_INVALID", 1, "es");
+    bad["units"][0]["files"] = json!([{"path": "SKILL.md", "text": SKILL}]);
+    bad["units"] = json!([bad["units"][0].clone(), bad["units"][0].clone()]);
+    refused(&fx, &["propose", &chat(&fx, "c.json", bad)], "ANSWER_INVALID", 1, "es");
+    let other =
+        declaration_edit(&fx, "playwright", Some("[globals.playwright]\nkind = \"mcp\"\n[project]\nname = \"x\"\n"));
+    refused(&fx, &["propose", &chat(&fx, "d.json", other)], "ANSWER_INVALID", 1, "es");
+    let mut unassessed = declaration_edit(&fx, "playwright", Some(MCP));
+    unassessed["units"][0].as_object_mut().unwrap().remove("assessment");
+    refused(&fx, &["propose", &chat(&fx, "e.json", unassessed)], "ANSWER_INVALID", 1, "es");
+    assert_eq!(fx.snapshot(), before);
+    // At the approval: a home's path, a token and a need that is no name; the project file stays the policy.
+    for (n, table) in [
+        ("f", MCP.replace("npx", "/home/ana/bin/npx")),
+        ("g", MCP.replace("[\"node\"]", "[\"node\"]\nurl = \"https://x.example/?key=ghp_abcdef\"")),
+        ("h", MCP.replace("[\"node\"]", "[\"node >= 20\"]")),
+    ] {
+        let ran = fx.run(&[
+            "propose",
+            &chat(&fx, &format!("{n}.json"), declaration_edit(&fx, "playwright", Some(&table))),
+            "--json",
+        ]);
+        let id = ran.doc()["id"].as_str().unwrap().to_owned();
+        let kept = fx.snapshot();
+        let doc = refused(&fx, &["approve", &id, "--say", SAY], "SETTINGS_INVALID", 1, "es");
+        assert!(doc.to_string().contains("globals.playwright"), "{doc}");
+        assert_eq!(fx.snapshot(), kept);
+    }
+    // A project file changed since the policy in force: the declaration is stale, and nothing is adopted.
+    let ran = fx.run(&["propose", &chat(&fx, "i.json", declaration_edit(&fx, "playwright", Some(MCP))), "--json"]);
+    let id = ran.doc()["id"].as_str().unwrap().to_owned();
+    let path = fx.domain.join("settings.toml");
+    fs::write(&path, fs::read_to_string(&path).unwrap() + "\n[git]\nsignOff = true\n").unwrap();
+    let kept = fx.snapshot();
+    refused(&fx, &["approve", &id, "--say", SAY], "PROPOSAL_STALE", 1, "es");
+    assert_eq!(fx.snapshot(), kept);
+}

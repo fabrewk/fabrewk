@@ -314,8 +314,21 @@ fn formula_1e_5_the_skills_outside_the_project_are_shown_by_check_and_status_and
     let fx = published("outside-skills");
     fs::create_dir_all(fx.home.join(".claude/skills/verify-part")).unwrap();
     fs::create_dir_all(fx.home.join(".claude/skills/other")).unwrap();
-    fs::create_dir_all(fx.domain.join("skills/verify-part")).unwrap();
-    fs::write(fx.domain.join("skills/verify-part/SKILL.md"), "the method\n").unwrap();
+    // The project's own skill, approved by a maestro (formula 1g point 2).
+    let files = std::collections::BTreeMap::from([("SKILL.md".to_owned(), b"the method\n".to_vec())]);
+    let assessment = json!({"permissions": "None.", "provenance": "Here.", "version": "1", "effects": "None."});
+    let unit = json!({"kind": "skill", "name": "verify-part", "text": null, "assessment": assessment,
+                      "files": [{"path": "SKILL.md", "text": "the method\n"}]});
+    let empty = fabrewk_core::globals::digest(&Default::default());
+    let edit = json!({"target": "extensions", "base": empty, "units": [unit], "keys": [],
+                      "result": fabrewk_core::globals::digest(&files)});
+    let doc = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-opus-5-5"},
+                     "asked": {"alias": "xel", "text": "Aprueba la skill.", "lang": "es-MX"}, "edit": edit});
+    let file = fx.root.parent().unwrap().join("outside-skills.json");
+    fs::write(&file, serde_json::to_vec(&doc).unwrap()).unwrap();
+    let ran = fx.run(&["propose", file.to_str().unwrap(), "--json"]);
+    let id = ran.doc()["id"].as_str().unwrap().to_owned();
+    ok(&fx.run(&["approve", &id, "--say", "La apruebo."]));
     fx.commit("an approved skill");
     ok(&sweep(&fx, answer(&fx, &[])));
     let zone = text(&fx);

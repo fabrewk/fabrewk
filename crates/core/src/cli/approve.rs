@@ -2,7 +2,9 @@
 //! D-073; formula 1a point 2). A maestro approves a pending proposal: for the alambique or the formula its edit is
 //! applied and the file committed alone, for the rules the new rules are recorded; or approves the alambique as it
 //! stands, which records a baseline when none was (the first text approved) and otherwise a direct edit with its
-//! difference; or approves the formula as it stands, which records its digest and the one it replaces.
+//! difference; or approves the formula as it stands, which records its digest and the one it replaces. A proposal for
+//! an extension (formula 1g point 2) writes the skill's files, committed alone, or the declaration into the project
+//! file, committed alone and adopted by the same move.
 
 use super::adopt::written_lines;
 use super::write::{self, Edit, Plan};
@@ -37,7 +39,7 @@ fn proposal(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Pla
     let (base, units) = (p.payload["base"].as_str().unwrap_or_default(), &p.payload["units"]);
     let units = units.as_array().map(Vec::as_slice).unwrap_or_default();
     let held = alambique::rules(record);
-    let (mut file, mut rules) = (Vec::new(), None);
+    let (mut file, mut rules, mut ext) = (Vec::new(), None, None);
     let repo = Repo::for_domain(&cx.domain, st.mode);
     table::evaluate(m, |g| -> Result<(), Failed> {
         match (g.name, target) {
@@ -45,6 +47,8 @@ fn proposal(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Pla
             ("PROPOSAL_STALE", "rules") if base != alambique::rules_digest(&held) => {
                 return Err(stale("another proposal changed the project rules since").into());
             }
+            ("PROPOSAL_STALE", "extensions") => ext = Some(crate::globals::approval(&cx.domain, &st.policy, p)?),
+            ("UNIT_AMBIGUOUS", "extensions") => {}
             ("ALAMBIQUE_CHANGED", "alambique") => {
                 file = alambique::unchanged(&cx.domain, repo.as_ref(), base, true, &ALAMBIQUE)?;
             }
@@ -67,9 +71,15 @@ fn proposal(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Pla
         }
         Ok(())
     })?;
-    let digest = rules.as_ref().map_or_else(|| sha256_hex(&file), alambique::rules_digest);
+    let digest = match &ext {
+        Some(a) => a.result(),
+        None => rules.as_ref().map_or_else(|| sha256_hex(&file), alambique::rules_digest),
+    };
     if p.payload["result"] != digest.as_str() {
         return Err(stale("the drafted text does not give the result it predicted").into());
+    }
+    if let Some(a) = ext {
+        return Ok(extension(&st.policy, p, a, (actor, signer, say), digest));
     }
     let mut payload = json!({"id": p.id, "result": digest});
     let edit = match &rules {
@@ -82,6 +92,7 @@ fn proposal(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Pla
             before: base.to_owned(),
             bytes: Some(file),
             message: format!("{target}: proposal {}\n", p.id),
+            skill: None,
         }),
     };
     let draft = Draft {
@@ -100,6 +111,51 @@ fn proposal(cx: &Cx, id: &str, options: &Options, record: &Replay) -> Result<Pla
     let events = vec![(target.to_owned(), draft)];
     let out = Approved { case, id: p.id.clone(), digest };
     Ok(Plan { events, signer: Some(signer), sealed: false, view: None, alambique: edit, then: None, out })
+}
+
+/// An extension's approval (formula 1g point 2), the guards passed: a skill's incorporation in the stream `project`,
+/// its files written and committed alone; or a declaration's, an adoption of the new project file that names the
+/// proposal and its widenings, sealed as `adopt`'s, the file written and committed alone.
+fn extension(
+    policy: &crate::settings::Policy,
+    p: &fermento::Proposal,
+    a: crate::globals::Approval,
+    (actor, signer, say): (Value, crate::identity::GitSigner, Option<crate::record::Say>),
+    digest: String,
+) -> Plan<Approved> {
+    use crate::globals::{Approval, SETTINGS, SKILLS_DOC};
+    let message = format!("extensions: proposal {}\n", p.id);
+    let (kind, payload, edit, case) = match a {
+        Approval::Skill { name, files, removed } => {
+            let payload = json!({"id": p.id, "result": digest, "name": name});
+            let before = p.payload["base"].as_str().unwrap_or_default().to_owned();
+            let skill = Some((name, files, removed));
+            ("proposal-incorporated", payload, Edit { doc: &SKILLS_DOC, before, bytes: None, message, skill }, "skill")
+        }
+        Approval::Declaration { text, settings, .. } => {
+            let widened: Vec<String> = crate::settings::changes(&policy.settings, &settings)
+                .into_iter()
+                .filter(|c| c.effect == crate::settings::Effect::Widening)
+                .map(|c| c.key)
+                .collect();
+            let payload = json!({"content": text, "digest": digest, "heads": {}, "widened": widened, "proposal": p.id});
+            let (before, bytes) = (policy.digest.clone(), Some(text.into_bytes()));
+            ("policy-adopted", payload, Edit { doc: &SETTINGS, before, bytes, message, skill: None }, "declaration")
+        }
+    };
+    let draft =
+        Draft { kind: kind.into(), actor, policy: policy.digest.clone(), instance: String::new(), say, payload };
+    let out = Approved { case, id: p.id.clone(), digest };
+    let sealed = kind == "policy-adopted";
+    Plan {
+        events: vec![("project".into(), draft)],
+        signer: Some(signer),
+        sealed,
+        view: None,
+        alambique: Some(edit),
+        then: None,
+        out,
+    }
 }
 
 /// The alambique's or the formula's direct approval: the file as it stands.
@@ -136,7 +192,8 @@ fn direct(cx: &Cx, options: &Options, record: &Replay, doc: &'static Doc) -> Res
     };
     let draft =
         Draft { kind: kind.into(), actor, policy: st.policy.digest.clone(), instance: String::new(), say, payload };
-    let edit = Edit { doc, before: digest.clone(), bytes: None, message: format!("{}: {kind}\n", doc.stream) };
+    let message = format!("{}: {kind}\n", doc.stream);
+    let edit = Edit { doc, before: digest.clone(), bytes: None, message, skill: None };
     let case = match (doc.stream, &approved) {
         ("formula", _) => "formula-direct",
         (_, Some(_)) => "direct",

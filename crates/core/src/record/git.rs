@@ -634,8 +634,9 @@ pub(crate) fn record_message(digests: &[String]) -> String {
 /// failed in Git that it went on from is pushed on `notes`, each naming its evidence (D-088, D-089). The files of
 /// `staged`, an installation's, are staged in the person's index before the branch moves, each only where the index
 /// carries no staged change (equal to the base's entry, or absent where the base has none), and are not touched
-/// after; the others are brought to the commit once the branch has moved (D-097 point 7). A path of `guarded`, relative to
-/// the repository's root, is watched as the commit's files are: a branch moved to a commit that changes anything under
+/// after; the others are brought to the commit once the branch has moved (D-097 point 7). A path of `removed` (absolute, gone from
+/// disk) leaves the commit's tree and the person's index, as a file a skill's new version no longer holds (formula 1g
+/// point 2). A path of `guarded`, relative to the repository's root, is watched as the commit's files are: a branch moved to a commit that changes anything under
 /// it is a race, never the commit's parent (D-113 point 6). No maintainer's fermento is, once the branch moves, in the
 /// person's index, nor, unless the commit is `alone` (a document's, which changes it alone), in the commit's tree; its
 /// file stays on disk (formula 1e point 2).
@@ -645,21 +646,22 @@ pub(crate) fn commit_record(
     domain: &Path,
     branch: &str,
     start: Option<&str>,
-    (files, staged, guarded, alone): (&[PathBuf], &[PathBuf], &[String], bool),
+    (files, removed, staged, guarded, alone): (&[PathBuf], &[PathBuf], &[PathBuf], &[String], bool),
     message: &str,
     notes: &mut Vec<String>,
 ) -> Result<String, Error> {
     use std::os::unix::fs::PermissionsExt;
     check_git_locks(repo, branch)?;
-    let mut rel = Vec::new();
-    for f in files {
+    fn relative<'a>(repo: &Repo, f: &'a Path) -> Result<&'a str, Error> {
         let r = f.strip_prefix(&repo.root).ok().and_then(Path::to_str).filter(|r| !r.contains(['\n', '\t', '\0']));
-        rel.push(r.ok_or_else(|| refuse(Code::ToolFailed, Some(f), "a path outside the repository"))?);
+        r.ok_or_else(|| refuse(Code::ToolFailed, Some(f), "a path outside the repository"))
     }
+    let rel = files.iter().map(|f| relative(repo, f)).collect::<Result<Vec<_>, _>>()?;
+    let gone = removed.iter().map(|f| relative(repo, f)).collect::<Result<Vec<_>, _>>()?;
     let mut args = os(&["hash-object", "-w", "--no-filters", "--"]);
     args.extend(rel.iter().map(OsStr::new));
-    let blobs = line(git(repo, &args, b"", None)?);
-    if blobs.split('\n').count() != rel.len() {
+    let blobs = if rel.is_empty() { String::new() } else { line(git(repo, &args, b"", None)?) };
+    if !rel.is_empty() && blobs.split('\n').count() != rel.len() {
         return Err(refuse(Code::ToolFailed, Some(&repo.root), "git hash-object gave another count"));
     }
     // A file the person made executable stays so (an entry file's, REQ-DOM-6).
@@ -672,13 +674,18 @@ pub(crate) fn commit_record(
             own += &entry;
         }
     }
+    // Mode 0, with an identifier of the repository's length as the start commit's, takes an entry out of an index.
+    for path in &gone {
+        let entry = format!("0 {}\t{path}\0", "0".repeat(start.map_or(40, str::len)));
+        (entries, own) = (entries + &entry, own + &entry);
+    }
     stage_unchanged(repo, start, &entries, staged.iter().filter_map(|f| f.strip_prefix(&repo.root).ok()))?;
     // Mode 0 takes an entry out of an index (`update-index --index-info`), with an identifier of the repository's length.
     let tmp = domain.join("local/tmp");
     std::fs::create_dir_all(&tmp).map_err(io_at(&tmp))?;
     let index = tmp.join("record-index");
     let mut earlier = Vec::new();
-    let watched: Vec<&str> = rel.iter().copied().chain(guarded.iter().map(String::as_str)).collect();
+    let watched: Vec<&str> = rel.iter().chain(&gone).copied().chain(guarded.iter().map(String::as_str)).collect();
     let result = attempt(repo, branch, start, &watched, (&entries, &own, alone), message, &index, &mut earlier);
     let _ = std::fs::remove_file(&index);
     match result {

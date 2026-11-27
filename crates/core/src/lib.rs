@@ -14,6 +14,7 @@ pub mod detect;
 pub mod domain;
 pub mod fermento;
 pub mod gate;
+pub mod globals;
 pub mod identity;
 pub mod install;
 pub mod machine;

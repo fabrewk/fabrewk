@@ -305,6 +305,9 @@ fn rendered(lang: &str) -> Vec<(String, String)> {
     let params: Vec<(&str, &str)> = [
         "entries",
         "files",
+        "permissions",
+        "provenance",
+        "effects",
         "word",
         "path",
         "check",

@@ -264,11 +264,13 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
         Err(_) if !absent => found.push(("C13", refuse(CheckUnknown, Some(d), "the record does not replay"))),
         Err(_) => {}
     }
-    // C7: the alambique and the formula are the texts a maestro last approved (REQ-FER-7; formula 1a point 4).
+    // C7: the alambique and the formula are the texts a maestro last approved (REQ-FER-7; formula 1a point 4), and the
+    // skills the versions a maestro approved (formula 1g point 1).
     match record {
         Ok(r) => {
             let docs = [&alambique::ALAMBIQUE, &alambique::FORMULA];
             found.extend(docs.iter().filter_map(|doc| alambique::check(r, d, doc).err()).map(|e| ("C7", unknown(e))));
+            found.extend(crate::globals::check(r, d).into_iter().map(|e| ("C7", unknown(e))));
         }
         Err(_) if !absent => found.push(("C7", refuse(CheckUnknown, Some(d), "the record does not replay"))),
         Err(_) => {}

@@ -157,7 +157,7 @@ name = "a name for the task, which a later task of the file may give among its d
 optional = "(optional)"
 answer = "The answer file: an object with these fields"
 chat = "The file of an edit asked in the chat, instead: an object with these fields; asked holds the alias of the maintainer who asked for it, their words as given, which the record keeps with the proposal, and the words' language tag; edit is drafted as in a sweep's answer"
-answer-note = "Each idea is a passage of the maintainer's text, as it stands and once in their input, numbered or not; the ideas go in the order the integrator answers them, and the record keeps only each one's digest. withdraw withdraws pending proposals of that fermento. An edit's unit is the opening (kind opening), a section (kind section, n), a point (kind point, n and m), a rule (kind rule, n; a text of null removes it) or the formula's whole text (kind formula); target is alambique, rules or formula, a rules edit holds rule units only and a formula edit its one formula unit."
+answer-note = "Each idea is a passage of the maintainer's text, as it stands and once in their input, numbered or not; the ideas go in the order the integrator answers them, and the record keeps only each one's digest. withdraw withdraws pending proposals of that fermento. An edit's unit is the opening (kind opening), a section (kind section, n), a point (kind point, n and m), a rule (kind rule, n; a text of null removes it) or the formula's whole text (kind formula); target is alambique, rules, formula or extensions, a rules edit holds rule units only and a formula edit its one formula unit. An extensions edit holds one unit, named (name) and assessed (assessment: permissions, provenance, version, effects): a skill (kind skill, text null, files each with its path and text, SKILL.md among them; files null removes it), whose base and result are the digests of its files before and after, or a declaration (kind declaration, text the table [globals.<name>] alone; null removes it), whose base is the policy in force and result the project file it gives."
 
 [type]
 about = "The types of the fields of propose's file; {of} is the type a list or a map holds"
@@ -314,7 +314,7 @@ finding = "{check} ({severity}, {control}): {about}"
 passed = "The check passed with no error; warnings: {warnings}."
 failed = "The check found problems; errors: {errors}, warnings: {warnings}."
 C6 = "Each fermento has its Maestro heading and then its Agent heading, each once outside fenced code blocks; or, until its first sweep, the lines or the separator Fabrewk wrote before them."
-C7 = "The alambique and the formula are the texts a maestro last approved."
+C7 = "The alambique and the formula are the texts a maestro last approved, and each skill the version a maestro approved."
 C12 = "Every maintainer directory is listed in the policy, and its fermento, if it has one, is a regular file."
 C13 = "After the import, bootstrap/ contains exactly the imported files, byte for byte, with no links or empty directories."
 
@@ -591,6 +591,15 @@ about = "What each settings key means"
 "extensions.*.digest" = "The extension's digest"
 "extensions.*.network" = "Whether the extension has network"
 "extensions.*.minutes" = "The extension's time limit"
+"globals.*.kind" = "The global extension's kind"
+"globals.*.source" = "Where the global extension comes from"
+"globals.*.version" = "The version a maestro approved"
+"globals.*.tools" = "The tools that load it"
+"globals.*.needs" = "What a machine needs for it, by name only"
+"globals.*.command" = "What the tool runs"
+"globals.*.url" = "Where the tool reaches it"
+"globals.*.event" = "A hook's event"
+"globals.*.matcher" = "What a hook's event matches"
 
 # The refusal codes the core raises (section 7): what each means, its reason and its next step.
 
@@ -972,6 +981,11 @@ about = "A person's move an agent carries that the SSH agent did not sign (formu
 reason = "The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed."
 next = "Have the SSH agent hold that key with a confirmation on each use, which ssh-add -c gives, and confirm in the window it opens; nothing was written."
 
+[code.SKILL_CHANGED]
+about = "A skill of the project that is not the version a maestro approved (formula 1g point 1)"
+reason = "A folder of .brewstillery/skills/ holds a skill no maestro approved, differs from the version approved, or is gone, or holds something that is not a plain file."
+next = "Put the approved version back, or propose the skill as it should be so that a maestro approves it; no one edits a skill by hand."
+
 [code.TOOL_FAILED]
 about = "An external tool failed"
 reason = "An external tool failed; what it printed is kept as evidence, never shown here."
@@ -1066,6 +1080,8 @@ rules = "Approved the proposal {id}: the project rules are now {digest}. RULES.m
 direct = "Approved the alambique's direct edit: it is now {digest}."
 baseline = "Recorded the alambique's baseline: {digest}."
 formula = "Approved the proposal {id}: the formula is now {digest}."
+skill = "Approved the proposal {id}: the skill is now pinned at {digest}, committed alone."
+declaration = "Approved the proposal {id}: the project file, with its declaration, is the policy in force, {digest}, committed alone."
 formula-direct = "Approved the formula as it stands: it is now {digest}."
 
 [fermento]
@@ -1092,6 +1108,13 @@ skill-names = "{tool}: {names}"
 skill-none = "{tool}: none"
 skill-unknown = "{tool}: unknown, a folder could not be listed"
 skill-shadow = "{tool} loads a skill named {name}, which is also an approved skill of this project."
+assessment = """Permissions: {permissions}
+
+Provenance: {provenance}
+
+Version: {version}
+
+Effects: {effects}"""
 
 [fermento.proposal]
 about = "A proposal's title in the answer, by its state"
@@ -1103,18 +1126,21 @@ about = "What approving a proposal does, by what it edits"
 alambique = "Approving it puts this text in the alambique in place of what it replaces, and records the maestro's decision with their words and signature."
 rules = "Approving it changes the project's rules as shown, regenerates RULES.md, and records the maestro's decision with their words and signature."
 formula = "Approving it makes this text the formula the agents follow, which authorizes the work inside its bounds, and records the maestro's decision with their words and signature."
+extensions = "Approving it makes this extension the project's, pinned to this version: it writes the skill into .brewstillery/skills/, or the declaration into the project file, which it adopts, each committed alone, and records the maestro's decision with their words and signature."
 
 [fermento.moved]
 about = "Why a proposal whose target changed since it was drafted can no longer be approved, by what it edits"
 alambique = "It can no longer be approved: the alambique changed since it was drafted. A maestro discards it with this command, which asks for their words; a later sweep can draft it again on the alambique as it stands."
 rules = "It can no longer be approved: the project's rules changed since it was drafted. A maestro discards it with this command, which asks for their words; a later sweep can draft it again on the rules as they stand."
 formula = "It can no longer be approved: the formula changed since it was drafted. A maestro discards it with this command, which asks for their words; a later sweep can draft it again on the formula as it stands."
+extensions = "It can no longer be approved: the skill or the policy in force changed since it was drafted. A maestro discards it with this command, which asks for their words; a later sweep can draft it again as they stand."
 
 [fermento.target]
 about = "What a proposal edits"
 alambique = "the alambique"
 rules = "the project's rules"
 formula = "the formula"
+extensions = "the project's global extensions"
 
 [fermento.unit]
 about = "Which unit of the alambique, or which rule, a drafted text replaces"
@@ -1124,6 +1150,10 @@ point = "Point {n}.{m}, replaced whole:"
 rule = "Rule R{n}, with this text:"
 rule-removed = "Rule R{n} is removed."
 formula = "The formula, its whole text:"
+skill = "The skill {name}, in .brewstillery/skills/{name}/, with these files: {files}."
+skill-removed = "The skill {name} is removed from .brewstillery/skills/."
+declaration = "The declaration of {name}, in the project file:"
+declaration-removed = "The declaration of {name} is removed from the project file."
 
 [code.ANSWER_INVALID]
 about = "A sweep's answer file that does not have its shape, or would break the fermento's parts (REQ-FER-3)"

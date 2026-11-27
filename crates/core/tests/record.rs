@@ -187,7 +187,8 @@ fn pd_03_schema_1_is_pinned() {
     // Any change to an event's fields must raise `schema` (REQ-REG-9); this pin fails first. A new kind is no change of
     // fields: the formula's four (formula 1a) are schema 1's, as the bootstrap's two were (D-113). Six of a person's moves
     // are delegated by the formula (1b point 2): a person's as before, or an agent's, whose payload gains `formula`. The
-    // maestro's audit of a cut is a kind of its own (formula 1d point 4).
+    // maestro's audit of a cut is a kind of its own (formula 1d point 4). A skill's approval is incorporated in the
+    // stream `project` (formula 1g point 2).
     assert_eq!(
         FIELDS,
         ["actor", "at", "fabrewk", "instance", "kind", "payload", "policy", "prev", "schema", "seq", "stream"]
@@ -196,7 +197,7 @@ fn pd_03_schema_1_is_pinned() {
     assert_eq!(
         pinned.join("\n"),
         "assessed Project Person\npublication-decided Project Person\npolicy-adopted Project Person\n\
-         installed Project Fabrewk\nalambique-baseline Alambique Person\nproposal-incorporated Alambique Person\n\
+         proposal-incorporated Project Person\ninstalled Project Fabrewk\nalambique-baseline Alambique Person\nproposal-incorporated Alambique Person\n\
          proposal-incorporated Rules Person\ndirect-edit-approved Alambique Person\n\
          formula-imported Formula Fabrewk\nformula-approved Formula Person\nproposal-incorporated Formula Person\n\
          cut-recorded Formula Fabrewk\ncut-audited Formula Person\nsweep-recorded Fermento Agent\n\

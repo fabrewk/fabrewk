@@ -96,7 +96,7 @@ Compact form (--compact), each line's tag and fields; a field written as a dot i
 | C4 | The record is present and has not rolled back: effective where Git's history is walked, cooperative on one machine. | `RECORD_ABSENT`, `RECORD_ROLLBACK`, `MARK_INVALID` | effective |
 | C5 | STATUS.md and RULES.md are what a fresh generation from the record gives. | `VIEW_STALE` | effective |
 | C6 | Each fermento has its Maestro heading and then its Agent heading, each once outside fenced code blocks; or, until its first sweep, the lines or the separator Fabrewk wrote before them. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | effective |
-| C7 | The alambique and the formula are the texts a maestro last approved. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | effective |
+| C7 | The alambique and the formula are the texts a maestro last approved, and each skill the version a maestro approved. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | effective |
 | C8 | The domain's entries, the aliases, its ignore file, and the product's ignore rule. | `DOMAIN_UNKNOWN_ENTRY`, `ALIAS_INVALID`, `GITIGNORE_CHANGED`, `DOMAIN_NOT_IGNORED` | effective |
 | C9 | No file looks like a credential: a heuristic. | `CREDENTIAL_SUSPECTED` | cooperative |
 | C10 | The record's files are committed where the publication mode commits them. | `RECORD_UNCOMMITTED` | effective |
@@ -369,6 +369,13 @@ The file of an edit asked in the chat, instead: an object with these fields; ask
       kind: text
       n (optional): a whole number, 1 or more
       m (optional): a whole number, 1 or more
+      name (optional): text
+      files (optional): a list, each item an object with these fields, or null
+      assessment (optional): an object with these fields
+        permissions: text
+        provenance: text
+        version: text
+        effects: text
       text: text, or null
     keys: a list, each item an object with these fields
       point: text
@@ -683,6 +690,13 @@ The answer file: an object with these fields
         kind: text
         n (optional): a whole number, 1 or more
         m (optional): a whole number, 1 or more
+        name (optional): text
+        files (optional): a list, each item an object with these fields, or null
+        assessment (optional): an object with these fields
+          permissions: text
+          provenance: text
+          version: text
+          effects: text
         text: text, or null
       keys: a list, each item an object with these fields
         point: text
@@ -690,7 +704,7 @@ The answer file: an object with these fields
       result: hexadecimal digits
   withdraw (optional): a list, each item a proposal's identifier (p-…)
 
-Each idea is a passage of the maintainer's text, as it stands and once in their input, numbered or not; the ideas go in the order the integrator answers them, and the record keeps only each one's digest. withdraw withdraws pending proposals of that fermento. An edit's unit is the opening (kind opening), a section (kind section, n), a point (kind point, n and m), a rule (kind rule, n; a text of null removes it) or the formula's whole text (kind formula); target is alambique, rules or formula, a rules edit holds rule units only and a formula edit its one formula unit.```
+Each idea is a passage of the maintainer's text, as it stands and once in their input, numbered or not; the ideas go in the order the integrator answers them, and the record keeps only each one's digest. withdraw withdraws pending proposals of that fermento. An edit's unit is the opening (kind opening), a section (kind section, n), a point (kind point, n and m), a rule (kind rule, n; a text of null removes it) or the formula's whole text (kind formula); target is alambique, rules, formula or extensions, a rules edit holds rule units only and a formula edit its one formula unit. An extensions edit holds one unit, named (name) and assessed (assessment: permissions, provenance, version, effects): a skill (kind skill, text null, files each with its path and text, SKILL.md among them; files null removes it), whose base and result are the digests of its files before and after, or a declaration (kind declaration, text the table [globals.<name>] alone; null removes it), whose base is the policy in force and result the project file it gives.```
 
 Refusals
 

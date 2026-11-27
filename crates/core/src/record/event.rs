@@ -42,6 +42,8 @@ pub const KINDS: &[(&str, StreamKind, Class)] = &[
     ("assessed", Project, Person),
     ("publication-decided", Project, Person),
     ("policy-adopted", Project, Person),
+    // A skill's approval (formula 1g point 2); a declaration's is the adoption that names its proposal.
+    ("proposal-incorporated", Project, Person),
     ("installed", Project, Fabrewk),
     ("alambique-baseline", Alambique, Person),
     ("proposal-incorporated", Alambique, Person),
@@ -325,7 +327,9 @@ fn installation_payload(kind: &str, p: &Value) -> Result<(), (Code, &'static str
 /// SHA-256), `heads` (the seal: every other stream's head at the adoption, `{"digest","seq"}` by stream) and `widened`
 /// (the widenings named, each a key path).
 fn policy_payload(p: &Value) -> Result<(), (Code, &'static str)> {
-    let o = p.as_object().filter(|o| o.len() == 4);
+    // An adoption that approves a declaration names its proposal besides (formula 1g point 2).
+    let named = p.get("proposal").map(|id| id.as_str().is_some_and(|id| is_id(id, 'p')));
+    let o = p.as_object().filter(|o| o.len() == 4 + usize::from(named.is_some()) && named != Some(false));
     let field = |f: &str| o.and_then(|o| o.get(f));
     let (Some(content), Some(digest), Some(heads), Some(widened)) = (
         field("content").and_then(Value::as_str),

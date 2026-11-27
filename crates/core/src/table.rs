@@ -146,7 +146,10 @@ pub fn validate(record: &Replay) -> Result<(), Vec<Error>> {
     errors.extend(project(record));
     errors.extend(crate::bootstrap::validate(record));
     match crate::fermento::proposals(record) {
-        Ok(all) => errors.extend(crate::alambique::validate(record, &all)),
+        Ok(all) => {
+            errors.extend(crate::alambique::validate(record, &all));
+            errors.extend(crate::globals::validate(record, &all));
+        }
         Err(e) => errors.extend(e),
     }
     if errors.is_empty() { Ok(()) } else { Err(errors) }

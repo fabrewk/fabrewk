@@ -301,6 +301,11 @@ impl Cx<'_> {
             return self.err(code, path, line, "not allowed in this file");
         }
         match convert(v).and_then(|value| admit(key.ty, &value).map(|()| value)) {
+            // A global extension holds no credential or machine's data, and names what a machine needs (formula 1g
+            // point 1).
+            Ok(value) if path.starts_with("globals.") && !portable(path, &value) => {
+                self.err(Code::SettingsInvalid, path, line, "a machine's data, a credential, or a need that is no name")
+            }
             Ok(value) => {
                 self.out.values.insert(path.to_owned(), Entry { value, line });
             }
@@ -335,6 +340,25 @@ impl Cx<'_> {
             }
         }
     }
+}
+
+/// Whether a global extension's value is the same on every machine: no path of a home or a user, nothing shaped as a
+/// key or a token, and each need a plain name (formula 1g point 1). A suspicion, never a proof that none is there.
+fn portable(path: &str, value: &Val) -> bool {
+    const HOMES: [&str; 5] = ["/home/", "/Users/", "/root/", "C:\\", "-----BEGIN"];
+    const TOKENS: [&str; 8] = ["ghp_", "gho_", "github_pat_", "glpat-", "sk-", "xox", "AKIA", "AIza"];
+    let texts = match value {
+        Val::Str(s) => vec![s.as_str()],
+        Val::List(l) => l.iter().map(String::as_str).collect(),
+        _ => vec![],
+    };
+    let name = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-@".contains(&b));
+    texts.iter().all(|t| {
+        let mut words = t.split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-' && c != '~');
+        !HOMES.iter().any(|h| t.contains(h))
+            && !words.any(|w| w.starts_with('~') || TOKENS.iter().any(|s| w.starts_with(s)))
+            && (!path.ends_with(".needs") || name(t))
+    })
 }
 
 /// A TOML value as a [`Val`]; anything else (a float, a date, a table, a list of non-strings) is refused.
@@ -492,6 +516,10 @@ mod tests {
         ))
         .unwrap();
         let section = &spec[spec.find("## 8. Settings keys").unwrap()..spec.find("## 9. What phase 5").unwrap()];
+        // The specification is read-only since the bootstrap closed (R4): a key a subphase of the formula adds is
+        // described in the manual's settings instead (formula 1g point 1).
+        let manual = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/en/working.md")).unwrap();
+        let section = format!("{section}{manual}");
         let mut seen = std::collections::BTreeSet::new();
         for key in KEYS {
             assert!(seen.insert(key.path), "{} declared twice", key.path);
@@ -841,7 +869,7 @@ mod tests {
         AAAAC3NzaC1lZDI1NTE5AAAAIByTOVQl/Cf6KVagH6iburcFw5dfZyrrEe+CbRpOAb6Y ana\"\n[profiles.p]\nkind = \"build\"\n\
         tool = \"t\"\nmodel = \"m\"\neffort = \"high\"\n[tools.t]\nadapter = \"codex\"\nproviders = [\"o\"]\n[checks.c]\n\
         command = [\"true\"]\n[models.m]\nprovider = \"o\"\nid = \"m1\"\nefforts = [\"high\"]\n[providers.o]\n\
-        [extensions.e]\n";
+        [extensions.e]\n[globals.g]\nkind = \"mcp\"\nsource = \"s\"\nversion = \"1\"\ntools = [\"t\"]\n";
 
     /// [`BASE`] with `path` set to `value`, in its table, replacing the line the base holds.
     fn with(path: &str, value: &str) -> String {
@@ -874,6 +902,7 @@ mod tests {
                 Some("checks") => "c",
                 Some("models") => "m",
                 Some("providers") => "o",
+                Some("globals") => "g",
                 _ => "e",
             };
             let path = key.path.replace('*', name);
