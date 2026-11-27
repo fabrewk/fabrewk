@@ -699,7 +699,8 @@ fn assessed(asked: &Asked) -> Result<(Value, String), Error> {
             // The private key beside it counts only if it is there, as Git's signer needs it; never opened (F1F-18).
             None => {
                 !named.is_empty()
-                    && (same(root.join(&named)) || (root.join(&named).is_file() && same(root.join(&public))))
+                    && ((same(root.join(&named)) && pub_named(&root.join(&named)))
+                        || (root.join(&named).is_file() && same(root.join(&public))))
             }
         };
         signs = ssh && held;
@@ -963,6 +964,12 @@ fn render(lang: &str, plan: &Value, digest: &str, apply: &[Value]) -> String {
         out += &shell_line(lang, c, "");
     }
     out
+}
+
+/// Whether Git's signer reads the file at `path` as a public key: its name, or its link's target's, ends in `.pub`;
+/// otherwise it reads it as the private key and looks for the public one beside it (F1F-29). Nothing is opened.
+fn pub_named(path: &Path) -> bool {
+    path.canonicalize().is_ok_and(|p| p.extension().is_some_and(|e| e == "pub"))
 }
 
 /// Whether a command pastes as it is: no value holds a character a terminal does not show as it is (F1F-1, F1F-11).

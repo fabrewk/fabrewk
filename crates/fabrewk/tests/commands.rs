@@ -452,6 +452,9 @@ fn formula_1f_3_help_says_what_each_person_s_move_does_and_what_its_words_are_fo
         // What `run`'s words do when it finishes an accepted task's integration (F1F-21, F1F-27).
         let run = cli::say(lang, "command.run.words", &[]);
         assert!(run.contains("D-087") && !run.contains("o terminas") && !run.contains("or finish"), "{lang}: {run}");
+        let only =
+            if lang == "en" { "keeps only Fabrewk's events of it" } else { "guarda solo los eventos de Fabrewk" };
+        assert!(run.contains(only), "{lang}: {run}");
         // A command that takes no words says nothing of them.
         let status = COMMANDS.iter().find(|c| c.name == "status").unwrap();
         assert!(!cli::help(lang, Some(status)).contains(&format!("{}:", cli::say(lang, "help.words", &[]))));
@@ -557,6 +560,10 @@ fn formula_1f_5_a_proposal_from_the_chat_is_recorded_and_approved_with_no_fermen
     let fx = Fx::new_with("commands-chat-contributor", "published", &helper);
     let file = chat(&fx, "helper.json", "helper", "Agrega una regla.", rules_edit(&fx, 1, "One."));
     refused(&fx, &["propose", &file], "ROLE_FORBIDDEN", 1, "es");
+    // Its next step names the contributor's own route, their fermento (F1F-26, F1F-31).
+    for lang in ["en", "es"] {
+        assert!(cli::say(lang, "code.ROLE_FORBIDDEN.next", &[]).contains("fermento"), "{lang}");
+    }
 }
 
 #[test]
@@ -707,6 +714,13 @@ fn f1f_17_to_19_git_s_commands_to_sign_are_the_ones_that_take_effect() {
         fx2.program("sh", &["-c", c]);
     }
     assert!(!fx2.run(&args).doc()["apply"].as_array().unwrap().is_empty());
+    // A public key whose name does not end in `.pub` is one Git's signer reads as private: no apply (F1F-29).
+    let fx3 = product("commands-sign-suffix");
+    let plain = fx3.root.parent().unwrap().join("ana-key");
+    fs::copy(fx3.keys.join("ana.pub"), &plain).unwrap();
+    fx3.git(&["config", "user.signingkey", plain.to_str().unwrap()]);
+    let args = ["assess", "--alias", "ana", "--key", plain.to_str().unwrap(), "--publication", "published", "--json"];
+    assert_eq!(fx3.run(&args).doc()["apply"], json!([]));
     // A key that is not there gives no command, and the plan does not say to run any.
     let human = fx.run(&["assess", "--alias", "ana", "--key", "nowhere.pub", "--publication", "published"]).stdout;
     assert!(!human.contains(&cli::say("en", "assess.cannot-sign", &[])), "{human}");

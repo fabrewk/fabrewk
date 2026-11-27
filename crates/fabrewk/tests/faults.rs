@@ -589,8 +589,20 @@ fn an_alambique_commit_made_in_an_own_repository_names_that_repository_in_the_fi
     let fix = format!("run git -C {domain} add ALAMBIQUE.md;");
     assert!(detail.contains(&fix), "{detail}");
     fs::remove_file(fx.domain.join(".git/index.lock")).unwrap();
-    // The command as printed, run from the product's root, brings that index to the commit.
-    fx.git(&["-C", &domain, "add", "ALAMBIQUE.md"]);
+    // The command as printed, run from the product's root, brings that index to the commit, read alike by fish and dash
+    // (formula 1f point 1; F1F-10).
+    let command = fix.trim_start_matches("run ").trim_end_matches(';');
+    let words = |shell: &str, flag: &str| {
+        let script = match shell {
+            "fish" => format!("function git; for a in $argv; printf '%s\\0' $a; end; end; {command}"),
+            _ => format!("git() {{ for a; do printf '%s\\0' \"$a\"; done; }}; {command}"),
+        };
+        let out = Command::new(shell).args([flag, "-c", &script]).output().unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    assert_eq!(words("fish", "--no-config"), words("dash", "-e"));
+    assert_eq!(words("dash", "-e"), format!("-C\0{domain}\0add\0ALAMBIQUE.md\0"));
+    fx.program("sh", &["-c", command]);
     assert_eq!(inner(&["diff", "--cached", "--name-only"]), "");
 }
 
@@ -2095,6 +2107,11 @@ fn f1e_17_a_fermento_staged_again_while_the_record_commit_runs_is_kept() {
     empty_answer(&fx);
     let steps = fx.root.parent().unwrap().join("steps");
     fs::create_dir(&steps).unwrap();
+    // A name in the index that is not UTF-8 hides none of the others (F1E-17, as the fifth pass found it).
+    use std::os::unix::ffi::OsStrExt;
+    fs::write(fx.root.join(std::ffi::OsStr::from_bytes(b"odd-\xff")), b"x\n").unwrap();
+    fx.git(&["add", "-A", "--", "."]);
+    fx.git(&["reset", "-q", "--", rel]);
     let child = paused(&fx, &["sweep", "xel", "--answer", "answer.json"], "index-untracked", &steps);
     fs::write(fx.domain.join("xel/fermento.md"), lines_fermento("STAGED AGAIN\n")).unwrap();
     fx.git(&["add", "-f", rel]);

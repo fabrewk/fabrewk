@@ -756,8 +756,10 @@ fn attempt(
         // A branch that did not move leaves the person's index as it was: a refusal changes nothing (F1E-17). Its bytes
         // are put back, under Git's own lock, when nothing wrote it since; else its entries at a path it holds no other.
         if !moved.status.success() && !held.is_empty() && !saved.is_some_and(|s| swap_index(&person, untracked, &s)) {
-            let now = String::from_utf8(git(repo, &os(&["ls-files", "-z"]), b"", None)?).unwrap_or_default();
-            let gone = |e: &&str| e.split_once('\t').is_some_and(|(_, p)| !now.split('\0').any(|n| n == p));
+            // Its names as Git gives them, bytes, so that one that is not UTF-8 hides no other.
+            let now = git(repo, &os(&["ls-files", "-z"]), b"", None)?;
+            let gone =
+                |e: &&str| e.split_once('\t').is_some_and(|(_, p)| !now.split(|b| *b == 0).any(|n| n == p.as_bytes()));
             let back: String = held.split('\0').filter(gone).map(|e| format!("{e}\0")).collect();
             let put = git(repo, &os(&["update-index", "-z", "--index-info"]), back.as_bytes(), None);
             earlier.extend(put.err().map(|e| e.detail()));
