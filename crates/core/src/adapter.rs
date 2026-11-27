@@ -100,6 +100,55 @@ pub struct Adapter {
     pub project_skills: &'static str,
     /// The files with which the tool loads the MCP servers and hooks the project declares for it (formula 1g point 3).
     pub loads: fn(&[Global]) -> Loads,
+    /// The extensions the tool loads from its user's files under `home` for the repository at `root`, besides the
+    /// skills of `program.skills`; `None` when one of those files cannot be read (formula 1g point 4). Names only.
+    pub own: fn(&Path, &Path) -> Option<Vec<Own>>,
+}
+
+/// An extension of the machine, not the project's (formula 1g point 4): its kind (`mcp`, `hook`, `plugin`, `agent` or
+/// `setting`), its name, and the catalogue's key `own.<why>` when it contradicts the project's rules.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Own {
+    pub kind: &'static str,
+    pub name: String,
+    pub contradicts: Option<&'static str>,
+}
+
+/// The text of `home/rel`, empty when there is no such file; `None` when it cannot be read.
+pub fn user_file(home: &Path, rel: &str) -> Option<String> {
+    match std::fs::read_to_string(home.join(rel)) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(String::new()),
+        other => other.ok(),
+    }
+}
+
+/// The names of the tables (or arrays of tables) under the table at `path` of a TOML text, and its string at `path`.
+pub fn toml_at(text: &str, path: &[&str]) -> (Vec<String>, Option<String>) {
+    use toml::de::{DeTable, DeValue};
+    let Ok(doc) = DeTable::parse(text) else { return (Vec::new(), None) };
+    let mut at = DeValue::Table(doc.into_inner());
+    for key in path {
+        let next = match &at {
+            DeValue::Table(t) => t.iter().find(|(k, _)| k.get_ref() == key).map(|(_, v)| v.get_ref().clone()),
+            _ => None,
+        };
+        let Some(next) = next else { return (Vec::new(), None) };
+        at = next;
+    }
+    let tabular = |v: &DeValue| matches!(v, DeValue::Table(_) | DeValue::Array(_));
+    match at {
+        DeValue::Table(t) => {
+            (t.iter().filter(|(_, v)| tabular(v.get_ref())).map(|(k, _)| k.get_ref().to_string()).collect(), None)
+        }
+        DeValue::String(s) => (Vec::new(), Some(s.to_string())),
+        _ => (Vec::new(), None),
+    }
+}
+
+/// The names of the files of `dir` ending in `.ext`, without it.
+pub fn stems(dir: &Path, ext: &str) -> Vec<String> {
+    let names = std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok());
+    names.filter_map(|n| n.strip_suffix(&format!(".{ext}")).map(str::to_owned)).collect()
 }
 
 /// A global extension the policy in force declares for a tool, an MCP server or a hook, whole (formula 1g point 3).

@@ -4,7 +4,7 @@
 //! no network for those commands, and the permissions of its role; its stream is read by one grammar, which the audit
 //! of a reviewer's examinations shares.
 
-use fabrewk_core::adapter::{Adapter, Global, Launch, Loads, Report, Role, pretty, shell_line};
+use fabrewk_core::adapter::{Adapter, Global, Launch, Loads, Own, Report, Role, pretty, shell_line, stems, user_file};
 use fabrewk_core::detect::Program;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -36,7 +36,32 @@ pub const ADAPTER: Adapter = Adapter {
     read,
     project_skills: ".claude/skills",
     loads,
+    own,
 };
+
+/// What Claude Code loads from its user's files (formula 1g point 4), by name: the MCP servers of `~/.claude.json`, the
+/// user's and this repository's; the hooks and plugins of `~/.claude/settings.json`; the subagents of
+/// `~/.claude/agents/`; and, as contradicting base rule 6, a default mode that skips its permissions.
+fn own(home: &Path, root: &Path) -> Option<Vec<Own>> {
+    let read = |rel: &str| {
+        user_file(home, rel)
+            .map(|t| if t.is_empty() { Some(serde_json::json!({})) } else { fabrewk_core::adapter::json(&t) })
+    };
+    let (user, settings) = (read(".claude.json")??, read(".claude/settings.json")??);
+    let keys = |v: &serde_json::Value| v.as_object().into_iter().flatten().map(|(k, _)| k.clone()).collect::<Vec<_>>();
+    let mut out = Vec::new();
+    let project = &user["projects"][root.to_str().unwrap_or_default()]["mcpServers"];
+    let named = |kind, names: Vec<String>| names.into_iter().map(move |name| Own { kind, name, contradicts: None });
+    out.extend(named("mcp", keys(&user["mcpServers"])).chain(named("mcp", keys(project))));
+    out.extend(named("hook", keys(&settings["hooks"])));
+    let enabled = settings["enabledPlugins"].as_object().into_iter().flatten().filter(|(_, on)| **on == true);
+    out.extend(named("plugin", enabled.map(|(k, _)| k.clone()).collect()));
+    out.extend(named("agent", stems(&home.join(".claude/agents"), "md")));
+    if settings["permissions"]["defaultMode"] == "bypassPermissions" {
+        out.push(Own { kind: "setting", name: "permissions.defaultMode".into(), contradicts: Some("bypass") });
+    }
+    Some(out)
+}
 
 /// The hook events Claude Code's documentation lists (`code.claude.com/docs/en/hooks`, read 2026-11-27).
 const EVENTS: &[&str] = &[

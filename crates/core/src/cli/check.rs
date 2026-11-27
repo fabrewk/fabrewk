@@ -361,10 +361,13 @@ fn render(cx: &Cx, found: Vec<(&str, Error)>, mode: Option<Publication>) -> Out 
     // point 5); a name an approved skill also bears is the agent's to tell the maestro.
     let skills = fermento::installed(&cx.modules, &cx.domain);
     text += &fermento::skills_text(cx.lang, &skills);
+    // And every other kind of extension they load from it (formula 1g point 4).
+    let machine = crate::globals::installed(cx.record.as_ref().ok(), cx.adapters, &cx.root);
+    text += &crate::globals::machine_text(cx.lang, &machine);
     text += &cx.t(if errors > 0 { "check.failed" } else { "check.passed" }, &[("errors", &e), ("warnings", &w)]);
     text.push('\n');
     let checks: Vec<Value> =
         CHECKS.iter().map(|c| json!({"check": c.id, "control": label(control_of(c, mode))})).collect();
-    let doc = json!({"schema": "fabrewk.check/2", "checks": checks, "findings": entries, "errors": errors, "warnings": warnings, "skills": skills});
+    let doc = json!({"schema": "fabrewk.check/3", "checks": checks, "findings": entries, "errors": errors, "warnings": warnings, "skills": skills, "own": machine});
     Out { doc, text, error: false, exit: if errors > 0 { FOUND } else { super::DONE } }
 }

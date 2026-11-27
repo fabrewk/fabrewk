@@ -186,6 +186,8 @@ pub(super) fn run(cx: &Cx, key: Option<&str>) -> Result<Out, Failed> {
     }
     let cannot: Vec<Value> = cannot.iter().map(|(n, t, w)| json!({"name": n, "tool": t, "why": w})).collect();
     let loads = json!({"files": files.keys().collect::<Vec<_>>(), "cannot": cannot});
+    let machine = crate::globals::installed(cx.record.as_ref().ok(), cx.adapters, &cx.root);
+    text += &format!("\n{}", crate::globals::machine_text(cx.lang, &machine));
     text += &format!("\n{}\n", cx.t("config.controls", &[]));
     let mut controls = Vec::new();
     let mode = cx.record.as_ref().ok().and_then(crate::domain::publication);
@@ -221,7 +223,7 @@ pub(super) fn run(cx: &Cx, key: Option<&str>) -> Result<Out, Failed> {
     let doc = json!({
         "schema": "fabrewk.config/4", "policy": policy.digest, "person": cx.person, "values": values,
         "pending": changes, "keys": keys, "machine": present, "tools": tools, "extensions": extensions, "controls": controls,
-        "backend": backend.map(|b| b.0), "residual": residual, "loads": loads,
+        "backend": backend.map(|b| b.0), "residual": residual, "loads": loads, "own": machine,
     });
     Ok(Out::new(doc, text))
 }

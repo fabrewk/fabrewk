@@ -103,7 +103,7 @@ pub const COMMANDS: &[Command] = &[
         flags: READING,
         moves: &[],
         refusals: &[],
-        schemas: &["fabrewk.status/5", "fabrewk.subject/4"],
+        schemas: &["fabrewk.status/6", "fabrewk.subject/4"],
     },
     Command {
         name: "config",
@@ -128,7 +128,7 @@ pub const COMMANDS: &[Command] = &[
         flags: READING,
         moves: &[],
         refusals: &[],
-        schemas: &["fabrewk.check/2"],
+        schemas: &["fabrewk.check/3"],
     },
     Command {
         name: "assess",

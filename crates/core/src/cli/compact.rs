@@ -15,7 +15,7 @@ pub type Line = (&'static str, &'static str, &'static [&'static str]);
 /// The layout of every document a reading command gives, and of the refusals and usage errors any command gives.
 pub const LAYOUTS: &[(&str, &[Line])] = &[
     (
-        "fabrewk.status/5",
+        "fabrewk.status/6",
         &[
             ("record", "", &["record", "mode"]),
             ("problem", "problems/*", &["code", "path", "detail", "run"]),
@@ -69,7 +69,7 @@ pub const LAYOUTS: &[(&str, &[Line])] = &[
     ),
     ("fabrewk.value/1", &[("value", "", &["key", "source", "from", "value"])]),
     (
-        "fabrewk.check/2",
+        "fabrewk.check/3",
         &[
             ("check", "", &["errors", "warnings"]),
             ("finding", "findings/*", &["check", "severity", "code", "path", "detail", "run"]),

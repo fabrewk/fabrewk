@@ -324,3 +324,84 @@ fn formula_1g_3_the_tools_files_are_written_from_the_record_committed_and_checke
     assert_eq!(fx.git(&["status", "--porcelain"]), "");
     ok(&fx.run(&["check"]));
 }
+
+#[test]
+fn formula_1g_4_a_machines_own_extensions_are_shown_warned_about_and_left_as_they_were() {
+    let fx = Fx::new_with("globals-machine", "published", TOOLS);
+    approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(MCP)));
+    let put = |rel: &str, text: &str| {
+        let at = fx.home.join(rel);
+        fs::create_dir_all(at.parent().unwrap()).unwrap();
+        fs::write(at, text).unwrap();
+    };
+    let root = fx.root.to_str().unwrap().to_owned();
+    let user =
+        json!({"mcpServers": {"playwright": {"command": "npx"}}, "projects": {root: {"mcpServers": {"notes": {}}}}});
+    put(".claude.json", &user.to_string());
+    put(
+        ".claude/settings.json",
+        r#"{"hooks": {"Stop": []}, "enabledPlugins": {"tidy@market": true, "off@market": false}, "permissions": {"defaultMode": "bypassPermissions"}}"#,
+    );
+    put(".claude/agents/reviewer.md", "---\nname: reviewer\n---\n");
+    put(
+        ".codex/config.toml",
+        "approval_policy = \"never\"\nsandbox_mode = \"danger-full-access\"\n\n[mcp_servers.search]\ncommand = \"s\"\n\n[agents]\nenabled = true\n\n[agents.helper]\ndescription = \"h\"\n",
+    );
+    put(".codex/hooks.json", r#"{"hooks": {"SessionStart": []}}"#);
+    let files = |dir: &std::path::Path| {
+        let mut out = Vec::new();
+        for rel in [
+            ".claude.json",
+            ".claude/settings.json",
+            ".claude/agents/reviewer.md",
+            ".codex/config.toml",
+            ".codex/hooks.json",
+        ] {
+            out.push(fs::read(dir.join(rel)).unwrap());
+        }
+        out
+    };
+    let before = files(&fx.home);
+    for command in ["check", "status", "config"] {
+        let ran = fx.run(&[command, "--json"]);
+        let machine = &ran.doc()["own"];
+        let claude = machine.as_array().unwrap().iter().find(|t| t["tool"] == "claude").unwrap();
+        let names: Vec<String> = claude["found"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| format!("{} {}", f["kind"].as_str().unwrap(), f["name"].as_str().unwrap()))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "mcp playwright",
+                "mcp notes",
+                "hook Stop",
+                "plugin tidy@market",
+                "agent reviewer",
+                "setting permissions.defaultMode"
+            ],
+            "{command}"
+        );
+        assert_eq!(claude["found"][0]["shadows"], true, "{command}");
+        assert_eq!(claude["found"][5]["contradicts"], "bypass", "{command}");
+        let codex = machine.as_array().unwrap().iter().find(|t| t["tool"] == "codex").unwrap();
+        let names: Vec<&str> = codex["found"].as_array().unwrap().iter().map(|f| f["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["search", "SessionStart", "helper", "approval_policy"], "{command}");
+        let text = fx.run(&[command]).stdout;
+        assert!(
+            text.contains(
+                "claude carga el mcp playwright, que lleva el nombre de una extensión global de este proyecto."
+            ),
+            "{text}"
+        );
+        assert!(text.contains("codex: el ajuste approval_policy de este equipo salta los permisos"), "{text}");
+    }
+    // Never touched, and a file that cannot be read makes the tool's own unknown.
+    assert_eq!(files(&fx.home), before);
+    put(".claude.json", "{not json");
+    let machine = &fx.run(&["check", "--json"]).doc()["own"];
+    let claude = machine.as_array().unwrap().iter().find(|t| t["tool"] == "claude").unwrap();
+    assert_eq!(claude["listed"], false);
+}

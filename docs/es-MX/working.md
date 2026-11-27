@@ -238,6 +238,11 @@ herramienta no puede cargar y por qué. Cada herramienta sigue pidiendo lo que p
 los servidores MCP del proyecto; Codex, confiar en el proyecto antes de leer `.codex/`, y revisar cada hook. Fabrewk no
 confirma nada de eso por nadie.
 
+Un equipo puede tener extensiones propias, que nunca viajan con el proyecto: lo que cada herramienta carga de las
+carpetas de su usuario (skills, servidores MCP, hooks, plugins, subagentes). `fabrewk check`, `status` y `config` las
+muestran por su nombre y nunca las tocan; avisan de una que lleva el nombre de una extensión global, y de un ajuste del
+equipo que salta los permisos de una herramienta, lo que un ajuste personal nunca le hace al proyecto (regla base 6).
+
 ## Extensiones
 
 Un programa llamado `fabrewk-<nombre>` corre como `fabrewk <nombre>` cuando `[extensions.<nombre>]` en la

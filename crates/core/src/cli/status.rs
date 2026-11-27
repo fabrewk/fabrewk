@@ -25,7 +25,7 @@ fn text_of<'a>(e: &'a Event, field: &str) -> &'a str {
 
 fn overview(cx: &Cx) -> Result<Out, Failed> {
     let mut doc = json!({
-        "schema": "fabrewk.status/5", "record": "absent", "problems": [], "policy": null, "mode": null, "local": null,
+        "schema": "fabrewk.status/6", "record": "absent", "problems": [], "policy": null, "mode": null, "local": null,
         "formula": null, "stages": [], "waiting": [], "next": [],
     });
     let mut text = String::new();
@@ -71,6 +71,8 @@ fn overview(cx: &Cx) -> Result<Out, Failed> {
     // What this machine's tools load from outside the project, never part of a view (formula 1e point 5).
     doc["skills"] = fermento::installed(&cx.modules, &cx.domain);
     text += &fermento::skills_text(cx.lang, &doc["skills"]);
+    doc["own"] = crate::globals::installed(cx.record.as_ref().ok(), cx.adapters, &cx.root);
+    text += &crate::globals::machine_text(cx.lang, &doc["own"]);
     text += &cx.next(&next.iter().map(String::as_str).collect::<Vec<_>>());
     doc["next"] = json!(next);
     Ok(Out::new(doc, text))

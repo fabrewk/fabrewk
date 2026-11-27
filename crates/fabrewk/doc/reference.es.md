@@ -13,21 +13,21 @@ Muestra la salud del registro, la política vigente y el estado de cada etapa y 
 
 Movimientos que puede causar: ninguno.
 
-Documentos con --json: `fabrewk.status/5`, `fabrewk.subject/4`
+Documentos con --json: `fabrewk.status/6`, `fabrewk.subject/4`
 
 Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
-- `fabrewk.status/5` `record`: record mode
-- `fabrewk.status/5` `problem`: code path detail run
-- `fabrewk.status/5` `policy`: digest pending
-- `fabrewk.status/5` `formula`: approved unapproved
-- `fabrewk.status/5` `cut`: id reported at audit/verdict
-- `fabrewk.status/5` `stage`: id state tasks/*/id
-- `fabrewk.status/5` `task`: id state
-- `fabrewk.status/5` `waiting`: who what id since
-- `fabrewk.status/5` `local`: evidence tmp
-- `fabrewk.status/5` `skills`: tool listed names/* shadows/*
-- `fabrewk.status/5` `next`: .
+- `fabrewk.status/6` `record`: record mode
+- `fabrewk.status/6` `problem`: code path detail run
+- `fabrewk.status/6` `policy`: digest pending
+- `fabrewk.status/6` `formula`: approved unapproved
+- `fabrewk.status/6` `cut`: id reported at audit/verdict
+- `fabrewk.status/6` `stage`: id state tasks/*/id
+- `fabrewk.status/6` `task`: id state
+- `fabrewk.status/6` `waiting`: who what id since
+- `fabrewk.status/6` `local`: evidence tmp
+- `fabrewk.status/6` `skills`: tool listed names/* shadows/*
+- `fabrewk.status/6` `next`: .
 - `fabrewk.subject/4` `subject`: id subject state stage lang allowed/*
 - `fabrewk.subject/4` `goal`: goal
 - `fabrewk.subject/4` `event`: seq kind actor at
@@ -80,13 +80,13 @@ Verifica los ajustes, la política, el registro, el dominio, las credenciales y 
 
 Movimientos que puede causar: ninguno.
 
-Documentos con --json: `fabrewk.check/2`
+Documentos con --json: `fabrewk.check/3`
 
 Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
-- `fabrewk.check/2` `check`: errors warnings
-- `fabrewk.check/2` `finding`: check severity code path detail run
-- `fabrewk.check/2` `skills`: tool listed names/* shadows/*
+- `fabrewk.check/3` `check`: errors warnings
+- `fabrewk.check/3` `finding`: check severity code path detail run
+- `fabrewk.check/3` `skills`: tool listed names/* shadows/*
 
 | | Verifica | Códigos | Control |
 | --- | --- | --- | --- |

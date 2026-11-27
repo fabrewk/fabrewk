@@ -77,7 +77,7 @@ pub(crate) fn opens_a_part(text: &str) -> bool {
 
 /// `text` on one line, each control character written `\u{…}`: a name the file system gives, or a status key, never
 /// breaks the answer's lines (F1C-1; as the first alambique's title, P10A-68).
-fn one_line(text: &str) -> String {
+pub(crate) fn one_line(text: &str) -> String {
     text.chars().map(|c| if c.is_control() { format!("\\u{{{:x}}}", c as u32) } else { c.to_string() }).collect()
 }
 

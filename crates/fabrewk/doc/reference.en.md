@@ -13,21 +13,21 @@ Shows the record's health, the policy in force and the state of each stage and t
 
 Moves it may cause: none.
 
-Documents with --json: `fabrewk.status/5`, `fabrewk.subject/4`
+Documents with --json: `fabrewk.status/6`, `fabrewk.subject/4`
 
 Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
-- `fabrewk.status/5` `record`: record mode
-- `fabrewk.status/5` `problem`: code path detail run
-- `fabrewk.status/5` `policy`: digest pending
-- `fabrewk.status/5` `formula`: approved unapproved
-- `fabrewk.status/5` `cut`: id reported at audit/verdict
-- `fabrewk.status/5` `stage`: id state tasks/*/id
-- `fabrewk.status/5` `task`: id state
-- `fabrewk.status/5` `waiting`: who what id since
-- `fabrewk.status/5` `local`: evidence tmp
-- `fabrewk.status/5` `skills`: tool listed names/* shadows/*
-- `fabrewk.status/5` `next`: .
+- `fabrewk.status/6` `record`: record mode
+- `fabrewk.status/6` `problem`: code path detail run
+- `fabrewk.status/6` `policy`: digest pending
+- `fabrewk.status/6` `formula`: approved unapproved
+- `fabrewk.status/6` `cut`: id reported at audit/verdict
+- `fabrewk.status/6` `stage`: id state tasks/*/id
+- `fabrewk.status/6` `task`: id state
+- `fabrewk.status/6` `waiting`: who what id since
+- `fabrewk.status/6` `local`: evidence tmp
+- `fabrewk.status/6` `skills`: tool listed names/* shadows/*
+- `fabrewk.status/6` `next`: .
 - `fabrewk.subject/4` `subject`: id subject state stage lang allowed/*
 - `fabrewk.subject/4` `goal`: goal
 - `fabrewk.subject/4` `event`: seq kind actor at
@@ -80,13 +80,13 @@ Verifies the settings, the policy, the record, the domain, the credentials and t
 
 Moves it may cause: none.
 
-Documents with --json: `fabrewk.check/2`
+Documents with --json: `fabrewk.check/3`
 
 Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
-- `fabrewk.check/2` `check`: errors warnings
-- `fabrewk.check/2` `finding`: check severity code path detail run
-- `fabrewk.check/2` `skills`: tool listed names/* shadows/*
+- `fabrewk.check/3` `check`: errors warnings
+- `fabrewk.check/3` `finding`: check severity code path detail run
+- `fabrewk.check/3` `skills`: tool listed names/* shadows/*
 
 | | Verifies | Codes | Control |
 | --- | --- | --- | --- |

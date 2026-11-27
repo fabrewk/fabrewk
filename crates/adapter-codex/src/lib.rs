@@ -5,7 +5,7 @@
 //! network and its credential's folder unreadable; its stream is read by one grammar, which the audit of a reviewer's
 //! examinations shares. Its machine rule (6.38): it is never launched where another repository lies.
 
-use fabrewk_core::adapter::{self, Adapter, Global, Launch, Loads, Report, Role, pretty, shell_line};
+use fabrewk_core::adapter::{self, Adapter, Global, Launch, Loads, Own, Report, Role, pretty, shell_line};
 use fabrewk_core::detect::Program;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -39,7 +39,32 @@ pub const ADAPTER: Adapter = Adapter {
     read,
     project_skills: ".agents/skills",
     loads,
+    own,
 };
+
+/// What Codex loads from its user's files (formula 1g point 4), by name: the MCP servers, plugins and agents of
+/// `~/.codex/config.toml`, its hooks and those of `~/.codex/hooks.json`, the agents of `~/.codex/agents/`; and, as
+/// contradicting base rule 6, no approval with no sandbox.
+fn own(home: &Path, _root: &Path) -> Option<Vec<Own>> {
+    let config = adapter::user_file(home, ".codex/config.toml")?;
+    let hooks = adapter::user_file(home, ".codex/hooks.json")?;
+    let hooks = if hooks.is_empty() { serde_json::json!({}) } else { adapter::json(&hooks)? };
+    let names = |path: &[&str]| adapter::toml_at(&config, path).0;
+    let named = |kind, names: Vec<String>| names.into_iter().map(move |name| Own { kind, name, contradicts: None });
+    let mut out: Vec<Own> = named("mcp", names(&["mcp_servers"])).chain(named("plugin", names(&["plugins"]))).collect();
+    let file_hooks = hooks["hooks"].as_object().into_iter().flatten().map(|(k, _)| k.clone()).collect();
+    out.extend(named("hook", names(&["hooks"])).chain(named("hook", file_hooks)));
+    out.extend(
+        named("agent", names(&["agents"])).chain(named("agent", adapter::stems(&home.join(".codex/agents"), "toml"))),
+    );
+    let value = |key: &str| adapter::toml_at(&config, &[key]).1;
+    if value("approval_policy").as_deref() == Some("never")
+        && value("sandbox_mode").as_deref() == Some("danger-full-access")
+    {
+        out.push(Own { kind: "setting", name: "approval_policy".into(), contradicts: Some("bypass") });
+    }
+    Some(out)
+}
 
 /// The hook events Codex's documentation lists (`learn.chatgpt.com/docs/hooks`, read 2026-11-27).
 const EVENTS: &[&str] = &[

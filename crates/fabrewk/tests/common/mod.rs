@@ -703,7 +703,7 @@ fn refused_as(fx: &Fx, args: &[&str], env: &[(&str, &str)], code: &str, exit: i3
     );
     assert!(human.all().contains(&fabrewk_core::cli::say(lang, &format!("code.{code}.next"), &[])), "{human:?}");
     let doc = json.doc();
-    let list = if doc["schema"] == "fabrewk.check/2" { &doc["findings"] } else { &doc["refusals"] };
+    let list = if doc["schema"] == "fabrewk.check/3" { &doc["findings"] } else { &doc["refusals"] };
     let entry = list.as_array().unwrap().iter().find(|e| e["code"] == code).unwrap_or_else(|| panic!("{code}: {doc}"));
     assert_eq!(entry["next"], fabrewk_core::cli::say(lang, &format!("code.{code}.next"), &[]));
     // The human output names where and the detail exactly when the document has them.

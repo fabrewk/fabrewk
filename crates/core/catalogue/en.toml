@@ -990,6 +990,14 @@ about = "A skill of the project that is not the version a maestro approved (form
 reason = "A folder of .brewstillery/skills/ holds a skill no maestro approved, differs from the version approved, or is gone, or holds something that is not a plain file."
 next = "Put the approved version back, or propose the skill as it should be so that a maestro approves it; no one edits a skill by hand."
 
+[own]
+about = "The extensions this machine's tools load from outside the project (formula 1g point 4)"
+title = "Other extensions the tools load from this machine, outside the project"
+unknown = "{tool}: unknown, a file of the tool's could not be read"
+none = "{tool}: none"
+shadow = "{tool} loads the {kind} {name}, which bears the name of a global extension of this project."
+bypass = "{tool}: this machine's setting {name} skips the tool's permissions, which a personal setting never widens (base rule 6)."
+
 [loads]
 about = "Why a tool cannot load a global extension from a file Fabrewk writes (formula 1g point 3)"
 incomplete = "its declaration lacks what its kind needs: a command or a url for an MCP server, an event and a command for a hook"

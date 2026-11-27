@@ -864,6 +864,13 @@ next = "Haz que el agente SSH guarde esa llave con una confirmación en cada uso
 reason = "Una carpeta de .brewstillery/skills/ tiene una skill que ningún maestro aprobó, distinta de la versión aprobada, o ya no está, o guarda algo que no es un archivo común."
 next = "Vuelve a poner la versión aprobada, o propón la skill como debe quedar para que un maestro la apruebe; nadie edita una skill a mano."
 
+[own]
+title = "Otras extensiones que las herramientas cargan de este equipo, fuera del proyecto"
+unknown = "{tool}: desconocido, no se pudo leer un archivo de la herramienta"
+none = "{tool}: ninguna"
+shadow = "{tool} carga el {kind} {name}, que lleva el nombre de una extensión global de este proyecto."
+bypass = "{tool}: el ajuste {name} de este equipo salta los permisos de la herramienta, que un ajuste personal nunca amplía (regla base 6)."
+
 [loads]
 incomplete = "a su declaración le falta lo que su tipo necesita: un command o una url para un servidor MCP, un event y un command para un hook"
 plugin = "Fabrewk aún no escribe la declaración de un plugin; cada persona lo instala con la herramienta"

@@ -309,6 +309,58 @@ pub fn check_loads(root: &Path, record: &Replay, adapters: &[&Adapter]) -> Vec<E
     out
 }
 
+/// The extensions this machine's tools load from outside the project, by tool (formula 1g point 4): each found, whether
+/// it bears the name of a global extension, and what of the project's rules it contradicts. Shown, never touched.
+pub fn machine(record: Option<&Replay>, adapters: &[&Adapter], home: Option<&Path>, root: &Path) -> Value {
+    let policy = record.and_then(|r| settings::in_force(r).ok().flatten());
+    let mut globals: BTreeSet<String> = policy.iter().flat_map(declared).map(|(g, _)| g.name).collect();
+    globals.extend(record.map(approved_skills).unwrap_or_default().into_keys());
+    let tools = adapters.iter().map(|a| {
+        let found = home.and_then(|h| (a.own)(h, root));
+        let each = |o: &crate::adapter::Own| {
+            json!({"kind": o.kind, "name": crate::fermento::one_line(&o.name), "shadows": globals.contains(&o.name),
+                   "contradicts": o.contradicts})
+        };
+        json!({"tool": a.program.executable, "listed": found.is_some(), "found": found.iter().flatten().map(each).collect::<Vec<_>>()})
+    });
+    json!(tools.collect::<Vec<_>>())
+}
+
+/// [`machine`] for the person running the command, from their `HOME`.
+pub fn installed(record: Option<&Replay>, adapters: &[&Adapter], root: &Path) -> Value {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    machine(record, adapters, home.as_deref(), root)
+}
+
+/// [`machine`] in `lang`, for `check`, `status` and `config`.
+pub fn machine_text(lang: &str, v: &Value) -> String {
+    let t = |key: &str, params: &[(&str, &str)]| crate::cli::say(lang, &format!("own.{key}"), params);
+    let mut out = format!("{}\n", t("title", &[]));
+    for tool in v.as_array().into_iter().flatten() {
+        let (name, found) =
+            (tool["tool"].as_str().unwrap_or_default(), tool["found"].as_array().cloned().unwrap_or_default());
+        let listed: Vec<String> = found
+            .iter()
+            .map(|f| format!("{} {}", f["kind"].as_str().unwrap_or_default(), f["name"].as_str().unwrap_or_default()))
+            .collect();
+        out += &match (tool["listed"] == true, listed.is_empty()) {
+            (false, _) => format!("- {}\n", t("unknown", &[("tool", name)])),
+            (true, true) => format!("- {}\n", t("none", &[("tool", name)])),
+            (true, false) => format!("- {name}: {}\n", listed.join(", ")),
+        };
+        for f in &found {
+            let (kind, own) = (f["kind"].as_str().unwrap_or_default(), f["name"].as_str().unwrap_or_default());
+            if f["shadows"] == true {
+                out += &format!("  - {}\n", t("shadow", &[("tool", name), ("kind", kind), ("name", own)]));
+            }
+            if let Some(why) = f["contradicts"].as_str() {
+                out += &format!("  - {}\n", t(why, &[("tool", name), ("name", own)]));
+            }
+        }
+    }
+    out
+}
+
 /// The digest each skill was last approved at, by name; one an approval removed is not listed.
 pub fn pins(record: &Replay) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();

@@ -219,6 +219,11 @@ Fabrewk's (`TOOL_FILE_CHANGED`), and `fabrewk config` lists them with each exten
 tool still asks what it asks on its own: Claude Code, to approve the project's MCP servers; Codex, to trust the
 project before it reads `.codex/`, and to review each hook. Fabrewk confirms none of it for anyone.
 
+A machine may have extensions of its own, which never travel with the project: what each tool loads from its user's
+folders (skills, MCP servers, hooks, plugins, subagents). `fabrewk check`, `status` and `config` show them by name and
+never touch them; they warn about one that bears the name of a global extension, and about a setting of the machine
+that skips a tool's permissions, which a personal setting never does to the project (base rule 6).
+
 ## Extensions
 
 A program named `fabrewk-<name>` runs as `fabrewk <name>` when `[extensions.<name>]` in the settings permits it. It
