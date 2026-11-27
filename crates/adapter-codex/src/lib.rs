@@ -40,6 +40,8 @@ pub const ADAPTER: Adapter = Adapter {
     project_skills: ".agents/skills",
     loads,
     own,
+    // Codex's agents are not a phase's subagents yet: the frame is Claude Code's (formula 1g point 8).
+    agents: |_| Vec::new(),
 };
 
 /// What Codex loads from its user's files (formula 1g point 4), by name: the MCP servers, plugins and agents of

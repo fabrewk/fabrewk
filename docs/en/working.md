@@ -233,6 +233,15 @@ folders (skills, MCP servers, hooks, plugins, subagents). `fabrewk check`, `stat
 never touch them; they warn about one that bears the name of a global extension, and about a setting of the machine
 that skips a tool's permissions, which a personal setting never does to the project (base rule 6).
 
+The integrator of a phase writes the subagents it needs in its tool's own folder (`.claude/agents/` for Claude Code),
+with no signature, and retires them once the cut is accepted. Their frame is a global extension of kind `subagents`,
+which a maestro approves as any other: the tools it names in `tools`, and what each subagent may hold, the tools in
+`allow`, the models in `models`, the permission modes in `modes`, and how many run at once in `parallel`; the
+formula's bounds of the phase hold their paths and budget. `fabrewk check` reports each one beyond its frame
+(`SUBAGENT_OUTSIDE`, C15): a field the adapter does not know, servers or hooks of its own, a skill not approved, the
+mode that skips every confirmation, or a tool, model or mode the frame leaves out. A cut is not reported while one
+stands beyond it, its report keeps each one's digest, and no cut opens while one stands.
+
 ## Extensions
 
 A program named `fabrewk-<name>` runs as `fabrewk <name>` when `[extensions.<name>]` in the settings permits it. It

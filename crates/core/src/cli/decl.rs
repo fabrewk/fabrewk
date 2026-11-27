@@ -402,7 +402,7 @@ pub const COMMANDS: &[Command] = &[
         required: true,
         flags: &["report", "json", "help"],
         moves: &["cut-recorded"],
-        refusals: &[FormulaUnapproved, CutUnknown, MoveNotAllowed],
+        refusals: &[FormulaUnapproved, CutUnknown, MoveNotAllowed, SubagentOutside],
         schemas: &["fabrewk.cut/1"],
     },
     Command {

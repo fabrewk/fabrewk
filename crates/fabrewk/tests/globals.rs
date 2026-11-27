@@ -497,3 +497,60 @@ fn formula_1g_6_the_methods_hold_no_figure_of_this_machine_and_config_shows_its_
     let ran = fx.run(&["check", "--json"]);
     assert!(ran.status != 0 && ran.stdout.contains("SETTINGS_INVALID") && ran.stdout.contains("host.jobs"), "{ran:?}");
 }
+
+const FRAME: &str = "[globals.subagents]\nkind = \"subagents\"\nsource = \"this project\"\nversion = \"1\"\ntools = [\"claude\"]\nallow = [\"Read\", \"Grep\"]\nmodels = [\"sonnet\", \"haiku\"]\nmodes = [\"default\", \"plan\"]\nparallel = 2\n";
+const AGENT_FILE: &str = "---\nname: reader\ndescription: Reads widely and reports.\ntools: Read, Grep\nmodel: sonnet\n---\n\nRead what the packet names.\n";
+
+fn c15(fx: &Fx) -> Vec<String> {
+    let doc = fx.run(&["check", "--json"]).doc();
+    let found = doc["findings"].as_array().unwrap().iter().filter(|f| f["code"] == "SUBAGENT_OUTSIDE");
+    found.map(|f| f["detail"].as_str().unwrap().to_owned()).collect()
+}
+
+#[test]
+fn formula_1g_8_a_phases_subagents_stand_inside_their_frame_or_are_reported() {
+    let fx = Fx::new_with("globals-agents", "published", TOOLS);
+    let agent = fx.root.join(".claude/agents/reader.md");
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    // The integrator writes one with no signature; with no frame adopted it stands beyond it.
+    fs::write(&agent, AGENT_FILE).unwrap();
+    assert!(c15(&fx).iter().any(|d| d.contains("no frame")), "{:?}", c15(&fx));
+    approved(&fx, "frame.json", declaration_edit(&fx, "subagents", Some(FRAME)));
+    assert_eq!(c15(&fx), Vec::<String>::new());
+    // The frame is no tool file's, and the definition no foreign file of point 3.
+    let doc = fx.run(&["config", "--json"]).doc();
+    assert!(!doc["loads"]["cannot"].to_string().contains("subagents"), "{doc}");
+    ok(&fx.run(&["check"]));
+    // Each bound, and a field Fabrewk does not know.
+    for (change, why) in [
+        (("tools: Read, Grep", "tools: Read, Bash"), "tools"),
+        (("model: sonnet", "model: opus"), "model"),
+        (("model: sonnet", "model: sonnet\npermissionMode: acceptEdits"), "mode"),
+        (("model: sonnet", "model: sonnet\npermissionMode: bypassPermissions"), "skips the tool's confirmations"),
+        (("model: sonnet", "model: sonnet\nmcpServers:\n  - search"), "an extension no maestro approved"),
+        (("model: sonnet", "model: sonnet\nskills:\n  - nowhere"), "an extension no maestro approved"),
+        (("model: sonnet", "model: sonnet\nwhatever: 1"), "a field the adapter does not know"),
+    ] {
+        fs::write(&agent, AGENT_FILE.replace(change.0, change.1)).unwrap();
+        let found = c15(&fx);
+        assert!(found.len() == 1 && found[0].contains(why), "{why}: {found:?}");
+    }
+    // A cut is not reported while one stands beyond its frame; reported, its report keeps each one's digest.
+    fs::write(fx.domain.join("FORMULA.md"), "# Formula\n\n## Phase 1: the first\n\n### 1a. The first cut\n\n1. Do it.\n\n### 1b. The second cut\n\n1. Then this.\n").unwrap();
+    ok(&fx.run(&["approve", "formula", "--say", SAY]));
+    fs::remove_file(&agent).unwrap();
+    ok(&fx.run(&["cut", "1a"]));
+    fs::write(&agent, AGENT_FILE.replace("Read, Grep", "Bash")).unwrap();
+    let kept = fx.snapshot();
+    refused(&fx, &["cut", "1a", "--report"], "SUBAGENT_OUTSIDE", 1, "es");
+    assert_eq!(fx.snapshot(), kept);
+    fs::write(&agent, AGENT_FILE).unwrap();
+    ok(&fx.run(&["cut", "1a", "--report"]));
+    let report = fx.events("formula").pop().unwrap();
+    assert_eq!(report["payload"]["agents"], json!({".claude/agents/reader.md": sha256_hex(AGENT_FILE.as_bytes())}));
+    // Accepted, the next cut does not open while one stands; retired, it opens.
+    ok(&fx.run(&["audit", "1a", "--verdict", "accept", "--say", SAY]));
+    refused(&fx, &["cut", "1b"], "SUBAGENT_OUTSIDE", 1, "es");
+    fs::remove_file(&agent).unwrap();
+    ok(&fx.run(&["cut", "1b"]));
+}

@@ -115,7 +115,14 @@ pub const KEYS: &[Key] = &[
     k("git.signOff", Bool, P, Lit("false"), Neutral, "Sign-off on Fabrewk's commits"),
     // The project's global extensions besides its skills (formula 1g point 1): each pinned to the version a maestro
     // approved, with what a machine needs for it by name only; none holds a credential or a machine's data.
-    k("globals.*.kind", Enum(&["mcp", "plugin", "hook", "install", "other"]), P, Required, Widens, "Its kind"),
+    k(
+        "globals.*.kind",
+        Enum(&["mcp", "plugin", "hook", "install", "subagents", "other"]),
+        P,
+        Required,
+        Widens,
+        "Its kind",
+    ),
     k("globals.*.source", Str, P, Required, Widens, "Where it comes from"),
     k("globals.*.version", Str, P, Required, Widens, "The version a maestro approved"),
     k("globals.*.tools", Strs, P, Required, Widens, "The tools that load it"),
@@ -124,6 +131,11 @@ pub const KEYS: &[Key] = &[
     k("globals.*.url", Str, P, Absent, Widens, "Where the tool reaches it"),
     k("globals.*.event", Str, P, Absent, Widens, "A hook's event"),
     k("globals.*.matcher", Str, P, Absent, Widens, "What a hook's event matches"),
+    // The frame of a phase's subagents (formula 1g point 8): what each may hold, as the tool names it.
+    k("globals.*.allow", Strs, P, Absent, Widens, "The tools a phase's subagent may use"),
+    k("globals.*.models", Strs, P, Absent, Widens, "The models a phase's subagent may name"),
+    k("globals.*.modes", Strs, P, Absent, Widens, "The permission modes a phase's subagent may name"),
+    k("globals.*.parallel", Int, P, Absent, Widens, "How many of a phase's subagents run at once"),
     k("extensions.*.digest", Str, P, Absent, Neutral, "The extension's digest"),
     k("extensions.*.network", Bool, P, Lit("false"), Widens, "Whether the extension has network"),
     k("extensions.*.minutes", Int, P, Lit("30"), Widens, "The extension's time limit"),

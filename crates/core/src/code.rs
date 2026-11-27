@@ -90,6 +90,7 @@ pub enum Code {
     SettingsKeyNotPersonal,
     SignatureUnconfirmed,
     SkillChanged,
+    SubagentOutside,
     ToolFileChanged,
     StageClosed,
     StageOpenTasks,

@@ -127,7 +127,21 @@ fn recorded(cx: &Cx, id: &str, report: bool, record: &Replay) -> Result<Plan<Val
     let c = cuts(&text.unwrap_or_default()).into_iter().find(|c| c.id == id);
     let c =
         c.ok_or_else(|| refuse(Code::CutUnknown, Some(&path), format!("{id} is no cut of the approved formula")))?;
-    let payload = json!({"cut": c.id, "phase": c.phase, "title": c.title, "reported": report, "formula": digest});
+    let mut payload = json!({"cut": c.id, "phase": c.phase, "title": c.title, "reported": report, "formula": digest});
+    // A cut is not reported while a phase's subagent stands beyond its frame, and its report keeps each one's digest;
+    // no cut opens while one stands (formula 1g point 8).
+    let agents = crate::globals::subagents(record, cx.adapters, &cx.root);
+    if let Some(e) = crate::globals::outside(record, cx.adapters, &cx.root).into_iter().next().filter(|_| report) {
+        return Err(e.into());
+    }
+    if let Some((p, ..)) = agents.first().filter(|_| !report) {
+        let why = format!("{p} stands: the integrator retires the subagents of the cut before another opens");
+        return Err(refuse(Code::SubagentOutside, Some(&cx.root.join(p)), why).into());
+    }
+    if report && !agents.is_empty() {
+        payload["agents"] =
+            agents.iter().map(|(p, d, _)| (p.clone(), json!(d))).collect::<serde_json::Map<_, _>>().into();
+    }
     // A cut opens only once the last one is accepted, or again once its audit returned it (formula 1d point 4).
     let last = standing(record);
     if !alambique::cut_follows("cut-recorded", &payload, last, true) {

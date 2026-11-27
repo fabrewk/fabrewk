@@ -287,8 +287,15 @@ const HUNK: T =
 const DIRECT: T = T::Obj(&[("old", T::Hex(64)), ("new", T::Hex(64)), ("difference", HUNK)]);
 const IMPORTED: T = T::Obj(&[("commit", T::Commit), ("digest", T::Hex(64)), ("alias", T::Text)]);
 const APPROVED: T = T::Obj(&[("old", T::Nullable(&T::Hex(64))), ("digest", T::Hex(64))]);
-const CUT: T =
-    T::Obj(&[("cut", T::Text), ("phase", T::Text), ("title", T::Text), ("reported", T::Bool), ("formula", T::Hex(64))]);
+/// A cut opened or reported; a report keeps the digest of each phase's subagent standing (formula 1g point 8).
+const CUT: T = T::Obj(&[
+    ("cut", T::Text),
+    ("phase", T::Text),
+    ("title", T::Text),
+    ("reported", T::Bool),
+    ("formula", T::Hex(64)),
+    ("?agents", T::Map(&T::Hex(64))),
+]);
 /// The maestro's audit of a cut reported (formula 1d point 4): it accepts it, rejects it or asks for changes.
 const AUDITED: T =
     T::Obj(&[("cut", T::Text), ("verdict", T::One(&["accept", "reject", "changes"])), ("formula", T::Hex(64))]);

@@ -61,6 +61,8 @@ pub const CHECKS: &[Check] = &[
     Check { id: "C13", codes: &[BootstrapChanged], control: Effective },
     // What the global extensions need on this machine (formula 1g point 5): its own store cannot be seen into.
     Check { id: "C14", codes: &[NeedMissing], control: Cooperative },
+    // A phase's subagents stand inside their frame (formula 1g point 8).
+    Check { id: "C15", codes: &[SubagentOutside], control: Effective },
 ];
 
 /// A control's name in the catalogue and in `--json`.
@@ -280,6 +282,7 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
             found.extend(crate::globals::check_loads(&cx.root, r, cx.adapters).into_iter().map(|e| ("C7", unknown(e))));
             let path = std::env::var_os("PATH");
             found.extend(crate::globals::needs(r, path.as_deref()).into_iter().map(|e| ("C14", e)));
+            found.extend(crate::globals::outside(r, cx.adapters, &cx.root).into_iter().map(|e| ("C15", e)));
         }
         Err(_) if !absent => found.push(("C7", refuse(CheckUnknown, Some(d), "the record does not replay"))),
         Err(_) => {}

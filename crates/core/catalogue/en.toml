@@ -316,6 +316,7 @@ failed = "The check found problems; errors: {errors}, warnings: {warnings}."
 C6 = "Each fermento has its Maestro heading and then its Agent heading, each once outside fenced code blocks; or, until its first sweep, the lines or the separator Fabrewk wrote before them."
 C7 = "The alambique and the formula are the texts a maestro last approved, each skill the version a maestro approved, and the tools' files those Fabrewk writes from them."
 C12 = "Every maintainer directory is listed in the policy, and its fermento, if it has one, is a regular file."
+C15 = "Each phase subagent stands inside its frame: no field the adapter does not know, no extension or mode beyond it, its tools, model and mode among those the frame allows."
 C14 = "What the global extensions need on this machine is there, by name: an environment variable set, or a program in PATH; no value is read out or shown."
 C13 = "After the import, bootstrap/ contains exactly the imported files, byte for byte, with no links or empty directories."
 
@@ -612,6 +613,10 @@ about = "What each settings key means"
 "globals.*.url" = "Where the tool reaches it"
 "globals.*.event" = "A hook's event"
 "globals.*.matcher" = "What a hook's event matches"
+"globals.*.allow" = "The tools a phase's subagent may use"
+"globals.*.models" = "The models a phase's subagent may name"
+"globals.*.modes" = "The permission modes a phase's subagent may name"
+"globals.*.parallel" = "How many of a phase's subagents run at once"
 
 # The refusal codes the core raises (section 7): what each means, its reason and its next step.
 
@@ -1023,6 +1028,11 @@ next = "Put back the file as Fabrewk wrote it, from Git, or move away the one th
 about = "What a global extension needs on this machine that it lacks (formula 1g point 5)"
 reason = "A global extension declares, by name, an environment variable this machine does not set or a program it does not have in PATH."
 next = "Set the variable in the tool's own store or this machine's environment, or install the program; nothing of it goes in the project. Fabrewk only tells whether it is there."
+
+[code.SUBAGENT_OUTSIDE]
+about = "A phase's subagent beyond its frame, or one still standing when a cut opens (formula 1g point 8)"
+reason = "A subagent in the tool's folder names a field the adapter does not know, an extension or a mode the frame never allows, or tools, a model or a mode the frame leaves out, or no frame is adopted for its tool; or a subagent of the cut before still stands as the next one opens."
+next = "Change or retire the definition so that it stands inside the frame, or propose a wider frame to a maestro; nothing was written."
 
 [code.TOOL_FAILED]
 about = "An external tool failed"

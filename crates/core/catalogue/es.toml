@@ -280,6 +280,7 @@ failed = "La verificación encontró problemas; errores: {errors}, advertencias:
 C6 = "Cada fermento tiene su encabezado Maestro y después su encabezado Agente, cada uno una sola vez fuera de bloques de código; o, hasta su primer barrido, las líneas o el separador que Fabrewk escribía antes de ellos."
 C7 = "El alambique y la fórmula son los textos que un maestro aprobó por última vez, cada skill la versión que aprobó un maestro, y los archivos de las herramientas los que Fabrewk escribe con ellos."
 C12 = "Cada directorio de mantenedor está listado en la política, y su fermento, si tiene uno, es un archivo regular."
+C15 = "Cada subagente de la fase queda dentro de su marco: ningún campo que el adaptador no conozca, ninguna extensión ni modo fuera de él, sus herramientas, modelo y modo entre los que el marco permite."
 C14 = "Lo que las extensiones globales necesitan en este equipo está, por su nombre: una variable de entorno definida, o un programa en PATH; ningún valor se lee ni se muestra."
 C13 = "Después de la importación, bootstrap/ contiene exactamente los archivos importados, byte por byte, sin enlaces ni directorios vacíos."
 
@@ -559,6 +560,10 @@ declared = "{path}, {version}; declarado en machine.toml; verificado por uso por
 "globals.*.url" = "Dónde la alcanza la herramienta"
 "globals.*.event" = "El evento de un hook"
 "globals.*.matcher" = "Lo que reconoce el evento de un hook"
+"globals.*.allow" = "Las herramientas que puede usar un subagente de la fase"
+"globals.*.models" = "Los modelos que puede nombrar un subagente de la fase"
+"globals.*.modes" = "Los modos de permisos que puede nombrar un subagente de la fase"
+"globals.*.parallel" = "Cuántos subagentes de la fase corren a la vez"
 
 [code.AGENT_ENVIRONMENT]
 reason = "Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno."
@@ -893,6 +898,10 @@ next = "Vuelve a poner el archivo como lo escribió Fabrewk, desde Git, o quita 
 [code.NEED_MISSING]
 reason = "Una extensión global declara, por su nombre, una variable de entorno que este equipo no define o un programa que no tiene en PATH."
 next = "Define la variable en el almacén propio de la herramienta o en el entorno de este equipo, o instala el programa; nada de eso va en el proyecto. Fabrewk solo dice si está."
+
+[code.SUBAGENT_OUTSIDE]
+reason = "Un subagente de la carpeta de la herramienta nombra un campo que el adaptador no conoce, una extensión o un modo que el marco nunca permite, o herramientas, un modelo o un modo que el marco deja fuera, o no hay marco adoptado para su herramienta; o un subagente del corte anterior sigue ahí cuando se abre el siguiente."
+next = "Cambia o retira la definición para que quede dentro del marco, o propón a un maestro un marco más amplio; no se escribió nada."
 
 [code.TOOL_FAILED]
 reason = "Una herramienta externa falló; lo que imprimió se guarda como evidencia y nunca se muestra aquí."

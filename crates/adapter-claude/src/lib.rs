@@ -4,7 +4,9 @@
 //! no network for those commands, and the permissions of its role; its stream is read by one grammar, which the audit
 //! of a reviewer's examinations shares.
 
-use fabrewk_core::adapter::{Adapter, Global, Launch, Loads, Own, Report, Role, pretty, shell_line, stems, user_file};
+use fabrewk_core::adapter::{
+    Adapter, Agent, Global, Launch, Loads, Own, Report, Role, pretty, shell_line, stems, user_file,
+};
 use fabrewk_core::detect::Program;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -37,7 +39,71 @@ pub const ADAPTER: Adapter = Adapter {
     project_skills: ".claude/skills",
     loads,
     own,
+    agents,
 };
+
+/// The fields a subagent's frontmatter may hold (`code.claude.com/docs/en/sub-agents`, read 2026-11-27).
+const AGENT_FIELDS: &[&str] = &[
+    "name",
+    "description",
+    "tools",
+    "disallowedTools",
+    "model",
+    "permissionMode",
+    "maxTurns",
+    "autoCompactWindow",
+    "skills",
+    "mcpServers",
+    "hooks",
+    "memory",
+    "background",
+    "omitClaudeMd",
+    "effort",
+    "isolation",
+    "color",
+    "initialPrompt",
+    "experimental",
+];
+
+/// The phase's subagents in `.claude/agents/` (formula 1g point 8), each read from its frontmatter: a top-level
+/// `key: value` line, a list as `[a, b]`, `a, b` or the `- a` lines under its key. Beyond the frame by the file alone: no
+/// frontmatter or a field not in [`AGENT_FIELDS`] (`field`), servers or hooks of its own (`extension`), and the mode
+/// that skips every confirmation (`bypass`).
+fn agents(root: &Path) -> Vec<Agent> {
+    let mut out = Vec::new();
+    let mut names = stems(&root.join(".claude/agents"), "md");
+    names.sort();
+    for name in names {
+        let path = format!(".claude/agents/{name}.md");
+        let bytes = std::fs::read(root.join(&path)).unwrap_or_default();
+        let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
+        let front = text.strip_prefix("---\n").and_then(|t| t.split_once("\n---").map(|p| p.0.to_owned()));
+        let mut fields: Vec<(String, Vec<String>)> = Vec::new();
+        for line in front.as_deref().unwrap_or_default().lines() {
+            let item = line.trim().strip_prefix("- ").map(|i| i.trim().trim_matches(['"', '\'']).to_owned());
+            match (line.starts_with([' ', '\t', '-']), line.split_once(':'), fields.last_mut()) {
+                (true, _, Some(last)) => last.1.extend(item),
+                (false, Some((key, value)), _) => {
+                    let value = value.trim().trim_start_matches('[').trim_end_matches(']');
+                    let words = value.split(',').map(|w| w.trim().trim_matches(['"', '\'']).to_owned());
+                    fields.push((key.trim().to_owned(), words.filter(|w| !w.is_empty()).collect()));
+                }
+                _ => {}
+            }
+        }
+        let get = |k: &str| fields.iter().find(|f| f.0 == k).map(|f| f.1.clone()).unwrap_or_default();
+        let mode = get("permissionMode").first().cloned();
+        let outside = match () {
+            _ if front.is_none() || fields.iter().any(|f| !AGENT_FIELDS.contains(&f.0.as_str())) => Some("field"),
+            _ if fields.iter().any(|f| f.0 == "mcpServers" || f.0 == "hooks") => Some("extension"),
+            _ if mode.as_deref() == Some("bypassPermissions") => Some("bypass"),
+            _ => None,
+        };
+        let (tools, model, skills) = (get("tools"), get("model").first().cloned(), get("skills"));
+        out.push(Agent { path, bytes, tools, model, mode, skills, outside });
+    }
+    out
+}
 
 /// What Claude Code loads from its user's files (formula 1g point 4), by name: the MCP servers of `~/.claude.json`, the
 /// user's and this repository's; the hooks and plugins of `~/.claude/settings.json`; the subagents of

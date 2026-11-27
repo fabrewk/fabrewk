@@ -104,6 +104,7 @@ Compact form (--compact), each line's tag and fields; a field written as a dot i
 | C12 | Every maintainer directory is listed in the policy, and its fermento, if it has one, is a regular file. | `MAINTAINER_UNLISTED`, `FERMENTO_MISSING` | effective |
 | C13 | After the import, bootstrap/ contains exactly the imported files, byte for byte, with no links or empty directories. | `BOOTSTRAP_CHANGED` | effective |
 | C14 | What the global extensions need on this machine is there, by name: an environment variable set, or a program in PATH; no value is read out or shown. | `NEED_MISSING` | cooperative |
+| C15 | Each phase subagent stands inside its frame: no field the adapter does not know, no extension or mode beyond it, its tools, model and mode among those the frame allows. | `SUBAGENT_OUTSIDE` | effective |
 
 ## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json] [--compact]`
 
@@ -806,6 +807,7 @@ Refusals
 - `FORMULA_UNAPPROVED`: The formula is not the text a maestro last approved: it changed, or it was never approved.
 - `CUT_UNKNOWN`: No heading of the approved formula names that cut.
 - `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
+- `SUBAGENT_OUTSIDE`: A subagent in the tool's folder names a field the adapter does not know, an extension or a mode the frame never allows, or tools, a model or a mode the frame leaves out, or no frame is adopted for its tool; or a subagent of the cut before still stands as the next one opens.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.

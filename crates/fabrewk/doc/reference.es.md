@@ -104,6 +104,7 @@ Forma compacta (--compact), con la etiqueta y los campos de cada línea; un camp
 | C12 | Cada directorio de mantenedor está listado en la política, y su fermento, si tiene uno, es un archivo regular. | `MAINTAINER_UNLISTED`, `FERMENTO_MISSING` | efectivo |
 | C13 | Después de la importación, bootstrap/ contiene exactamente los archivos importados, byte por byte, sin enlaces ni directorios vacíos. | `BOOTSTRAP_CHANGED` | efectivo |
 | C14 | Lo que las extensiones globales necesitan en este equipo está, por su nombre: una variable de entorno definida, o un programa en PATH; ningún valor se lee ni se muestra. | `NEED_MISSING` | cooperativo |
+| C15 | Cada subagente de la fase queda dentro de su marco: ningún campo que el adaptador no conozca, ninguna extensión ni modo fuera de él, sus herramientas, modelo y modo entre los que el marco permite. | `SUBAGENT_OUTSIDE` | efectivo |
 
 ## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json] [--compact]`
 
@@ -806,6 +807,7 @@ Rechazos
 - `FORMULA_UNAPPROVED`: La fórmula no es el texto que un maestro aprobó por última vez: cambió, o nunca se aprobó.
 - `CUT_UNKNOWN`: Ningún título de la fórmula aprobada nombra ese corte.
 - `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
+- `SUBAGENT_OUTSIDE`: Un subagente de la carpeta de la herramienta nombra un campo que el adaptador no conoce, una extensión o un modo que el marco nunca permite, o herramientas, un modelo o un modo que el marco deja fuera, o no hay marco adoptado para su herramienta; o un subagente del corte anterior sigue ahí cuando se abre el siguiente.
 - `RECORD_ABSENT`: Aquí no hay registro.
 - `INSTALLATION_INCOMPLETE`: Aquí empezó un apply que no terminó, así que ningún otro comando puede escribir hasta que termine.
 - `POLICY_ABSENT`: No hay una política adoptada, así que no hay configuración efectiva ni mantenedores.

@@ -252,6 +252,16 @@ carpetas de su usuario (skills, servidores MCP, hooks, plugins, subagentes). `fa
 muestran por su nombre y nunca las tocan; avisan de una que lleva el nombre de una extensión global, y de un ajuste del
 equipo que salta los permisos de una herramienta, lo que un ajuste personal nunca le hace al proyecto (regla base 6).
 
+El integrador de una fase escribe los subagentes que necesita en la carpeta propia de su herramienta (`.claude/agents/`
+en Claude Code), sin firma, y los retira al aceptarse el corte. Su marco es una extensión global de tipo `subagents`, que
+un maestro aprueba como cualquier otra: las herramientas que nombra en `tools`, y lo que cada subagente puede llevar,
+las herramientas en `allow`, los modelos en `models`, los modos de permisos en `modes`, y cuántos corren a la vez en
+`parallel`; los límites de la fase en la fórmula fijan sus rutas y su presupuesto. `fabrewk check` reporta cada uno
+fuera de su marco (`SUBAGENT_OUTSIDE`, C15): un campo que el adaptador no conoce, servidores o hooks propios, una skill
+no aprobada, el modo que salta toda confirmación, o una herramienta, un modelo o un modo que el marco deja fuera. Un
+corte no se reporta mientras uno quede fuera, su reporte guarda la huella de cada uno, y ningún corte abre mientras
+quede alguno.
+
 ## Extensiones
 
 Un programa llamado `fabrewk-<nombre>` corre como `fabrewk <nombre>` cuando `[extensions.<nombre>]` en la

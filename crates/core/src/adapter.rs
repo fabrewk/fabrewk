@@ -103,6 +103,23 @@ pub struct Adapter {
     /// The extensions the tool loads from its user's files under `home` for the repository at `root`, besides the
     /// skills of `program.skills`; `None` when one of those files cannot be read (formula 1g point 4). Names only.
     pub own: fn(&Path, &Path) -> Option<Vec<Own>>,
+    /// The phase's subagents the repository at the root holds in the tool's own folder, as written (formula 1g point 8).
+    pub agents: fn(&Path) -> Vec<Agent>,
+}
+
+/// A phase's subagent as its tool's file defines it (formula 1g point 8): its path from the repository's root and its
+/// bytes; the tools, model, permission mode and skills it names; and the catalogue's key `bound.<why>` when the file
+/// alone puts it beyond the frame: a field the adapter does not know, an extension of its own, a mode that skips the
+/// tool's confirmations.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Agent {
+    pub path: String,
+    pub bytes: Vec<u8>,
+    pub tools: Vec<String>,
+    pub model: Option<String>,
+    pub mode: Option<String>,
+    pub skills: Vec<String>,
+    pub outside: Option<&'static str>,
 }
 
 /// An extension of the machine, not the project's (formula 1g point 4): its kind (`mcp`, `hook`, `plugin`, `agent` or

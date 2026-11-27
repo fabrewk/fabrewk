@@ -220,6 +220,7 @@ pub fn loads(record: &Replay, adapters: &[&Adapter]) -> ToolFiles {
                 "hook" if g.event.is_some() && !g.command.is_empty() => None,
                 "mcp" | "hook" => Some("incomplete"),
                 "plugin" => Some("plugin"),
+                "subagents" => continue,
                 _ => Some("machine"),
             };
             match why {
@@ -307,6 +308,61 @@ pub fn check_loads(root: &Path, record: &Replay, adapters: &[&Adapter]) -> Vec<E
         }
     }
     out
+}
+
+/// Each phase subagent the adopted tools hold (formula 1g point 8): its path from the root, its digest, and the bound
+/// it is beyond, the catalogue's key `bound.<why>`: what its file alone puts outside, no frame adopted for its tool (a
+/// global extension of kind `subagents` naming it), a tool not in the frame's `allow`, a model not in its `models`, a
+/// mode not in its `modes`, or a skill no maestro approved. A list the frame leaves out bounds nothing.
+pub fn subagents(record: &Replay, adapters: &[&Adapter], root: &Path) -> Vec<(String, String, Option<&'static str>)> {
+    let Some(policy) = settings::in_force(record).ok().flatten() else { return Vec::new() };
+    let (skills, declared) = (approved_skills(record), declared(&policy));
+    let list =
+        |name: &str, key: &str| match policy.settings.values.get(&format!("globals.{name}.{key}")).map(|e| &e.value) {
+            Some(settings::Val::List(l)) => Some(l.clone()),
+            _ => None,
+        };
+    let mut out = Vec::new();
+    for tool in policy.settings.tables.keys().filter_map(|t| t.strip_prefix("tools.")) {
+        let name = policy.settings.values.get(&format!("tools.{tool}.adapter")).map(|e| &e.value);
+        let mine = |a: &&&Adapter| name == Some(&settings::Val::Str(a.program.adapter.unwrap_or_default().into()));
+        let Some(a) = adapters.iter().find(mine) else { continue };
+        let frame =
+            declared.iter().find(|(g, t)| g.kind == "subagents" && t.iter().any(|t| t == tool)).map(|(g, _)| &g.name);
+        for agent in (a.agents)(root) {
+            let beyond = |key: &str, have: &[String]| {
+                frame.and_then(|f| list(f, key)).is_some_and(|l| have.iter().any(|h| !l.contains(h)))
+            };
+            let one = |v: &Option<String>| v.iter().cloned().collect::<Vec<_>>();
+            let bound = agent.outside.or(match frame {
+                None => Some("frame"),
+                Some(_) if beyond("allow", &agent.tools) => Some("tools"),
+                Some(_) if beyond("models", &one(&agent.model)) => Some("model"),
+                Some(_) if beyond("modes", &one(&agent.mode)) => Some("mode"),
+                Some(_) if agent.skills.iter().any(|s| !skills.contains_key(s)) => Some("extension"),
+                Some(_) => None,
+            });
+            out.push((agent.path, sha256_hex(&agent.bytes), bound));
+        }
+    }
+    out
+}
+
+/// C15 and a cut's report (formula 1g point 8): each phase subagent beyond its frame, `SUBAGENT_OUTSIDE` naming the bound.
+pub fn outside(record: &Replay, adapters: &[&Adapter], root: &Path) -> Vec<Error> {
+    let words = |b: &'static str| -> &'static str {
+        match b {
+            "field" => "a field the adapter does not know, or no frontmatter",
+            "extension" => "an extension no maestro approved: servers or hooks of its own, or a skill not approved",
+            "bypass" => "a mode that skips the tool's confirmations",
+            "frame" => "no frame: the project file adopts no global extension of kind subagents for its tool",
+            b => b,
+        }
+    };
+    let beyond = subagents(record, adapters, root).into_iter().filter_map(|(p, _, b)| Some((p, b?)));
+    beyond
+        .map(|(p, b)| refuse(Code::SubagentOutside, Some(&root.join(&p)), format!("beyond the frame: {}", words(b))))
+        .collect()
 }
 
 /// C14 (formula 1g point 5): each need of the global extensions in force, by its name: an environment variable (a name
