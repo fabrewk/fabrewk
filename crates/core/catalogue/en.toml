@@ -1018,6 +1018,7 @@ plugin = "Fabrewk does not write a plugin's declaration yet; each person install
 machine = "no tool file loads it: each machine installs it, as the project file declares it"
 tool = "the project file declares no such tool"
 event = "the tool has no hook event of that name"
+agent = "Fabrewk writes no project subagent for this tool yet"
 
 [code.TOOL_FILE_CHANGED]
 about = "A file a tool loads the project's global extensions from that is not the one Fabrewk writes (formula 1g point 3)"
@@ -1202,6 +1203,8 @@ skill = "The skill {name}, in .brewstillery/skills/{name}/, with these files: {f
 skill-removed = "The skill {name} is removed from .brewstillery/skills/."
 declaration = "The declaration of {name}, in the project file:"
 declaration-removed = "The declaration of {name} is removed from the project file."
+agent = "The permanent subagent {name}, in .brewstillery/agents/{name}/, with these files: {files}."
+agent-removed = "The permanent subagent {name} is removed from .brewstillery/agents/."
 
 [code.ANSWER_INVALID]
 about = "A sweep's answer file that does not have its shape, or would break the fermento's parts (REQ-FER-3)"

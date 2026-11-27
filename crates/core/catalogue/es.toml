@@ -890,6 +890,7 @@ plugin = "Fabrewk aún no escribe la declaración de un plugin; cada persona lo 
 machine = "ningún archivo de una herramienta la carga: cada equipo la instala, como la declara el archivo del proyecto"
 tool = "el archivo del proyecto no declara esa herramienta"
 event = "la herramienta no tiene un evento de hook con ese nombre"
+agent = "Fabrewk aún no escribe un subagente del proyecto para esta herramienta"
 
 [code.TOOL_FILE_CHANGED]
 reason = "Falta un archivo con que Claude Code o Codex cargan las extensiones aprobadas, se cambió a mano, no lo escribió Fabrewk o se llega a él por un enlace, o la carpeta de skills de una herramienta guarda un archivo que ninguna skill aprobada tiene."
@@ -1048,6 +1049,8 @@ skill = "La skill {name}, en .brewstillery/skills/{name}/, con estos archivos: {
 skill-removed = "La skill {name} se quita de .brewstillery/skills/."
 declaration = "La declaración de {name}, en el archivo del proyecto:"
 declaration-removed = "La declaración de {name} se quita del archivo del proyecto."
+agent = "El subagente permanente {name}, en .brewstillery/agents/{name}/, con estos archivos: {files}."
+agent-removed = "El subagente permanente {name} se quita de .brewstillery/agents/."
 
 [code.ANSWER_INVALID]
 reason = "El archivo de la respuesta no tiene la forma que lee sweep, o uno de sus textos rompería las partes del fermento: un encabezado Maestro o Agente, una línea MAESTRO: o AGENTE:, o la marca del separador anterior."

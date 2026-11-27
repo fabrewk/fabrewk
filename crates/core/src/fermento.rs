@@ -93,10 +93,15 @@ fn moved(record: &Replay, p: &Proposal) -> bool {
         }
         Some("formula") => crate::alambique::approved(record, &crate::alambique::FORMULA).is_some_and(|d| d != base),
         // An extension's: the skill's version last approved, or the policy in force (formula 1g point 2).
-        Some("extensions") if p.payload["units"][0]["kind"] == "skill" => {
-            let name = p.payload["units"][0]["name"].as_str().unwrap_or_default();
+        Some("extensions") if p.payload["units"][0]["kind"] != "declaration" => {
+            let u = &p.payload["units"][0];
+            let name = format!(
+                "{}/{}",
+                crate::globals::folder(u["kind"].as_str().unwrap_or_default()),
+                one_line(u["name"].as_str().unwrap_or_default())
+            );
             let pins = crate::globals::pins(record);
-            pins.get(name).cloned().unwrap_or_else(|| crate::globals::digest(&Default::default())) != base
+            pins.get(&name).cloned().unwrap_or_else(|| crate::globals::digest(&Default::default())) != base
         }
         Some("extensions") => crate::settings::in_force(record).ok().flatten().is_some_and(|p| p.digest != base),
         _ => false,
@@ -227,7 +232,7 @@ pub(crate) fn heading(line: &str) -> bool {
 
 /// The unit kinds an edit replaces whole (REQ-FER-6): the formula's is its whole text (formula 1a); an extension's is
 /// one skill, its files, or one declaration, the project file's table (formula 1g point 2).
-const UNITS: &[&str] = &["opening", "section", "point", "rule", "formula", "skill", "declaration"];
+const UNITS: &[&str] = &["opening", "section", "point", "rule", "formula", "skill", "declaration", "agent"];
 const TARGETS: &[&str] = &["alambique", "rules", "formula", "extensions"];
 const POINT_REF: T = T::Obj(&[("number", T::Count), ("digest", T::Hex(64))]);
 const FILE: T = T::Obj(&[("path", T::Text), ("text", T::Copied)]);
@@ -363,7 +368,9 @@ fn extension(units: &[Value]) -> Result<(), Error> {
     let ok = match (kind, name) {
         (_, None) => false,
         _ if u.get("assessment").is_none() || u.get("n").is_some() || u.get("m").is_some() => false,
-        ("skill", _) if !u["text"].is_null() || u.get("files").is_none() => false,
+        ("skill" | "agent", _) if !u["text"].is_null() || u.get("files").is_none() => false,
+        // A permanent subagent is one file, `AGENT.md` (formula 1g point 8).
+        ("agent", _) => u["files"].as_array().is_none_or(|f| f.len() == 1 && f[0]["path"] == "AGENT.md"),
         ("skill", _) => u["files"].as_array().is_none_or(|files| {
             let paths: Vec<&str> = files.iter().filter_map(|f| f["path"].as_str()).collect();
             let once = paths.iter().collect::<BTreeSet<_>>().len() == paths.len();
@@ -687,7 +694,9 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
             let params = [("n", num("n")), ("m", num("m")), ("name", name), ("files", files.join(", "))];
             let params: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
             match (u["text"].as_str(), kind) {
-                (_, "skill") if !files.is_empty() => out += &format!("{}\n\n", t("unit.skill", &params)),
+                (_, "skill" | "agent") if !files.is_empty() => {
+                    out += &format!("{}\n\n", t(&format!("unit.{kind}"), &params))
+                }
                 (Some(text), _) => {
                     out += &format!("{}\n\n{f}\n{text}\n{f}\n\n", t(&format!("unit.{kind}"), &params), f = fence(text));
                 }

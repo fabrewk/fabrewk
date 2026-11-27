@@ -96,8 +96,10 @@ pub struct Adapter {
     pub preflight: fn(&Path) -> Vec<Vec<OsString>>,
     /// Reads a finished run's standard output.
     pub read: fn(&[u8]) -> Report,
-    /// Where the tool loads a project's skills from, relative to the repository's root (formula 1g point 3).
+    /// Where the tool loads a project's skills from, relative to the repository's root (formula 1g point 3), and its
+    /// subagents, when it loads a project's (formula 1g point 8).
     pub project_skills: &'static str,
+    pub project_agents: Option<&'static str>,
     /// The files with which the tool loads the MCP servers and hooks the project declares for it (formula 1g point 3).
     pub loads: fn(&[Global]) -> Loads,
     /// The extensions the tool loads from its user's files under `home` for the repository at `root`, besides the

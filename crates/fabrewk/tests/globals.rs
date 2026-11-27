@@ -92,7 +92,7 @@ fn formula_1g_2_a_skill_is_proposed_approved_and_pinned() {
     assert_eq!(names, expected);
     let incorporated = fx.events("project").pop().unwrap();
     assert_eq!(incorporated["kind"], "proposal-incorporated");
-    assert_eq!(incorporated["payload"]["name"], "house-style");
+    assert_eq!(incorporated["payload"]["name"], "skills/house-style");
     assert_eq!(fx.git(&["status", "--porcelain"]), "");
     ok(&fx.run(&["check"]));
     // Changed by hand, it is not the version approved: check reports it, and its next proposal starts from what stands.
@@ -553,4 +553,44 @@ fn formula_1g_8_a_phases_subagents_stand_inside_their_frame_or_are_reported() {
     refused(&fx, &["cut", "1b"], "SUBAGENT_OUTSIDE", 1, "es");
     fs::remove_file(&agent).unwrap();
     ok(&fx.run(&["cut", "1b"]));
+}
+
+#[test]
+fn formula_1g_8_a_permanent_subagent_is_approved_written_for_its_tool_and_no_phase_s() {
+    let fx = Fx::new_with("globals-permanent", "published", TOOLS);
+    let before = fabrewk_core::globals::digest(&Files::new());
+    let after: Files = [("AGENT.md".to_owned(), AGENT_FILE.as_bytes().to_vec())].into();
+    let unit = json!({"kind": "agent", "name": "reader", "text": null, "assessment": assessment(),
+                      "files": [{"path": "AGENT.md", "text": AGENT_FILE}]});
+    let edit =
+        json!({"target": "extensions", "base": before, "keys": [], "result": digest(&after), "units": [unit.clone()]});
+    // An agent is one file, AGENT.md.
+    let mut two = edit.clone();
+    two["units"][0]["files"] = json!([{"path": "AGENT.md", "text": AGENT_FILE}, {"path": "x.md", "text": "x"}]);
+    refused(&fx, &["propose", &chat(&fx, "two.json", two)], "ANSWER_INVALID", 1, "es");
+    approved(&fx, "agent.json", edit);
+    assert_eq!(fs::read_to_string(fx.domain.join("agents/reader/AGENT.md")).unwrap(), AGENT_FILE);
+    assert_eq!(fs::read_to_string(fx.root.join(".claude/agents/reader.md")).unwrap(), AGENT_FILE);
+    assert_eq!(fx.events("project").pop().unwrap()["payload"]["name"], "agents/reader");
+    // No frame is adopted, and still it is no phase's subagent: check is clean, and a cut opens beside it.
+    ok(&fx.run(&["check"]));
+    let cannot = &fx.run(&["config", "--json"]).doc()["loads"]["cannot"];
+    assert!(
+        cannot.as_array().unwrap().contains(&json!({"name": "reader", "tool": "codex", "why": "agent"})),
+        "{cannot}"
+    );
+    fs::write(
+        fx.domain.join("FORMULA.md"),
+        "# Formula\n\n## Phase 1: the first\n\n### 1a. The first cut\n\n1. Do it.\n",
+    )
+    .unwrap();
+    ok(&fx.run(&["approve", "formula", "--say", SAY]));
+    ok(&fx.run(&["cut", "1a"]));
+    // Changed by hand, in the domain or in the tool's folder, it is reported.
+    fs::write(fx.root.join(".claude/agents/reader.md"), "changed\n").unwrap();
+    check_reports(&fx, ".claude/agents/reader.md");
+    fx.git(&["checkout", "--", "."]);
+    fs::write(fx.domain.join("agents/reader/AGENT.md"), "changed\n").unwrap();
+    let ran = fx.run(&["check", "--json"]);
+    assert!(ran.status != 0 && ran.stdout.contains("SKILL_CHANGED"), "{ran:?}");
 }

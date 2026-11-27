@@ -38,6 +38,7 @@ pub const ADAPTER: Adapter = Adapter {
     preflight,
     read,
     project_skills: ".agents/skills",
+    project_agents: None,
     loads,
     own,
     // Codex's agents are not a phase's subagents yet: the frame is Claude Code's (formula 1g point 8).

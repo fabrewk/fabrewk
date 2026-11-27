@@ -37,6 +37,7 @@ pub const ADAPTER: Adapter = Adapter {
     preflight,
     read,
     project_skills: ".claude/skills",
+    project_agents: Some(".claude/agents"),
     loads,
     own,
     agents,

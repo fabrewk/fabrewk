@@ -240,7 +240,10 @@ which a maestro approves as any other: the tools it names in `tools`, and what e
 formula's bounds of the phase hold their paths and budget. `fabrewk check` reports each one beyond its frame
 (`SUBAGENT_OUTSIDE`, C15): a field the adapter does not know, servers or hooks of its own, a skill not approved, the
 mode that skips every confirmation, or a tool, model or mode the frame leaves out. A cut is not reported while one
-stands beyond it, its report keeps each one's digest, and no cut opens while one stands.
+stands beyond it, its report keeps each one's digest, and no cut opens while one stands. A subagent that proved its
+worth across phases can be proposed as a permanent one: a maestro approves it as a skill, one file
+`.brewstillery/agents/<name>/AGENT.md`, and Fabrewk writes it where its tool loads it (`.claude/agents/<name>.md`); it
+is no phase's, so no frame holds it and no cut waits for it.
 
 ## Extensions
 

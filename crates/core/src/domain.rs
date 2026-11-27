@@ -20,7 +20,8 @@ const GITIGNORE_1D: &str = "local/\n";
 pub const EXCLUDE: &str = "/.brewstillery/";
 
 const FILES: [&str; 6] = ["ALAMBIQUE.md", "FORMULA.md", "STATUS.md", "RULES.md", "settings.toml", ".gitignore"];
-const DIRS: [&str; 3] = ["data", "local", "skills"];
+// `agents/` holds the permanent subagents a maestro approved (formula 1g point 8).
+const DIRS: [&str; 4] = ["data", "local", "skills", "agents"];
 
 /// Every entry at the domain's top that is not part of it (REQ-DOM-2), in name order: a directory whose name is not an
 /// alias and not reserved is `ALIAS_INVALID`; anything else not listed, a listed name of the wrong kind, and a link

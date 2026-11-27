@@ -260,7 +260,10 @@ las herramientas en `allow`, los modelos en `models`, los modos de permisos en `
 fuera de su marco (`SUBAGENT_OUTSIDE`, C15): un campo que el adaptador no conoce, servidores o hooks propios, una skill
 no aprobada, el modo que salta toda confirmación, o una herramienta, un modelo o un modo que el marco deja fuera. Un
 corte no se reporta mientras uno quede fuera, su reporte guarda la huella de cada uno, y ningún corte abre mientras
-quede alguno.
+quede alguno. Un subagente que probó su valor en varias fases se puede proponer como permanente: un maestro lo aprueba
+como una skill, un solo archivo `.brewstillery/agents/<nombre>/AGENT.md`, y Fabrewk lo escribe donde su herramienta lo
+carga (`.claude/agents/<nombre>.md`); no es de ninguna fase, así que ningún marco lo limita y ningún corte espera por
+él.
 
 ## Extensiones
 

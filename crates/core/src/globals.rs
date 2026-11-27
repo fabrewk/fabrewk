@@ -16,6 +16,12 @@ use std::path::{Path, PathBuf};
 /// The folder of the skills, in the domain.
 pub const SKILLS: &str = "skills";
 
+/// The folder in the domain of a unit's kind: a permanent subagent's (formula 1g point 8), or a skill's. In the record a
+/// skill or a subagent is named by its folder and its name, `skills/<name>` or `agents/<name>`.
+pub fn folder(kind: &str) -> &'static str {
+    if kind == "agent" { "agents" } else { SKILLS }
+}
+
 /// The project file as a declaration's approval writes it (formula 1g point 2): it starts from the policy in force.
 pub const SETTINGS: Doc = Doc {
     file: "settings.toml",
@@ -98,8 +104,8 @@ fn files_in(base: &Path, rel: &str, code: Code) -> Result<Files, Error> {
 /// files is so in the record branch's tip and the person's index, which a commit of its files alone would otherwise
 /// overwrite; else `PROPOSAL_STALE`.
 pub fn unchanged(domain: &Path, repo: Option<&Repo>, before: &str, name: &str) -> Result<(), Error> {
-    let files = on_disk(domain, name)?;
-    let at = domain.join(SKILLS).join(name);
+    let files = files_in(domain, name, Code::SkillChanged)?;
+    let at = domain.join(name);
     if digest(&files) != before {
         return Err(refuse(
             Code::ProposalStale,
@@ -108,7 +114,7 @@ pub fn unchanged(domain: &Path, repo: Option<&Repo>, before: &str, name: &str) -
         ));
     }
     for (path, bytes) in files.iter().filter(|_| repo.is_some()) {
-        let rel = PathBuf::from(SKILLS).join(name).join(path);
+        let rel = PathBuf::from(name).join(path);
         let repo = repo.expect("filtered");
         if [committed(repo, &rel)?, staged(repo, &rel)?].iter().any(|h| h.as_deref() != Some(bytes.as_slice())) {
             return Err(refuse(
@@ -129,7 +135,7 @@ pub fn write(
     files: &Files,
     removed: &[String],
 ) -> Result<(Vec<PathBuf>, Vec<PathBuf>), Error> {
-    let root = domain.join(SKILLS).join(name);
+    let root = domain.join(name);
     let gone: Vec<PathBuf> = removed.iter().map(|p| root.join(p)).collect();
     for path in &gone {
         std::fs::remove_file(path).map_err(io_at(path))?;
@@ -152,6 +158,12 @@ pub fn write(
 
 /// Each approved skill's files, by name, as its approval's proposal gives them: the record's, never the folder's.
 pub fn approved_skills(record: &Replay) -> BTreeMap<String, Files> {
+    let strip = |(k, v): (String, Files)| Some((k.strip_prefix("skills/")?.to_owned(), v));
+    approved(record).into_iter().filter_map(strip).collect()
+}
+
+/// Each approved skill's and permanent subagent's files, by its folder and name.
+fn approved(record: &Replay) -> BTreeMap<String, Files> {
     let (all, mut out) = (crate::fermento::proposals(record).unwrap_or_default(), BTreeMap::new());
     let incorporated =
         record.streams.get("project").into_iter().flatten().filter(|e| e.kind == "proposal-incorporated");
@@ -162,6 +174,9 @@ pub fn approved_skills(record: &Replay) -> BTreeMap<String, Files> {
             (f["path"].as_str().unwrap_or_default().to_owned(), f["text"].as_str().unwrap_or_default().into())
         };
         let files: Files = listed.into_iter().flatten().map(file).collect();
+        // Before the permanent subagents, a skill's approval named it alone.
+        let name = if name.contains('/') { name.to_owned() } else { format!("{SKILLS}/{name}") };
+        let name = name.as_str();
         match files.is_empty() {
             true => _ = out.remove(name),
             false => _ = out.insert(name.to_owned(), files),
@@ -203,15 +218,24 @@ pub type ToolFiles = (BTreeMap<String, Vec<u8>>, Vec<(String, String, &'static s
 pub fn loads(record: &Replay, adapters: &[&Adapter]) -> ToolFiles {
     let (mut files, mut cannot) = (BTreeMap::new(), Vec::new());
     let Some(policy) = settings::in_force(record).ok().flatten() else { return (files, cannot) };
-    let (skills, declared) = (approved_skills(record), declared(&policy));
+    let (skills, declared) = (approved(record), declared(&policy));
     let tools: Vec<&str> = policy.settings.tables.keys().filter_map(|t| t.strip_prefix("tools.")).collect();
     for tool in &tools {
         let name = policy.settings.values.get(&format!("tools.{tool}.adapter")).map(|e| &e.value);
         let adapter =
             adapters.iter().find(|a| name == Some(&settings::Val::Str(a.program.adapter.unwrap_or_default().into())));
         let Some(a) = adapter else { continue };
-        for (skill, held) in &skills {
-            files.extend(held.iter().map(|(p, b)| (format!("{}/{skill}/{p}", a.project_skills), b.clone())));
+        for (rel, held) in &skills {
+            match (rel.strip_prefix("skills/"), rel.strip_prefix("agents/"), a.project_agents) {
+                (Some(skill), ..) => {
+                    files.extend(held.iter().map(|(p, b)| (format!("{}/{skill}/{p}", a.project_skills), b.clone())))
+                }
+                (_, Some(agent), Some(dir)) => {
+                    files.extend(held.get("AGENT.md").map(|b| (format!("{dir}/{agent}.md"), b.clone())))
+                }
+                (_, Some(agent), None) => cannot.push((agent.to_owned(), (*tool).to_owned(), "agent")),
+                _ => {}
+            }
         }
         let mut mine = Vec::new();
         for (g, _) in declared.iter().filter(|(_, t)| t.iter().any(|t| t == tool)) {
@@ -329,7 +353,8 @@ pub fn subagents(record: &Replay, adapters: &[&Adapter], root: &Path) -> Vec<(St
         let Some(a) = adapters.iter().find(mine) else { continue };
         let frame =
             declared.iter().find(|(g, t)| g.kind == "subagents" && t.iter().any(|t| t == tool)).map(|(g, _)| &g.name);
-        for agent in (a.agents)(root) {
+        let permanent = loads(record, adapters).0;
+        for agent in (a.agents)(root).into_iter().filter(|g| !permanent.contains_key(&g.path)) {
             let beyond = |key: &str, have: &[String]| {
                 frame.and_then(|f| list(f, key)).is_some_and(|l| have.iter().any(|h| !l.contains(h)))
             };
@@ -450,9 +475,10 @@ pub fn pins(record: &Replay) -> BTreeMap<String, String> {
         record.streams.get("project").into_iter().flatten().filter(|e| e.kind == "proposal-incorporated");
     for p in incorporated.map(|e| &e.value["payload"]) {
         let (name, result) = (p["name"].as_str().unwrap_or_default(), p["result"].as_str().unwrap_or_default());
+        let name = if name.contains('/') { name.to_owned() } else { format!("{SKILLS}/{name}") };
         match result == digest(&Files::new()) {
-            true => _ = out.remove(name),
-            false => _ = out.insert(name.to_owned(), result.to_owned()),
+            true => _ = out.remove(&name),
+            false => _ = out.insert(name, result.to_owned()),
         }
     }
     out
@@ -461,15 +487,17 @@ pub fn pins(record: &Replay) -> BTreeMap<String, String> {
 /// C7 for the skills (formula 1g point 1): each folder of `skills/` is one a maestro approved, as approved, and each
 /// approved one is there; every other case is `SKILL_CHANGED`.
 pub fn check(record: &Replay, domain: &Path) -> Vec<Error> {
-    let (dir, pins) = (domain.join(SKILLS), pins(record));
+    let pins = pins(record);
     let mut names: Vec<String> = pins.keys().cloned().collect();
-    for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
-        names.extend(entry.file_name().into_string().ok().filter(|n| !pins.contains_key(n)));
+    for dir in [SKILLS, "agents"] {
+        let entries = std::fs::read_dir(domain.join(dir)).into_iter().flatten().flatten();
+        let found = entries.filter_map(|e| e.file_name().into_string().ok()).map(|n| format!("{dir}/{n}"));
+        names.extend(found.filter(|n| !pins.contains_key(n)));
     }
     let mut out = Vec::new();
     for name in names {
-        let at = dir.join(&name);
-        let why = match (pins.get(&name), on_disk(domain, &name)) {
+        let at = domain.join(&name);
+        let why = match (pins.get(&name), files_in(domain, &name, Code::SkillChanged)) {
             (_, Err(e)) => {
                 out.push(e);
                 continue;
@@ -535,8 +563,9 @@ pub fn approval(domain: &Path, policy: &Policy, p: &Proposal) -> Result<Approval
     let u = &p.payload["units"][0];
     let (name, base) =
         (u["name"].as_str().unwrap_or_default().to_owned(), p.payload["base"].as_str().unwrap_or_default());
-    if u["kind"] == "skill" {
-        let current = on_disk(domain, &name).map_err(|e| vec![e])?;
+    if u["kind"] != "declaration" {
+        let name = format!("{}/{name}", folder(u["kind"].as_str().unwrap_or_default()));
+        let current = files_in(domain, &name, Code::SkillChanged).map_err(|e| vec![e])?;
         if digest(&current) != base {
             return Err(stale("the skill's folder is not the version the proposal starts from"));
         }
@@ -585,17 +614,18 @@ pub fn validate(record: &Replay, proposals: &BTreeMap<String, Proposal>) -> Vec<
                     && q["base"].as_str() == policy.as_deref()
                     && q["result"] == p["digest"] => {}
             ("proposal-incorporated", Some((q, u))) => {
-                let name = u["name"].as_str().unwrap_or_default();
-                let from = pins.get(name).unwrap_or(&empty);
-                let right = u["kind"] == "skill"
-                    && p["name"] == name
+                let kind = u["kind"].as_str().unwrap_or_default();
+                let name = format!("{}/{}", folder(kind), u["name"].as_str().unwrap_or_default());
+                let from = pins.get(&name).unwrap_or(&empty);
+                let right = kind != "declaration"
+                    && p["name"] == name.as_str()
                     && q["base"] == from.as_str()
                     && q["result"] == p["result"];
                 if !right {
                     errors
                         .push(bad(e, "a skill's approval starts from the version last approved and gives its result"));
                 }
-                pins.insert(name.to_owned(), p["result"].as_str().unwrap_or_default().to_owned());
+                pins.insert(name, p["result"].as_str().unwrap_or_default().to_owned());
             }
             ("policy-adopted" | "proposal-incorporated", _) => {
                 errors.push(bad(e, "an extension's approval names a proposal for it, from the text it replaces"));
