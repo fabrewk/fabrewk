@@ -64,6 +64,13 @@ el archivo:
 `fabrewk config` también muestra lo que tiene este equipo: las herramientas encontradas, el aislamiento y cada
 control, marcado como efectivo o cooperativo.
 
+Los límites propios de un equipo van en `machine.toml`, en su carpeta privada, bajo `[host]`: la memoria que puede
+tomar una corrida pesada (`memoryMegabytes`), sus `jobs` de compilación, el comando `scope` que la envuelve, el
+`environment` con que corre una compilación, y `notes` para lo demás que un agente debe saber; y cada rutina que libera
+disco como `[host.cleanup.<nombre>]`, con su `command` y quién la corre (`by`: `agent`, o solo `maestro`). No conceden
+nada. Ningún agente lee esa carpeta: `fabrewk config` los muestra, con origen `declared`, y las skills del proyecto
+nombran las claves, nunca las cifras.
+
 ## El ciclo del alambique
 
 1. Un mantenedor escribe sus ideas en su fermento, debajo del encabezado `## Maestro [input]`, numeradas o no, sin

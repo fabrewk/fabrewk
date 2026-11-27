@@ -60,6 +60,12 @@ tool, a model and an effort for building and for reviewing), then adopts the fil
 `fabrewk config` also shows what this machine has: the tools found, the confinement and every control, each marked
 as effective or cooperative.
 
+A machine's own limits go in `machine.toml`, in its private folder, under `[host]`: the memory a heavy run may take
+(`memoryMegabytes`), its build `jobs`, the `scope` command that wraps it, the `environment` a build runs with, and
+`notes` for anything else an agent must know; and each routine that frees disk as `[host.cleanup.<name>]`, its
+`command` and who runs it (`by`: `agent`, or `maestro` alone). They grant nothing. No agent reads that folder:
+`fabrewk config` shows them, source `declared`, and the project's skills name the keys, never the figures.
+
 ## The cycle of the alambique
 
 1. A maintainer writes their ideas in their fermento, under the heading `## Maestro [input]`, numbered or not, and

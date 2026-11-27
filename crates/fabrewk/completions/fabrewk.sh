@@ -6,7 +6,7 @@ _fabrewk() {
     else
         case $_fabrewk_command in
         status) _fabrewk_words='--json --compact --help' ;;
-        config) _fabrewk_words='--json --compact --help project.name languages.canonicalDocumentationLanguage languages.documentationLanguages languages.codeLanguage languages.evidenceLanguage languages.delegationLanguage languages.agentInteraction languages.interfaceLanguage maintainer.alias environment.shell limits.rounds limits.dispatches limits.minutes limits.freeDiskMegabytes review.differentProvider gate.protectedPaths gate.protectedNames git.signOff' ;;
+        config) _fabrewk_words='--json --compact --help project.name languages.canonicalDocumentationLanguage languages.documentationLanguages languages.codeLanguage languages.evidenceLanguage languages.delegationLanguage languages.agentInteraction languages.interfaceLanguage maintainer.alias environment.shell host.memoryMegabytes host.jobs host.scope host.environment host.notes limits.rounds limits.dispatches limits.minutes limits.freeDiskMegabytes review.differentProvider gate.protectedPaths gate.protectedNames git.signOff' ;;
         check) _fabrewk_words='--json --compact --help' ;;
         assess) _fabrewk_words='--mode --publication --alias --key --tool --lang --purpose --audience --excluded --json --compact --help' ;;
         apply) _fabrewk_words='--mode --publication --alias --key --tool --lang --purpose --audience --excluded --say --say-lang --json --help' ;;

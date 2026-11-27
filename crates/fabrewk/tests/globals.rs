@@ -439,3 +439,61 @@ fn formula_1g_5_what_this_machine_lacks_is_said_and_no_secret_is_shown() {
         }
     }
 }
+
+#[test]
+fn formula_1g_6_the_methods_hold_no_figure_of_this_machine_and_config_shows_its_limits() {
+    // The two skills of this repository keep the method and name the keys; the figures are each machine's.
+    let skills = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.brewstillery/skills");
+    for skill in ["verify-part", "codex-review"] {
+        let text = fs::read_to_string(skills.join(skill).join("SKILL.md")).unwrap();
+        for figure in [
+            "/home/",
+            "~/",
+            "$HOME",
+            ".rustup",
+            "7.3 GB",
+            "MemoryMax=",
+            "ulimit",
+            "1600000",
+            "-j 2",
+            "-j 1",
+            "--timeout 400",
+            "cargo +1.99.1",
+            "35 MB",
+            "2 GB",
+            "3 GB",
+        ] {
+            assert!(!text.contains(figure), "{skill} holds {figure:?}");
+        }
+        assert!(text.contains("host.notes") && text.contains("fabrewk config --json"), "{skill}");
+    }
+    // A machine's limits, from its private folder, shown by config as declared, granting nothing.
+    let fx = Fx::new("globals-host", "published");
+    fs::create_dir_all(fx.folder()).unwrap();
+    let machine = "[host]\nmemoryMegabytes = 2048\njobs = 2\nscope = [\"systemd-run\", \"--user\", \"--scope\"]\nnotes = [\"One heavy job at a time.\"]\n\n[host.cleanup.dev]\ncommand = [\"/opt/clean.sh\", \"--apply\"]\nby = \"agent\"\n";
+    fs::write(fx.folder().join("machine.toml"), machine).unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(fx.folder(), fs::Permissions::from_mode(0o700)).unwrap();
+    let doc = fx.run(&["config", "--json"]).doc();
+    let value = |key: &str| {
+        doc["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["key"] == key)
+            .cloned()
+            .unwrap_or_else(|| panic!("{key}: {doc}"))
+    };
+    assert_eq!(
+        (value("host.jobs")["value"].clone(), value("host.jobs")["source"].clone()),
+        (json!(2), json!("declared"))
+    );
+    assert_eq!(value("host.notes")["value"], json!(["One heavy job at a time."]));
+    assert_eq!(value("host.cleanup.dev.by")["value"], json!("agent"));
+    ok(&fx.run(&["check"]));
+    // Only the machine's file takes them: in the project file they are refused.
+    let path = fx.domain.join("settings.toml");
+    fs::write(&path, fs::read_to_string(&path).unwrap() + "\n[host]\njobs = 8\n").unwrap();
+    let ran = fx.run(&["check", "--json"]);
+    assert!(ran.status != 0 && ran.stdout.contains("SETTINGS_INVALID") && ran.stdout.contains("host.jobs"), "{ran:?}");
+}
