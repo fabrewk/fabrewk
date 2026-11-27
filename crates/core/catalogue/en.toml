@@ -316,6 +316,7 @@ failed = "The check found problems; errors: {errors}, warnings: {warnings}."
 C6 = "Each fermento has its Maestro heading and then its Agent heading, each once outside fenced code blocks; or, until its first sweep, the lines or the separator Fabrewk wrote before them."
 C7 = "The alambique and the formula are the texts a maestro last approved, each skill the version a maestro approved, and the tools' files those Fabrewk writes from them."
 C12 = "Every maintainer directory is listed in the policy, and its fermento, if it has one, is a regular file."
+C14 = "What the global extensions need on this machine is there, by name: an environment variable set, or a program in PATH; no value is read out or shown."
 C13 = "After the import, bootstrap/ contains exactly the imported files, byte for byte, with no links or empty directories."
 
 [severity]
@@ -1010,6 +1011,11 @@ event = "the tool has no hook event of that name"
 about = "A file a tool loads the project's global extensions from that is not the one Fabrewk writes (formula 1g point 3)"
 reason = "A file with which Claude Code or Codex loads the approved extensions is missing, changed by hand, not written by Fabrewk, or reached through a link, or a tool's skills folder holds a file no approved skill has."
 next = "Put back the file as Fabrewk wrote it, from Git, or move away the one that is not Fabrewk's: the next command that writes writes it again where it is missing. No one edits these files by hand."
+
+[code.NEED_MISSING]
+about = "What a global extension needs on this machine that it lacks (formula 1g point 5)"
+reason = "A global extension declares, by name, an environment variable this machine does not set or a program it does not have in PATH."
+next = "Set the variable in the tool's own store or this machine's environment, or install the program; nothing of it goes in the project. Fabrewk only tells whether it is there."
 
 [code.TOOL_FAILED]
 about = "An external tool failed"

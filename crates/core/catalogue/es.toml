@@ -280,6 +280,7 @@ failed = "La verificación encontró problemas; errores: {errors}, advertencias:
 C6 = "Cada fermento tiene su encabezado Maestro y después su encabezado Agente, cada uno una sola vez fuera de bloques de código; o, hasta su primer barrido, las líneas o el separador que Fabrewk escribía antes de ellos."
 C7 = "El alambique y la fórmula son los textos que un maestro aprobó por última vez, cada skill la versión que aprobó un maestro, y los archivos de las herramientas los que Fabrewk escribe con ellos."
 C12 = "Cada directorio de mantenedor está listado en la política, y su fermento, si tiene uno, es un archivo regular."
+C14 = "Lo que las extensiones globales necesitan en este equipo está, por su nombre: una variable de entorno definida, o un programa en PATH; ningún valor se lee ni se muestra."
 C13 = "Después de la importación, bootstrap/ contiene exactamente los archivos importados, byte por byte, sin enlaces ni directorios vacíos."
 
 [severity]
@@ -881,6 +882,10 @@ event = "la herramienta no tiene un evento de hook con ese nombre"
 [code.TOOL_FILE_CHANGED]
 reason = "Falta un archivo con que Claude Code o Codex cargan las extensiones aprobadas, se cambió a mano, no lo escribió Fabrewk o se llega a él por un enlace, o la carpeta de skills de una herramienta guarda un archivo que ninguna skill aprobada tiene."
 next = "Vuelve a poner el archivo como lo escribió Fabrewk, desde Git, o quita el que no es de Fabrewk: el siguiente comando que escribe lo vuelve a escribir donde falta. Nadie edita estos archivos a mano."
+
+[code.NEED_MISSING]
+reason = "Una extensión global declara, por su nombre, una variable de entorno que este equipo no define o un programa que no tiene en PATH."
+next = "Define la variable en el almacén propio de la herramienta o en el entorno de este equipo, o instala el programa; nada de eso va en el proyecto. Fabrewk solo dice si está."
 
 [code.TOOL_FAILED]
 reason = "Una herramienta externa falló; lo que imprimió se guarda como evidencia y nunca se muestra aquí."

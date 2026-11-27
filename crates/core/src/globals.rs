@@ -309,6 +309,32 @@ pub fn check_loads(root: &Path, record: &Replay, adapters: &[&Adapter]) -> Vec<E
     out
 }
 
+/// C14 (formula 1g point 5): each need of the global extensions in force, by its name: an environment variable (a name
+/// of capitals, digits and `_`) set and not empty, which this machine puts in the tool's store or its own; or a program
+/// found in `PATH`. Only whether it is there is read: no value is kept or shown. Each one this machine lacks is
+/// `NEED_MISSING`.
+pub fn needs(record: &Replay, path: Option<&std::ffi::OsStr>) -> Vec<Error> {
+    let Some(policy) = settings::in_force(record).ok().flatten() else { return Vec::new() };
+    let variable = |n: &str| n.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_');
+    let mut out = Vec::new();
+    for (key, entry) in
+        policy.settings.values.iter().filter(|(k, _)| k.starts_with("globals.") && k.ends_with(".needs"))
+    {
+        let settings::Val::List(names) = &entry.value else { continue };
+        for n in names {
+            let (met, what) = match variable(n) {
+                true => (std::env::var_os(n).is_some_and(|v| !v.is_empty()), "an environment variable"),
+                false => (crate::detect::search(path, n).is_some(), "a program in PATH"),
+            };
+            if !met {
+                let table = &key[..key.len() - ".needs".len()];
+                out.push(refuse(Code::NeedMissing, None, format!("{table} needs {n}, {what} this machine lacks")));
+            }
+        }
+    }
+    out
+}
+
 /// The extensions this machine's tools load from outside the project, by tool (formula 1g point 4): each found, whether
 /// it bears the name of a global extension, and what of the project's rules it contradicts. Shown, never touched.
 pub fn machine(record: Option<&Replay>, adapters: &[&Adapter], home: Option<&Path>, root: &Path) -> Value {

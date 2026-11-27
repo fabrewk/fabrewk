@@ -220,8 +220,10 @@ en la versión que aprobó un maestro y no guarda ninguna credencial ni nada de 
 - Cada una de las demás es una tabla `[globals.<nombre>]` del archivo del proyecto: su `kind` (`mcp`, `plugin`,
   `hook`, `install` u `other`), su `source`, la `version` aprobada y las `tools` que la cargan; el `command` que corre
   la herramienta, la `url` a la que llega, o el `event` y el `matcher` de un hook, cuando su tipo los tiene; y en
-  `needs`, solo por su nombre, lo que un equipo necesita para ella. Un valor con la ruta de un home o la forma de un
-  token se rechaza.
+  `needs`, solo por su nombre, lo que un equipo necesita para ella: un nombre en mayúsculas es una variable de
+  entorno, cualquier otro un programa. Un valor con la ruta de un home o la forma de un token se rechaza. Cada equipo
+  pone lo que una extensión necesita en el almacén propio de la herramienta o en su entorno; `fabrewk check` avisa de
+  cada cosa que le falta a este equipo (`NEED_MISSING`, C14), viendo solo si está, sin mostrar nunca un valor.
 
 El integrador propone cada una con sus permisos, su procedencia, su versión y sus efectos, y la respuesta del fermento
 los muestra. Un maestro la aprueba con un solo movimiento firmado, en el chat o en el fermento: se escriben los

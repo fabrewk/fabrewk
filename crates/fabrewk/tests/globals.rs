@@ -405,3 +405,37 @@ fn formula_1g_4_a_machines_own_extensions_are_shown_warned_about_and_left_as_the
     let claude = machine.as_array().unwrap().iter().find(|t| t["tool"] == "claude").unwrap();
     assert_eq!(claude["listed"], false);
 }
+
+#[test]
+fn formula_1g_5_what_this_machine_lacks_is_said_and_no_secret_is_shown() {
+    let fx = Fx::new_with("globals-needs", "published", TOOLS);
+    let needing = MCP.replace("[\"node\"]", "[\"git\", \"fabrewk-absent-program\", \"FABREWK_TEST_TOKEN\"]");
+    approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(&needing)));
+    // A token in this machine's private folder, which no output may hold.
+    let secret = "ghp_0123456789abcdefSECRET";
+    fs::create_dir_all(fx.folder()).unwrap();
+    fs::write(fx.folder().join("token"), secret).unwrap();
+    let ran = fx.run(&["check", "--json"]);
+    assert_eq!(ran.status, 0, "warnings alone: {ran:?}");
+    let missing: Vec<String> = ran.doc()["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["code"] == "NEED_MISSING")
+        .map(|f| f["detail"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(missing.len(), 2, "{missing:?}");
+    assert!(missing[0].contains("fabrewk-absent-program") && missing[1].contains("FABREWK_TEST_TOKEN"), "{missing:?}");
+    // Set, it is there; its value is never shown, nor the folder's token.
+    let doc = fx.run_env(&["check", "--json"], &[("FABREWK_TEST_TOKEN", secret)]).doc();
+    let codes: Vec<&Value> =
+        doc["findings"].as_array().unwrap().iter().filter(|f| f["code"] == "NEED_MISSING").collect();
+    assert_eq!(codes.len(), 1, "{codes:?}");
+    for command in ["check", "status", "config"] {
+        for json in [false, true] {
+            let args: Vec<&str> = if json { vec![command, "--json"] } else { vec![command] };
+            let ran = fx.run_env(&args, &[("FABREWK_TEST_TOKEN", secret)]);
+            assert!(!ran.all().contains(secret), "{command}: {ran:?}");
+        }
+    }
+}

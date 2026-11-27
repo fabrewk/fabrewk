@@ -96,13 +96,14 @@ Forma compacta (--compact), con la etiqueta y los campos de cada línea; un camp
 | C4 | El registro existe y no ha retrocedido: efectivo donde se recorre la historia de Git, cooperativo en un solo equipo. | `RECORD_ABSENT`, `RECORD_ROLLBACK`, `MARK_INVALID` | efectivo |
 | C5 | STATUS.md y RULES.md son lo que da una generación nueva a partir del registro. | `VIEW_STALE` | efectivo |
 | C6 | Cada fermento tiene su encabezado Maestro y después su encabezado Agente, cada uno una sola vez fuera de bloques de código; o, hasta su primer barrido, las líneas o el separador que Fabrewk escribía antes de ellos. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | efectivo |
-| C7 | El alambique y la fórmula son los textos que un maestro aprobó por última vez, cada skill la versión que aprobó un maestro, y los archivos de las herramientas los que Fabrewk escribe con ellos. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | efectivo |
+| C7 | El alambique y la fórmula son los textos que un maestro aprobó por última vez, cada skill la versión que aprobó un maestro, y los archivos de las herramientas los que Fabrewk escribe con ellos. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED`, `SKILL_CHANGED`, `TOOL_FILE_CHANGED` | efectivo |
 | C8 | Las entradas del dominio, los alias, su archivo de ignorados y la regla de ignorados del producto. | `DOMAIN_UNKNOWN_ENTRY`, `ALIAS_INVALID`, `GITIGNORE_CHANGED`, `DOMAIN_NOT_IGNORED` | efectivo |
 | C9 | Ningún archivo parece una credencial: una heurística. | `CREDENTIAL_SUSPECTED` | cooperativo |
 | C10 | Los archivos del registro están confirmados donde el modo de publicación los confirma. | `RECORD_UNCOMMITTED` | efectivo |
 | C11 | La carpeta privada da acceso solo a su dueño. | `PRIVATE_FOLDER_PERMISSIONS` | efectivo |
 | C12 | Cada directorio de mantenedor está listado en la política, y su fermento, si tiene uno, es un archivo regular. | `MAINTAINER_UNLISTED`, `FERMENTO_MISSING` | efectivo |
 | C13 | Después de la importación, bootstrap/ contiene exactamente los archivos importados, byte por byte, sin enlaces ni directorios vacíos. | `BOOTSTRAP_CHANGED` | efectivo |
+| C14 | Lo que las extensiones globales necesitan en este equipo está, por su nombre: una variable de entorno definida, o un programa en PATH; ningún valor se lee ni se muestra. | `NEED_MISSING` | cooperativo |
 
 ## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json] [--compact]`
 

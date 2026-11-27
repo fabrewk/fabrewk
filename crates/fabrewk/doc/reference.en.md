@@ -96,13 +96,14 @@ Compact form (--compact), each line's tag and fields; a field written as a dot i
 | C4 | The record is present and has not rolled back: effective where Git's history is walked, cooperative on one machine. | `RECORD_ABSENT`, `RECORD_ROLLBACK`, `MARK_INVALID` | effective |
 | C5 | STATUS.md and RULES.md are what a fresh generation from the record gives. | `VIEW_STALE` | effective |
 | C6 | Each fermento has its Maestro heading and then its Agent heading, each once outside fenced code blocks; or, until its first sweep, the lines or the separator Fabrewk wrote before them. | `SEPARATOR_MISSING`, `SEPARATOR_AMBIGUOUS`, `SEPARATOR_DAMAGED` | effective |
-| C7 | The alambique and the formula are the texts a maestro last approved, each skill the version a maestro approved, and the tools' files those Fabrewk writes from them. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED` | effective |
+| C7 | The alambique and the formula are the texts a maestro last approved, each skill the version a maestro approved, and the tools' files those Fabrewk writes from them. | `ALAMBIQUE_UNAPPROVED`, `FORMULA_UNAPPROVED`, `SKILL_CHANGED`, `TOOL_FILE_CHANGED` | effective |
 | C8 | The domain's entries, the aliases, its ignore file, and the product's ignore rule. | `DOMAIN_UNKNOWN_ENTRY`, `ALIAS_INVALID`, `GITIGNORE_CHANGED`, `DOMAIN_NOT_IGNORED` | effective |
 | C9 | No file looks like a credential: a heuristic. | `CREDENTIAL_SUSPECTED` | cooperative |
 | C10 | The record's files are committed where the publication mode commits them. | `RECORD_UNCOMMITTED` | effective |
 | C11 | The private folder gives access to its owner only. | `PRIVATE_FOLDER_PERMISSIONS` | effective |
 | C12 | Every maintainer directory is listed in the policy, and its fermento, if it has one, is a regular file. | `MAINTAINER_UNLISTED`, `FERMENTO_MISSING` | effective |
 | C13 | After the import, bootstrap/ contains exactly the imported files, byte for byte, with no links or empty directories. | `BOOTSTRAP_CHANGED` | effective |
+| C14 | What the global extensions need on this machine is there, by name: an environment variable set, or a program in PATH; no value is read out or shown. | `NEED_MISSING` | cooperative |
 
 ## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json] [--compact]`
 

@@ -204,7 +204,10 @@ approved and holds no credential and nothing of a machine.
 - Every other one is a table `[globals.<name>]` of the project file: its `kind` (`mcp`, `plugin`, `hook`, `install` or
   `other`), its `source`, the `version` approved and the `tools` that load it; the `command` the tool runs, the `url`
   it reaches, or a hook's `event` and `matcher`, when its kind has them; and in `needs`, by name only, what a machine
-  needs for it. A value with a home's path or the shape of a token is refused.
+  needs for it: a name in capitals is an environment variable, any other a program. A value with a home's path or the
+  shape of a token is refused. Each machine sets what an extension needs in the tool's own store or its environment;
+  `fabrewk check` warns of each one this machine lacks (`NEED_MISSING`, C14), looking only at whether it is there,
+  never showing a value.
 
 The integrator proposes each one with its permissions, provenance, version and effects, and the fermento's answer shows
 them. A maestro approves it with one signed move, in the chat or the fermento: the skill's files are written, or the

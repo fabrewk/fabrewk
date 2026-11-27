@@ -44,7 +44,11 @@ pub const CHECKS: &[Check] = &[
     Check { id: "C4", codes: &[RecordAbsent, RecordRollback, MarkInvalid], control: Effective },
     Check { id: "C5", codes: &[ViewStale], control: Effective },
     Check { id: "C6", codes: &[SeparatorMissing, SeparatorAmbiguous, SeparatorDamaged], control: Effective },
-    Check { id: "C7", codes: &[AlambiqueUnapproved, FormulaUnapproved], control: Effective },
+    Check {
+        id: "C7",
+        codes: &[AlambiqueUnapproved, FormulaUnapproved, SkillChanged, ToolFileChanged],
+        control: Effective,
+    },
     Check {
         id: "C8",
         codes: &[DomainUnknownEntry, AliasInvalid, GitignoreChanged, DomainNotIgnored],
@@ -55,6 +59,8 @@ pub const CHECKS: &[Check] = &[
     Check { id: "C11", codes: &[PrivateFolderPermissions], control: Effective },
     Check { id: "C12", codes: &[MaintainerUnlisted, FermentoMissing], control: Effective },
     Check { id: "C13", codes: &[BootstrapChanged], control: Effective },
+    // What the global extensions need on this machine (formula 1g point 5): its own store cannot be seen into.
+    Check { id: "C14", codes: &[NeedMissing], control: Cooperative },
 ];
 
 /// A control's name in the catalogue and in `--json`.
@@ -272,6 +278,8 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
             found.extend(docs.iter().filter_map(|doc| alambique::check(r, d, doc).err()).map(|e| ("C7", unknown(e))));
             found.extend(crate::globals::check(r, d).into_iter().map(|e| ("C7", unknown(e))));
             found.extend(crate::globals::check_loads(&cx.root, r, cx.adapters).into_iter().map(|e| ("C7", unknown(e))));
+            let path = std::env::var_os("PATH");
+            found.extend(crate::globals::needs(r, path.as_deref()).into_iter().map(|e| ("C14", e)));
         }
         Err(_) if !absent => found.push(("C7", refuse(CheckUnknown, Some(d), "the record does not replay"))),
         Err(_) => {}
@@ -335,7 +343,7 @@ fn render(cx: &Cx, found: Vec<(&str, Error)>, mode: Option<Publication>) -> Out 
     let mut entries = Vec::new();
     let mut text = String::new();
     for (id, e) in &found {
-        let warning = matches!(e.code(), Some(DomainUnknownEntry | PolicyPending));
+        let warning = matches!(e.code(), Some(DomainUnknownEntry | PolicyPending | NeedMissing));
         let check = CHECKS.iter().find(|c| c.id == *id).expect("a finding names a declared check");
         let control = control_of(check, mode);
         let mut v = cx.entry(e);
