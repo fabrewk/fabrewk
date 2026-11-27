@@ -214,7 +214,8 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
     let args = ["assess", "--alias", "ana", "--key", tabbed.to_str().unwrap(), "--publication", "published"];
     let human = fx.run(&args).stdout;
     assert!(
-        !human.contains("git config user.signingkey") && human.contains(&cli::say("en", "assess.unpastable", &[])),
+        !human.contains("git config --worktree user.signingkey")
+            && human.contains(&cli::say("en", "assess.unpastable", &[])),
         "{human}"
     );
     // What `apply` leaves to commit in a mode that commits no entry file, by hand and as a document.
@@ -279,9 +280,13 @@ fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
     for kind in ["any", "human", "fermento", "view", "guide", "run"] {
         assert!(kinds.contains(kind), "no command of {kind} in {printed:?}");
     }
-    for want in
-        ["fabrewk approve p-", "fabrewk authorize t-", "fabrewk apply ", "git config user.signingkey", "git add -- "]
-    {
+    for want in [
+        "fabrewk approve p-",
+        "fabrewk authorize t-",
+        "fabrewk apply ",
+        "git config --worktree user.signingkey",
+        "git add -- ",
+    ] {
         assert!(printed.iter().any(|(c, _)| c.starts_with(want)), "{want} in {printed:?}");
     }
     printed.sort();
@@ -307,8 +312,8 @@ fn items(field: &str) -> Vec<String> {
             out.push(it.next().unwrap().unwrap_or_else(|e| panic!("{field}: {e}")));
             rest = &rest[it.byte_offset()..];
         } else {
+            // A bare item may hold a quote past its first character (F1F-20).
             let end = rest.find(',').unwrap_or(rest.len());
-            assert!(!rest[..end].contains('"'), "{field}");
             out.push(rest[..end].to_owned());
             rest = &rest[end..];
         }
@@ -397,6 +402,16 @@ fn formula_1f_2_each_reading_command_gives_a_compact_form_with_stable_fields_sma
     // A word after `--` is an argument, never the other form (F1F-3).
     let after = fx.run(&["status", "--compact", "--", "--json"]);
     assert!(after.status == 2 && after.stdout.starts_with("fabrewk.usage/1\n"), "{after:?}");
+    // An applicable plan's apply command, a quoted value in it, is one field that reads as the document's (F1F-20).
+    let product = product("commands-compact-assess");
+    let key = product.keys.join("ana.pub").to_str().unwrap().to_owned();
+    let args =
+        ["assess", "--alias", "ana", "--key", &key, "--publication", "published", "--purpose", "A \"quoted\" term"];
+    let doc = product.run(&[&args[..], &["--json"]].concat()).doc();
+    let compact = product.run(&[&args[..], &["--compact"]].concat()).stdout;
+    let line = compact.lines().find(|l| l.starts_with("apply\t")).unwrap_or_else(|| panic!("{compact}"));
+    let fields: Vec<&str> = line.split('\t').collect();
+    assert_eq!(items(fields[2]), [doc["apply"][0]["command"].as_str().unwrap()], "{line}");
     // The two forms are one or the other.
     let both = fx.run(&["status", "--json", "--compact"]);
     assert_eq!((both.status, both.doc()["schema"].clone()), (2, json!("fabrewk.usage/1")), "{both:?}");
@@ -616,5 +631,45 @@ fn f1f_15_the_guide_leaves_the_tools_out_of_an_import() {
             let text = cli::say(lang, &format!("guide.{step}.text"), &[]);
             assert!(text.contains(word) && text.contains("bootstrap/") == (step == "ask"), "{lang} {step}: {text}");
         }
+        // What it says to do, not only that it names an import (F1F-22).
+        let never = if lang == "en" {
+            "--tool once for each tool and never in an import"
+        } else {
+            "--tool una vez por herramienta y nunca en una importación"
+        };
+        assert!(cli::say(lang, "guide.assess.text", &[]).contains(never), "{lang}");
     }
+}
+
+/// F1F-17 to F1F-19: Git's commands to sign take effect wherever the setting Git reads stands, a worktree's included;
+/// a private key Git names beside the public one counts only if it is there; and a plan with no command to run does
+/// not say to run them.
+#[test]
+fn f1f_17_to_19_git_s_commands_to_sign_are_the_ones_that_take_effect() {
+    let fx = product("commands-sign-worktree");
+    let ana = fx.keys.join("ana.pub").to_str().unwrap().to_owned();
+    let args = ["assess", "--alias", "ana", "--key", &ana, "--publication", "published", "--json"];
+    // A worktree's own signing key wins over the repository's: the command printed sets the worktree's.
+    fx.git(&["config", "extensions.worktreeConfig", "true"]);
+    fx.git(&["config", "--worktree", "user.signingkey", fx.keys.join("stranger.pub").to_str().unwrap()]);
+    let doc = fx.run(&args).doc();
+    assert!(doc["apply"].as_array().unwrap().is_empty(), "{doc}");
+    for c in doc["plan"]["next"].as_array().unwrap().iter().filter_map(|c| c["command"].as_str()) {
+        fx.program("sh", &["-c", c]);
+    }
+    let doc = fx.run(&args).doc();
+    assert_eq!(doc["plan"]["git"]["signs"], true, "{doc}");
+    assert!(!doc["apply"].as_array().unwrap().is_empty(), "{doc}");
+    // Git names a private key whose file is not there, beside the public key given: Git cannot sign with it.
+    let fx = product("commands-sign-sibling");
+    let dir = fx.root.parent().unwrap().join("elsewhere");
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(fx.keys.join("ana.pub"), dir.join("ana.pub")).unwrap();
+    fx.git(&["config", "user.signingkey", dir.join("ana").to_str().unwrap()]);
+    let given = dir.join("ana.pub").to_str().unwrap().to_owned();
+    let doc = fx.run(&["assess", "--alias", "ana", "--key", &given, "--publication", "published", "--json"]).doc();
+    assert_eq!((doc["plan"]["git"]["signs"].clone(), doc["apply"].clone()), (json!(false), json!([])), "{doc}");
+    // A key that is not there gives no command, and the plan does not say to run any.
+    let human = fx.run(&["assess", "--alias", "ana", "--key", "nowhere.pub", "--publication", "published"]).stdout;
+    assert!(!human.contains(&cli::say("en", "assess.cannot-sign", &[])), "{human}");
 }

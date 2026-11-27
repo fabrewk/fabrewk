@@ -696,14 +696,20 @@ fn assessed(asked: &Asked) -> Result<(Value, String), Error> {
         public.push(".pub");
         let held = match named.to_str().and_then(|n| n.strip_prefix("key::")) {
             Some(literal) => key_blob(literal.trim()) == key_blob(k),
-            None => !named.is_empty() && (same(root.join(&named)) || same(root.join(&public))),
+            // The private key beside it counts only if it is there, as Git's signer needs it; never opened (F1F-18).
+            None => {
+                !named.is_empty()
+                    && (same(root.join(&named)) || (root.join(&named).exists() && same(root.join(&public))))
+            }
         };
         signs = ssh && held;
         if !ssh {
-            next.extend(commands("git config gpg.format", &[(String::new(), "ssh")]));
+            // The worktree's setting, which wins over the repository's when it has one, and is the repository's when it
+            // has none (`git config --worktree`; F1F-17).
+            next.extend(commands("git config --worktree gpg.format", &[(String::new(), "ssh")]));
         }
         if !held {
-            next.extend(commands("git config user.signingkey", &[(String::new(), given)]));
+            next.extend(commands("git config --worktree user.signingkey", &[(String::new(), given)]));
         }
     }
     // The plan's files (point 5), for `adopt`; in a domain that holds `bootstrap/` and no record, an import (D-113).
@@ -942,7 +948,10 @@ fn render(lang: &str, plan: &Value, digest: &str, apply: &[Value]) -> String {
         _ if !apply.is_empty() => "apply",
         "none" => "cannot-none",
         "review" => "cannot-review",
-        _ if plan["git"]["signs"] == false && list(&plan["incomplete"]).is_empty() => "cannot-sign",
+        // Only when the plan gives Git's commands to run (F1F-19).
+        _ if plan["git"]["signs"] == false && list(&plan["next"]).iter().any(|n| n.get("command").is_some()) => {
+            "cannot-sign"
+        }
         _ => "cannot-incomplete",
     };
     out += &format!("{}\n", t(why, &[]));

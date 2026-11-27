@@ -599,7 +599,7 @@ Un maestro, o un agente dentro de la fórmula aprobada, inicia la ejecución con
 - `--json`: Da la salida como un solo documento JSON con un campo schema.
 - `--help`: Muestra esta ayuda.
 
-Tus palabras: Dicen por qué inicias la ejecución de una tarea autorizada, o terminas la integración de una aceptada. El registro las guarda tal cual, firmadas con tu llave. Un agente dentro de la fórmula aprobada ejecuta sin ellas.
+Tus palabras: Dicen por qué inicias la ejecución de una tarea autorizada: el registro las guarda tal cual, firmadas con tu llave. Terminar la integración de una tarea aceptada también las pide, y el registro guarda solo los eventos de Fabrewk de esa integración (D-087 punto 2). Un agente dentro de la fórmula aprobada ejecuta sin ellas.
 
 Movimientos que puede causar: `run-started` (ejecución iniciada), `attempt-started` (intento iniciado), `attempt-ended` (intento terminado), `candidate-recorded` (candidato registrado), `check-recorded` (comprobación registrada), `review-recorded` (revisión registrada), `task-verified` (tarea verificada), `task-halted` (tarea detenida), `merge-failed` (integración fallida), `task-integrated` (tarea integrada).
 

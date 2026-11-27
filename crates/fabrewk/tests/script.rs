@@ -272,16 +272,15 @@ fn req_ins_6_the_script_installs_exactly_one_file_from_a_verified_release() {
         assert!(ran.stdout.contains(said), "{said}: {ran:?}");
     }
     assert!(!ran.stdout.contains("fixture ran"), "{ran:?}");
-    // Each line for a shell pastes as it is in that shell (formula 1f point 1).
-    for (shell, flag, line) in [
-        ("fish", "--no-execute", "fish_add_path ~/.local/bin"),
-        ("dash", "-n", "export PATH=\"$HOME/.local/bin:$PATH\""),
+    // Each line for a shell pastes as it is in that shell, and follows the line that names that shell (formula 1f
+    // point 1; F1F-10).
+    for (shell, flag, label, line) in [
+        ("fish", "--no-execute", "add it in fish with:", "fish_add_path ~/.local/bin"),
+        ("dash", "-n", "or in a POSIX shell, in ~/.profile, with:", "export PATH=\"$HOME/.local/bin:$PATH\""),
     ] {
         let out = Command::new(shell).args([flag, "-c", line]).output().unwrap();
-        assert!(
-            out.status.success() && ran.stdout.contains(&format!("fabrewk install:   {line}\n")),
-            "{shell}: {line}"
-        );
+        let pair = format!("{label}\nfabrewk install:   {line}\n");
+        assert!(out.status.success() && ran.stdout.contains(&pair), "{shell}: {line}: {}", ran.stdout);
     }
     // Piped into the shell, as `curl … | sh` runs it, with the directory on the path: the same one file, replaced
     // through a temporary file in that directory, and no word on the path.

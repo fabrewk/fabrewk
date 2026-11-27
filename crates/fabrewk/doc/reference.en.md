@@ -599,7 +599,7 @@ A maestro, or an agent inside the approved formula, starts the confined run of a
 - `--json`: Gives the output as one JSON document with a schema field.
 - `--help`: Shows this help.
 
-Your words: They say why you start the run of an authorized task, or finish the integration of an accepted one. The record keeps them verbatim, signed with your key. An agent inside the approved formula runs with none.
+Your words: They say why you start the run of an authorized task: the record keeps them verbatim, signed with your key. Finishing the integration of an accepted task asks for them too, and the record keeps only Fabrewk's events of it (D-087 point 2). An agent inside the approved formula runs with none.
 
 Moves it may cause: `run-started` (run started), `attempt-started` (attempt started), `attempt-ended` (attempt ended), `candidate-recorded` (candidate recorded), `check-recorded` (check recorded), `review-recorded` (review recorded), `task-verified` (task verified), `task-halted` (task halted), `merge-failed` (integration failed), `task-integrated` (task integrated).
 

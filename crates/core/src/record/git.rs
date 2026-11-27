@@ -554,7 +554,11 @@ fn fermento_removals(repo: &Repo, index: Option<&Path>) -> Result<(String, Strin
 /// lock file, made only if no other Git holds it, then renamed over it (F1E-17). False when it could not.
 fn swap_index(index: &Path, expected: Option<Vec<u8>>, bytes: &[u8]) -> bool {
     let lock = index.with_extension("lock");
-    let Ok(mut f) = std::fs::OpenOptions::new().write(true).create_new(true).open(&lock) else { return false };
+    // Another Git holds its lock for a moment: it is waited for, for a second at most.
+    let open = || std::fs::OpenOptions::new().write(true).create_new(true).open(&lock);
+    let wait =
+        |f: Option<std::fs::File>| f.or_else(|| (std::thread::sleep(std::time::Duration::from_millis(25)), None).1);
+    let Some(mut f) = (0..40).find_map(|_| wait(open().ok())) else { return false };
     let done = std::fs::read(index).ok() == expected
         && f.write_all(bytes).and_then(|_| f.sync_all()).is_ok()
         && std::fs::rename(&lock, index).is_ok();
@@ -730,11 +734,20 @@ fn attempt(
         let commit = line(git(repo, &os(&args), message.as_bytes(), None)?);
         fault::point();
         // The person's index as it was, its bytes and so its entries' flags, to put back on a refusal (F1E-17).
-        let index = git(repo, &os(&["rev-parse", "--path-format=absolute", "--git-path", "index"]), b"", None)?;
-        let index = PathBuf::from(line(index));
-        let saved = std::fs::read(&index).ok();
-        let held = untrack_fermentos(repo, None)?;
-        let untracked = std::fs::read(&index).ok();
+        let person = git(repo, &os(&["rev-parse", "--path-format=absolute", "--git-path", "index"]), b"", None)?;
+        let person = PathBuf::from(line(person));
+        let saved = std::fs::read(&person).ok();
+        // The fermentos leave a copy of it, put in place under Git's lock, so that the bytes a refusal finds there are
+        // known to be this command's; through the index itself when another Git wrote it meanwhile.
+        let copy = index.with_extension("person");
+        let mut ours = saved.as_ref().filter(|s| std::fs::write(&copy, s).is_ok()).map(|_| ());
+        let mut held = if ours.is_some() { untrack_fermentos(repo, Some(&copy))? } else { String::new() };
+        let mut untracked = ours.and_then(|_| std::fs::read(&copy).ok());
+        ours = untracked.as_ref().filter(|b| held.is_empty() || swap_index(&person, saved.clone(), b)).map(|_| ());
+        let _ = std::fs::remove_file(&copy);
+        if ours.is_none() {
+            (held, untracked) = (untrack_fermentos(repo, None)?, None);
+        }
         fault::point();
         fault::pause("index-untracked");
         let old = base.clone().unwrap_or_default();
@@ -742,7 +755,7 @@ fn attempt(
         let moved = run(command(repo, &update), b"")?;
         // A branch that did not move leaves the person's index as it was: a refusal changes nothing (F1E-17). Its bytes
         // are put back, under Git's own lock, when nothing wrote it since; its entries otherwise.
-        if !moved.status.success() && !held.is_empty() && !saved.is_some_and(|s| swap_index(&index, untracked, &s)) {
+        if !moved.status.success() && !held.is_empty() && !saved.is_some_and(|s| swap_index(&person, untracked, &s)) {
             let put = git(repo, &os(&["update-index", "-z", "--index-info"]), held.as_bytes(), None);
             earlier.extend(put.err().map(|e| e.detail()));
         }

@@ -136,7 +136,7 @@ words = "They say why you reject the task: what is wrong, so that whoever correc
 about = "The command that starts a task's run"
 summary = "A maestro, or an agent inside the approved formula, starts the confined run of an authorized task, or of a stage's next one, or finishes the integration of an accepted task."
 arg = "The task or the stage, by its identifier (t-… or s-…)."
-words = "They say why you start the run of an authorized task, or finish the integration of an accepted one. The record keeps them verbatim, signed with your key. An agent inside the approved formula runs with none."
+words = "They say why you start the run of an authorized task: the record keeps them verbatim, signed with your key. Finishing the integration of an accepted task asks for them too, and the record keeps only Fabrewk's events of it (D-087 point 2). An agent inside the approved formula runs with none."
 
 [command.close]
 about = "The command that closes a stage"

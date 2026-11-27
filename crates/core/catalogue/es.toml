@@ -118,7 +118,7 @@ words = "Dicen por qué rechazas la tarea: qué está mal, para que quien la cor
 [command.run]
 summary = "Un maestro, o un agente dentro de la fórmula aprobada, inicia la ejecución confinada de una tarea autorizada, o de la siguiente de una etapa, o termina la integración de una tarea aceptada."
 arg = "La tarea o la etapa, por su identificador (t-… o s-…)."
-words = "Dicen por qué inicias la ejecución de una tarea autorizada, o terminas la integración de una aceptada. El registro las guarda tal cual, firmadas con tu llave. Un agente dentro de la fórmula aprobada ejecuta sin ellas."
+words = "Dicen por qué inicias la ejecución de una tarea autorizada: el registro las guarda tal cual, firmadas con tu llave. Terminar la integración de una tarea aceptada también las pide, y el registro guarda solo los eventos de Fabrewk de esa integración (D-087 punto 2). Un agente dentro de la fórmula aprobada ejecuta sin ellas."
 
 [command.close]
 summary = "Un maestro, o un agente dentro de la fórmula aprobada, cierra una etapa autorizada cuando todas sus tareas terminaron, cada fermento se barrió después de la última, el alambique es el aprobado por última vez y el registro está confirmado."

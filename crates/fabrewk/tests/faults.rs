@@ -2042,6 +2042,49 @@ fn f1e_17_a_file_staged_while_the_record_commit_runs_is_kept_on_a_refused_race()
     assert_eq!(fx.git(&["ls-files", "-s", "--", rel]), staged);
 }
 
+/// F1E-17: another Git holding the index's lock for a moment when a refused race puts the index back is waited for:
+/// the index is as it was, flags included, and no lock is left.
+#[test]
+fn f1e_17_a_lock_held_for_a_moment_is_waited_for_on_a_refused_race() {
+    let fx = Fx::new("race-locked", "published");
+    let rel = ".brewstillery/xel/fermento.md";
+    before_1e(&fx, &lines_fermento("OLD\n"));
+    fs::write(fx.domain.join("xel/fermento.md"), lines_fermento("NEW STAGED\n")).unwrap();
+    fx.git(&["add", rel]);
+    fx.git(&["update-index", "--assume-unchanged", "README.md"]);
+    let before = (fx.git(&["ls-files", "-s", "--debug"]), fx.git(&["ls-files", "-v"]));
+    empty_answer(&fx);
+    let steps = fx.root.parent().unwrap().join("steps");
+    fs::create_dir(&steps).unwrap();
+    let child = paused(&fx, &["sweep", "xel", "--answer", "answer.json"], "index-untracked", &steps);
+    // Someone else's commit of a view the record commit holds, made through an index of its own.
+    let other = fx.root.parent().unwrap().join("other-index");
+    let git_other = |args: &[&str]| {
+        let mut c = Command::new("git");
+        isolate(&mut c, &fx.home, None);
+        let out = c.current_dir(&fx.root).env("GIT_INDEX_FILE", &other).args(args).output().unwrap();
+        String::from_utf8(out.stdout).unwrap().trim_end().to_owned()
+    };
+    git_other(&["read-tree", "HEAD"]);
+    fs::write(fx.root.join("view.txt"), "Someone else's view\n").unwrap();
+    let blob = fx.git(&["hash-object", "-w", "view.txt"]);
+    git_other(&["update-index", "--add", "--cacheinfo", &format!("100644,{blob},.brewstillery/STATUS.md")]);
+    let tip = fx.git(&["commit-tree", &git_other(&["write-tree"]), "-p", "HEAD", "-m", "someone"]);
+    fx.git(&["update-ref", "refs/heads/main", &tip]);
+    let lock = fx.root.join(".git/index.lock");
+    fs::write(&lock, b"").unwrap();
+    let held = lock.clone();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        fs::remove_file(held).unwrap();
+    });
+    let ran = resume(child, "index-untracked", &steps);
+    release.join().unwrap();
+    assert!(ran.status == 1 && ran.stderr.contains("RECORD_COMMIT_RACE"), "{ran:?}");
+    assert_eq!((fx.git(&["ls-files", "-s", "--debug"]), fx.git(&["ls-files", "-v"])), before);
+    assert!(!lock.exists());
+}
+
 /// F1E-17: an intent to add, `git add -N`, of an ignored fermento survives a refused race as it was.
 #[test]
 fn f1e_17_an_intent_to_add_survives_a_refused_race() {
