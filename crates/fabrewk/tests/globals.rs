@@ -1123,3 +1123,89 @@ fn f1g_30_f1g_33_f1g_34_f1g_35_f1g_36_what_the_tip_holds_of_a_person_s_or_a_reti
     sweep(&fx);
     assert!(fx.git(&["show", ":.brewstillery/settings.toml"]).contains("name = \"staged\""));
 }
+
+// Codex's fourth review pass of 1g.
+
+#[test]
+fn f1g_39_f1g_42_the_project_file_reaches_the_tip_and_a_staged_deletion_is_left() {
+    let fx = Fx::new_with("f1g-39", "published", TOOLS);
+    let path = fx.domain.join("settings.toml");
+    let before = fs::read_to_string(&path).unwrap();
+    approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(MCP)));
+    let after = fs::read_to_string(&path).unwrap();
+    // As a stop after the file is written and before its commit alone leaves it: on disk new, in Git the policy before.
+    fs::write(&path, &before).unwrap();
+    fx.commit("the policy before in Git");
+    fs::write(&path, &after).unwrap();
+    sweep(&fx);
+    assert_eq!(fx.git(&["show", "HEAD:.brewstillery/settings.toml"]), after.trim_end());
+    // A deletion staged by hand of the policy before: the file is not written over it.
+    let fx = Fx::new_with("f1g-42", "published", TOOLS);
+    let path = fx.domain.join("settings.toml");
+    let before = fs::read_to_string(&path).unwrap();
+    approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(MCP)));
+    fs::write(&path, &before).unwrap();
+    fx.commit("the policy before in Git");
+    fx.git(&["rm", "-q", "--cached", ".brewstillery/settings.toml"]);
+    sweep(&fx);
+    assert_eq!(fs::read_to_string(&path).unwrap(), before);
+}
+
+#[test]
+fn f1g_44_f1g_46_f1g_49_comments_in_items_retired_copies_and_every_subagent_named() {
+    let fx = Fx::new_with("f1g-44", "published", TOOLS);
+    approved(
+        &fx,
+        "frame.json",
+        declaration_edit(&fx, "subagents", Some(&FRAME.replace("[\"Read\", \"Grep\"]", "[\"Read\"]"))),
+    );
+    let agent = fx.root.join(".claude/agents/reader.md");
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    // A list item's comment is no part of it; a quoted value holding `#` is read as nothing it allows.
+    fs::write(&agent, AGENT_FILE.replace("tools: Read, Grep", "tools:\n  - Read # it reads")).unwrap();
+    assert_eq!(c15(&fx), Vec::<String>::new());
+    fs::write(&agent, AGENT_FILE.replace("tools: Read, Grep", "tools: \"Read # Bash\"")).unwrap();
+    assert_eq!(c15(&fx).len(), 1);
+    // Two beyond the frame: the cut's report names both.
+    fs::write(&agent, AGENT_FILE.replace("Read, Grep", "Bash")).unwrap();
+    fs::write(
+        fx.root.join(".claude/agents/writer.md"),
+        AGENT_FILE.replace("name: reader", "name: writer").replace("Read, Grep", "Read").replace("sonnet", "opus"),
+    )
+    .unwrap();
+    fs::write(
+        fx.domain.join("FORMULA.md"),
+        "# Formula\n\n## Phase 1: the first\n\n### 1a. The first cut\n\n1. Do it.\n",
+    )
+    .unwrap();
+    ok(&fx.run(&["approve", "formula", "--say", SAY]));
+    let kept = (fs::read(&agent).unwrap(), fs::read(fx.root.join(".claude/agents/writer.md")).unwrap());
+    fs::remove_file(&agent).unwrap();
+    fs::remove_file(fx.root.join(".claude/agents/writer.md")).unwrap();
+    ok(&fx.run(&["cut", "1a"]));
+    fs::write(&agent, &kept.0).unwrap();
+    fs::write(fx.root.join(".claude/agents/writer.md"), &kept.1).unwrap();
+    let ran = fx.run(&["cut", "1a", "--report", "--json"]);
+    let refusals = ran.doc()["refusals"].to_string();
+    assert!(ran.status != 0 && refusals.contains("reader.md") && refusals.contains("writer.md"), "{ran:?}");
+    fs::remove_file(&agent).unwrap();
+    fs::remove_file(fx.root.join(".claude/agents/writer.md")).unwrap();
+    // A retired permanent subagent whose copy a stop left: check reports it.
+    let after: Files = [("AGENT.md".to_owned(), AGENT_FILE.as_bytes().to_vec())].into();
+    let unit = json!({"kind": "agent", "name": "keeper", "text": null, "assessment": assessment(), "files": [{"path": "AGENT.md", "text": AGENT_FILE}]});
+    approved(
+        &fx,
+        "a1.json",
+        json!({"target": "extensions", "base": digest(&Files::new()), "keys": [], "result": digest(&after), "units": [unit.clone()]}),
+    );
+    let mut gone = unit;
+    gone["files"] = json!(null);
+    approved(
+        &fx,
+        "a2.json",
+        json!({"target": "extensions", "base": digest(&after), "keys": [], "result": digest(&Files::new()), "units": [gone]}),
+    );
+    fs::create_dir_all(fx.root.join(".claude/agents")).unwrap();
+    fs::write(fx.root.join(".claude/agents/keeper.md"), AGENT_FILE).unwrap();
+    check_reports(&fx, ".claude/agents/keeper.md");
+}

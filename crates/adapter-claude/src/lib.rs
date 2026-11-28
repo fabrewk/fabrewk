@@ -27,7 +27,7 @@ pub const ADAPTER: Adapter = Adapter {
     provider: "anthropic",
     markers: &["CLAUDECODE"],
     protected: &["CLAUDE.md", ".claude", ".mcp.json"],
-    residual: &["tool-credential", "audit-limit", "tool-flags", "mcp-approval"],
+    residual: &["tool-credential", "audit-limit", "tool-flags", "mcp-approval", "subagent-bounds"],
     machine: &[".git"],
     credential: ".claude/.credentials.json",
     expiry,
@@ -82,15 +82,19 @@ fn agents(root: &Path) -> Vec<Agent> {
         let text = text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned();
         let front = text.strip_prefix("---\n").and_then(|t| t.split_once("\n---").map(|p| p.0.to_owned()));
         let (mut fields, mut unread): (Vec<(String, Vec<String>)>, bool) = (Vec::new(), false);
+        // A comment after a space or a tab is no part of a value or an item (F1G-24); a quoted one holding `#` is a form
+        // this reader does not read (F1G-44).
+        let bare = |s: &str| s.split([' ', '\t']).take_while(|w| !w.starts_with('#')).collect::<Vec<_>>().join(" ");
+        let quoted = |s: &str| s.contains(['"', '\'']) && s.contains('#');
         for line in front.as_deref().unwrap_or_default().lines().filter(|l| !l.trim().is_empty()) {
-            let item = line.trim().strip_prefix("- ").map(|i| i.trim().trim_matches(['"', '\'']).to_owned());
+            unread |= quoted(line);
+            let item = line.trim().strip_prefix("- ").map(|i| bare(i).trim().trim_matches(['"', '\'']).to_owned());
             match (line.starts_with([' ', '\t', '-']), line.split_once(':'), fields.last_mut()) {
                 (true, _, Some(last)) if item.is_some() => last.1.extend(item),
                 (false, Some((key, value)), _) => {
                     // A form this reader does not read is beyond the frame, never an empty list (F1G-13): a flow
                     // sequence or a map that goes on past its line, a block scalar, an alias or a tag.
-                    // An inline comment is no part of the value (F1G-24).
-                    let v = value.split([' ', '\t']).take_while(|w| !w.starts_with('#')).collect::<Vec<_>>().join(" ");
+                    let v = bare(value);
                     let v = v.trim();
                     unread |= v.starts_with('[') != v.ends_with(']') || v.starts_with(['{', '|', '>', '&', '*', '!']);
                     let words = v.trim_start_matches('[').trim_end_matches(']').split(',');

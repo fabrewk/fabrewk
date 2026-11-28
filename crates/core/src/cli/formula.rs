@@ -131,8 +131,10 @@ fn recorded(cx: &Cx, id: &str, report: bool, record: &Replay) -> Result<Plan<Val
     // A cut is not reported while a phase's subagent stands beyond its frame, and its report keeps each one's digest;
     // no cut opens while one stands (formula 1g point 8).
     let agents = crate::globals::subagents(record, cx.adapters, &cx.root);
-    if let Some(e) = crate::globals::outside(record, cx.adapters, &cx.root).into_iter().next().filter(|_| report) {
-        return Err(e.into());
+    // Each one beyond its frame, named with its bound (F1G-49).
+    let beyond = crate::globals::outside(record, cx.adapters, &cx.root);
+    if report && !beyond.is_empty() {
+        return Err(Failed::Refused(beyond));
     }
     if let Some((p, ..)) = agents.first().filter(|_| !report) {
         let why = format!("{p} stands: the integrator retires the subagents of the cut before another opens");

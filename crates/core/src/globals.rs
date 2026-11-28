@@ -155,7 +155,7 @@ pub fn write(
         let at = root.join(path);
         let dir = at.parent().unwrap_or(&root);
         std::fs::create_dir_all(dir).map_err(io_at(dir))?;
-        crate::record::write_atomic(&at, bytes)?;
+        crate::record::write_atomic_via(&at, bytes, &domain.join("local/tmp"))?;
         written.push(at);
     }
     Ok((written, gone))
@@ -287,7 +287,7 @@ fn adopted<'a>(policy: &Policy, adapters: &[&'a Adapter]) -> Vec<(&'a Adapter, V
 pub type Index<'a> = &'a dyn Fn(&str) -> Result<(Option<Vec<u8>>, Option<Vec<u8>>), Error>;
 
 /// The paths Git holds under some places, absolute, the index's and the tip's.
-pub type Tracked<'a> = &'a dyn Fn(&[PathBuf]) -> Vec<PathBuf>;
+pub type Tracked<'a> = &'a dyn Fn(&[PathBuf]) -> Result<Vec<PathBuf>, Error>;
 
 /// Every digest Fabrewk gave each file in some state of the record, by its path from the root: a file whose bytes are
 /// none of these is not Fabrewk's (F1G-4, F1G-6, F1G-21, F1G-22).
@@ -383,7 +383,7 @@ pub fn settled(
         );
     }
     let mut gone = Vec::new();
-    for p in tracked(&places) {
+    for p in tracked(&places)? {
         let rel = p.strip_prefix(root).ok().and_then(Path::to_str).unwrap_or_default();
         let (staged, head) = index(rel)?;
         // Fabrewk's in the tip and the index: a stopped removal's leftover leaves both (F1G-5, F1G-22).
@@ -405,7 +405,11 @@ pub fn ours(known: &Known, rel: &str, bytes: &Option<Vec<u8>>) -> bool {
 
 /// The project file, written again as the policy in force when the last adoption approved a declaration and the file
 /// is still the policy before it, as an approval stopped before the file leaves it (F1G-4): its path, when written.
-pub fn restore_policy(record: &Replay, domain: &Path, (tmp, index): (&Path, Index)) -> Result<Option<PathBuf>, Error> {
+pub fn restore_policy(
+    record: &Replay,
+    domain: &Path,
+    (tmp, index, published): (&Path, Index, bool),
+) -> Result<Option<PathBuf>, Error> {
     let adoptions: Vec<&Value> = record
         .streams
         .get("project")
@@ -416,20 +420,24 @@ pub fn restore_policy(record: &Replay, domain: &Path, (tmp, index): (&Path, Inde
         .collect();
     let path = domain.join("settings.toml");
     match adoptions[..] {
-        // Its file regular, through no link, and Git's index and tip still the policy before (F1G-35).
-        [.., before, last]
-            if last.get("proposal").is_some()
-                && crate::code::unlinked(domain, "settings.toml")
-                && std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file())
-                && std::fs::read(&path).ok().as_deref() == before["content"].as_str().map(str::as_bytes)
-                && [index(".brewstillery/settings.toml")?].iter().all(|(i, h)| {
-                    [i, h]
-                        .iter()
-                        .all(|b| b.as_deref().is_none_or(|b| Some(b) == before["content"].as_str().map(str::as_bytes)))
-                }) =>
-        {
-            crate::record::write_atomic_via(&path, last["content"].as_str().unwrap_or_default().as_bytes(), tmp)?;
-            Ok(Some(path))
+        // Its file regular, through no link; in the mode that publishes, Git's index and tip the policy before exactly,
+        // a staged deletion none of it (F1G-35, F1G-42).
+        [.., before, last] if last.get("proposal").is_some() && crate::code::unlinked(domain, "settings.toml") => {
+            let (old, new) =
+                (before["content"].as_str().unwrap_or_default(), last["content"].as_str().unwrap_or_default());
+            let now =
+                std::fs::symlink_metadata(&path).ok().filter(|m| m.is_file()).and_then(|_| std::fs::read(&path).ok());
+            let (staged, head) = index(".brewstillery/settings.toml")?;
+            let held = |x: &Option<Vec<u8>>| if published { x.as_deref() == Some(old.as_bytes()) } else { x.is_none() };
+            match now.as_deref() {
+                Some(n) if n == old.as_bytes() && held(&staged) && held(&head) => {
+                    crate::record::write_atomic_via(&path, new.as_bytes(), tmp)?;
+                    Ok(Some(path))
+                }
+                // Written, and its commit alone stopped: the record commit takes it (F1G-39).
+                Some(n) if n == new.as_bytes() && published && held(&staged) && held(&head) => Ok(Some(path)),
+                _ => Ok(None),
+            }
         }
         _ => Ok(None),
     }
@@ -438,7 +446,7 @@ pub fn restore_policy(record: &Replay, domain: &Path, (tmp, index): (&Path, Inde
 /// C7 for the tools' files (formula 1g point 3): each is what Fabrewk writes from the record, each adopted tool's
 /// skills folder holds only the approved skills' files, and a file Fabrewk owns that the record does not give stands
 /// nowhere (F1G-10); anything else is `TOOL_FILE_CHANGED`.
-pub fn check_loads(root: &Path, record: &Replay, adapters: &[&Adapter]) -> Vec<Error> {
+pub fn check_loads((root, domain): (&Path, &str), record: &Replay, adapters: &[&Adapter]) -> Vec<Error> {
     let bad = |rel: &str, why: &str| refuse(Code::ToolFileChanged, Some(&root.join(rel)), why.to_owned());
     let (files, _) = loads(record, adapters);
     let mut out = Vec::new();
@@ -470,6 +478,17 @@ pub fn check_loads(root: &Path, record: &Replay, adapters: &[&Adapter]) -> Vec<E
                     .map(|p| bad(&p, "not a file of an approved skill")),
             ),
             Err(e) => out.push(e),
+        }
+        // A retired permanent subagent's copy, Fabrewk's bytes the record no longer gives (F1G-46).
+        let known = known(record, adapters, domain);
+        if let Some(dir) = a.project_agents {
+            for name in crate::adapter::stems(&root.join(dir), "md") {
+                let rel = format!("{dir}/{name}.md");
+                let held = std::fs::read(root.join(&rel)).ok();
+                if !files.contains_key(&rel) && held.is_some() && ours(&known, &rel, &held) {
+                    out.push(bad(&rel, "the copy of a retired permanent subagent"));
+                }
+            }
         }
     }
     out

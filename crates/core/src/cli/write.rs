@@ -719,7 +719,7 @@ fn held<T>(
     let index = |rel: &str| if published { session.held_at(rel) } else { Ok((None, None)) };
     let wrote = crate::globals::write_loads((&cx.root, &tmp), &known, &after);
     let (tools, mut gone) = wrote.map_err(late("the next write command writes them"))?;
-    let policy = crate::globals::restore_policy(&record, &cx.domain, (&tmp, &index));
+    let policy = crate::globals::restore_policy(&record, &cx.domain, (&tmp, &index, published));
     let policy = policy.map_err(late("the next write command writes it"))?;
     if published {
         // A removal takes out of the tip only Fabrewk's own (F1G-30); and what a stopped command left is settled.
@@ -732,7 +732,7 @@ fn held<T>(
             }
         }
         gone = kept;
-        let tracked = |paths: &[std::path::PathBuf]| session.tracked(paths, true).unwrap_or_default();
+        let tracked = |paths: &[std::path::PathBuf]| session.tracked(paths, true);
         let settled = crate::globals::settled((&cx.root, domain), cx.adapters, (&known, &after), (&index, &tracked));
         let (present, stale) = settled.map_err(late_git)?;
         views.extend(tools.into_iter().chain(present).chain(policy));

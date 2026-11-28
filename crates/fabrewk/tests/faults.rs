@@ -2173,3 +2173,22 @@ fn f1g_31_a_failed_read_of_the_index_is_no_absent_entry() {
     let ran = fx.run_env(&args, &[("FABREWK_FAULT_GIT", "cat-file blob :.mcp.json")]);
     assert!(ran.status != 0 && ran.stderr.contains("TOOL_FAILED"), "{ran:?}");
 }
+
+/// Formula 1g, Codex's fourth pass (F1G-41): a listing of Git that fails while settling the tools' files is the
+/// command's failure, never an empty set.
+#[test]
+fn f1g_41_a_failed_listing_of_git_is_no_empty_set() {
+    let fx = Fx::new_with(
+        "faults-f1g-41",
+        "published",
+        "\n[tools.claude]\nadapter = \"claude-code\"\nproviders = [\"anthropic\"]\n",
+    );
+    fs::write(fx.domain.join("xel/fermento.md"), "## Maestro [input]\n\n## Agente [output]\n").unwrap();
+    let answer = fx.root.parent().unwrap().join("f1g-41-answer.json");
+    let doc =
+        json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-opus-5-5"}, "ideas": []});
+    fs::write(&answer, serde_json::to_vec(&doc).unwrap()).unwrap();
+    let args = ["sweep", "xel", "--answer", answer.to_str().unwrap()];
+    let ran = fx.run_env(&args, &[("FABREWK_FAULT_GIT", "ls-files -z --")]);
+    assert!(ran.status != 0 && ran.stderr.contains("TOOL_FAILED"), "{ran:?}");
+}

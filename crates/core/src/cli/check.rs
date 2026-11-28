@@ -279,7 +279,10 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
             let docs = [&alambique::ALAMBIQUE, &alambique::FORMULA];
             found.extend(docs.iter().filter_map(|doc| alambique::check(r, d, doc).err()).map(|e| ("C7", unknown(e))));
             found.extend(crate::globals::check(r, d).into_iter().map(|e| ("C7", unknown(e))));
-            found.extend(crate::globals::check_loads(&cx.root, r, cx.adapters).into_iter().map(|e| ("C7", unknown(e))));
+            let rel = d.strip_prefix(&cx.root).ok().and_then(|p| p.to_str()).unwrap_or(".brewstillery");
+            found.extend(
+                crate::globals::check_loads((&cx.root, rel), r, cx.adapters).into_iter().map(|e| ("C7", unknown(e))),
+            );
             let path = std::env::var_os("PATH");
             let folder = cx.folder().ok();
             found.extend(crate::globals::needs(r, path.as_deref(), folder.as_deref()).into_iter().map(|e| ("C14", e)));

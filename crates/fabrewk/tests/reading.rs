@@ -922,12 +922,13 @@ fn req_sec_5_s7_config_lists_the_residual_risks_of_the_core_the_backend_and_the_
     let mut declared: Vec<(&str, &str)> = fabrewk_core::confine::RESIDUAL.iter().map(|r| ("core", *r)).collect();
     declared.extend(backend.residual.iter().map(|r| (backend.name, *r)));
     for (name, adapter, own) in [
-        ("claude-code", &fabrewk_adapter_claude::ADAPTER, "mcp-approval"),
-        ("codex", &fabrewk_adapter_codex::ADAPTER, "project-trust"),
+        ("claude-code", &fabrewk_adapter_claude::ADAPTER, &["mcp-approval", "subagent-bounds"][..]),
+        ("codex", &fabrewk_adapter_codex::ADAPTER, &["project-trust"][..]),
     ] {
         declared.extend(adapter.residual.iter().map(|r| (name, *r)));
-        // Each tool's own confirmation of the extensions it loads (formula 1g point 3).
-        assert_eq!(adapter.residual, ["tool-credential", "audit-limit", "tool-flags", own]);
+        // Each tool's own confirmation of the extensions it loads (formula 1g point 3), and the subagents' cooperative
+        // bounds (point 8).
+        assert_eq!(adapter.residual, [&["tool-credential", "audit-limit", "tool-flags"][..], own].concat());
     }
     let listed: Vec<(&str, &str)> = doc["residual"]
         .as_array()

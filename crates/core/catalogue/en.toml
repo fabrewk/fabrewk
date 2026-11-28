@@ -508,6 +508,7 @@ reviewer-steered = "A reviewer reads the candidate, whose text can steer it; the
 same-user = "Another process of the same user, unconfined, can edit the domain or swap a folder between a check and the write it guards: every guard against it is cooperative."
 outbound-network = "An agent's network is private but connects outwards: the local network and the Internet are reachable, so an agent can send its copy anywhere."
 mcp-approval = "Claude Code asks each person to approve the project's MCP servers before it uses them; Fabrewk writes them in .mcp.json and approves none."
+subagent-bounds = "A phase's subagents run inside Claude Code's own session: how many run at once, their paths, their budget and their use are cooperative controls, which the frame and the phase's bounds declare and the integrator reports at each cut (formula 1g point 8)."
 project-trust = "Codex reads a project's .codex/ files, its MCP servers and hooks, only once the person trusts the project, and asks them to review each hook; Fabrewk trusts nothing for them."
 kernel = "The kernel, bwrap, pasta, git and ssh-keygen are trusted: a defect in them, or a system call the filter does not refuse, can open a cell."
 resources = "Nothing bounds a cell's memory, processors, processes or the disk it writes during its run: only its time and the bytes kept of its output."
