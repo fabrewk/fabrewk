@@ -202,13 +202,16 @@ The extensions the alambique now holds (section 2, 6.38, 6.51) and rule R1 are b
    ceiling, proposed and adopted as point 2 adopts a declaration (the tools, models and permission modes allowed, how
    many run at once, and what is never allowed: tools or permissions beyond the integrator's, a mode that skips the
    tool's confirmations, another provider, an extension not adopted), and the phase's bounds (1b point 1) for their
-   paths and budget. Fabrewk does not write them: `check` and a cut's report read each definition against the frame, a
-   field Fabrewk does not know counting as outside it, and report each one outside with a code of its own naming the
-   bound; a cut is not reported while one stands. The record keeps each definition's digest at the cut's report, and
-   each subagent's use is measured with the phase's usage. Once the cut is accepted the integrator retires them, and the
-   next cut does not open while one stands. A permanent one a maestro approves is a global extension in
-   `.brewstillery/agents/`, written by Fabrewk for each tool as point 3 says; points 3 and 4 report neither kind as
-   foreign or as a machine's.
+   paths and budget. Fabrewk does not write them: `check` and a cut's report read each definition against what its file
+   declares of the frame (its tools, model, mode, skills and extensions), a field Fabrewk does not know counting as
+   outside it, and report each one outside with a code of its own naming the bound; a cut is not reported while one
+   stands. How many run at once, their paths, their budget and their use are cooperative controls: the tool runs them
+   inside its own session, out of Fabrewk's sight, so the frame and the phase's bounds declare them, `config` shows them
+   as cooperative, and the integrator reports in each cut's summary the subagents it used and what they spent, as the
+   tool reports it. The record keeps each definition's digest at the cut's report. Once the cut is accepted the
+   integrator retires them, and the next cut does not open while one stands. A permanent one a maestro approves is a
+   global extension in `.brewstillery/agents/`, written by Fabrewk for each tool as point 3 says; points 3 and 4 report
+   neither kind as foreign or as a machine's.
 
 Criterion: in a published fixture, a skill, an MCP server and a hook proposed, approved and adopted, the files each
 tool loads them from written, and a clean clone in which Claude Code and Codex find them with nothing set up by hand;
