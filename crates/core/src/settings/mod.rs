@@ -304,7 +304,7 @@ impl Cx<'_> {
         match convert(v).and_then(|value| admit(key.ty, &value).map(|()| value)) {
             // A global extension holds no credential or machine's data, and names what a machine needs (formula 1g
             // point 1).
-            Ok(value) if path.starts_with("globals.") && !portable(path, &value) => {
+            Ok(value) if (path.starts_with("globals.") || path == "host.environment") && !portable(path, &value) => {
                 self.err(Code::SettingsInvalid, path, line, "a machine's data, a credential, or a need that is no name")
             }
             Ok(value) => {
@@ -346,20 +346,38 @@ impl Cx<'_> {
 /// Whether a global extension's value is the same on every machine: no path of a home or a user, nothing shaped as a
 /// key or a token, and each need a plain name (formula 1g point 1). A suspicion, never a proof that none is there.
 fn portable(path: &str, value: &Val) -> bool {
-    const HOMES: [&str; 5] = ["/home/", "/Users/", "/root/", "C:\\", "-----BEGIN"];
-    const TOKENS: [&str; 8] = ["ghp_", "gho_", "github_pat_", "glpat-", "sk-", "xox", "AKIA", "AIza"];
     let texts = match value {
         Val::Str(s) => vec![s.as_str()],
         Val::List(l) => l.iter().map(String::as_str).collect(),
         _ => vec![],
     };
     let name = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-@".contains(&b));
-    texts.iter().all(|t| {
-        let mut words = t.split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-' && c != '~');
-        !HOMES.iter().any(|h| t.contains(h))
-            && !words.any(|w| w.starts_with('~') || TOKENS.iter().any(|s| w.starts_with(s)))
-            && (!path.ends_with(".needs") || name(t))
-    })
+    // This machine's environment names no secret, which `config` would show (F1G-12).
+    let secret = |t: &str| {
+        ["TOKEN", "SECRET", "PASSWORD", "KEY", "AUTH", "CREDENTIAL"]
+            .iter()
+            .any(|s| t.split('=').next().unwrap_or("").contains(s))
+    };
+    match path {
+        "host.environment" => !texts.iter().any(|t| secret(t)),
+        _ => texts.iter().all(|t| !suspect(t, true) && (!path.ends_with(".needs") || name(t))),
+    }
+}
+
+/// Whether `text` holds what looks like a credential, a URL's user and password among them, or, with `homes`, a path
+/// of a home or a user: a suspicion, never a proof that none is there (formula 1g points 1 and 5; F1G-11).
+pub fn suspect(text: &str, homes: bool) -> bool {
+    const HOMES: [&str; 5] = ["/home/", "/Users/", "/root/", "C:\\", "-----BEGIN"];
+    const TOKENS: [&str; 8] = ["ghp_", "gho_", "github_pat_", "glpat-", "sk-", "xox", "AKIA", "AIza"];
+    let userinfo = text
+        .split("://")
+        .skip(1)
+        .any(|r| r.split(['/', '?', '#']).next().is_some_and(|a| a.contains(':') && a.contains('@')));
+    let mut words = text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-' && c != '~');
+    userinfo
+        || text.contains("-----BEGIN")
+        || words.any(|w| TOKENS.iter().any(|s| w.starts_with(s)) || homes && w.starts_with('~'))
+        || homes && HOMES.iter().any(|h| text.contains(h))
 }
 
 /// A TOML value as a [`Val`]; anything else (a float, a date, a table, a list of non-strings) is refused.

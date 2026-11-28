@@ -39,6 +39,7 @@ pub const ADAPTER: Adapter = Adapter {
     read,
     project_skills: ".agents/skills",
     project_agents: None,
+    owned: &[".codex/config.toml", ".codex/hooks.json"],
     loads,
     own,
     // Codex's agents are not a phase's subagents yet: the frame is Claude Code's (formula 1g point 8).

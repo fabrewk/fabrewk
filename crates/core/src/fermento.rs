@@ -100,8 +100,8 @@ fn moved(record: &Replay, p: &Proposal) -> bool {
                 crate::globals::folder(u["kind"].as_str().unwrap_or_default()),
                 one_line(u["name"].as_str().unwrap_or_default())
             );
-            let pins = crate::globals::pins(record);
-            pins.get(&name).cloned().unwrap_or_else(|| crate::globals::digest(&Default::default())) != base
+            // One never approved has moved from nothing the record can tell (F1G-16).
+            crate::globals::pins(record).get(&name).is_some_and(|d| d != base)
         }
         Some("extensions") => crate::settings::in_force(record).ok().flatten().is_some_and(|p| p.digest != base),
         _ => false,
@@ -374,7 +374,9 @@ fn extension(units: &[Value]) -> Result<(), Error> {
         ("skill", _) => u["files"].as_array().is_none_or(|files| {
             let paths: Vec<&str> = files.iter().filter_map(|f| f["path"].as_str()).collect();
             let once = paths.iter().collect::<BTreeSet<_>>().len() == paths.len();
-            once && paths.contains(&"SKILL.md") && paths.iter().all(|p| crate::globals::plain(p))
+            // No path is a folder of another (F1G-17).
+            let nested = paths.iter().any(|p| paths.iter().any(|q| q.starts_with(&format!("{p}/"))));
+            once && !nested && paths.contains(&"SKILL.md") && paths.iter().all(|p| crate::globals::plain(p))
         }),
         ("declaration", Some(name)) if u.get("files").is_none() => u["text"].as_str().is_none_or(|t| {
             let headers: Vec<&str> = t.lines().map(str::trim).filter(|l| l.starts_with('[')).collect();
@@ -382,6 +384,9 @@ fn extension(units: &[Value]) -> Result<(), Error> {
         }),
         _ => false,
     };
+    // No credential enters the record, which travels with the project, even before an approval (F1G-11).
+    let texts = u["files"].as_array().into_iter().flatten().map(|f| &f["text"]).chain([&u["text"]]);
+    let ok = ok && !texts.filter_map(Value::as_str).any(|t| crate::settings::suspect(t, kind == "declaration"));
     let why = "units: not one skill (SKILL.md among its files, each at a plain path once) or one declaration (its \
                table alone), with a plain name and an assessment";
     if ok { Ok(()) } else { Err(invalid(why)) }

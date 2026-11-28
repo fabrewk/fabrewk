@@ -38,6 +38,7 @@ pub const ADAPTER: Adapter = Adapter {
     read,
     project_skills: ".claude/skills",
     project_agents: Some(".claude/agents"),
+    owned: &[".mcp.json", ".claude/settings.json"],
     loads,
     own,
     agents,
@@ -78,24 +79,34 @@ fn agents(root: &Path) -> Vec<Agent> {
         let path = format!(".claude/agents/{name}.md");
         let bytes = std::fs::read(root.join(&path)).unwrap_or_default();
         let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
+        let text = text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned();
         let front = text.strip_prefix("---\n").and_then(|t| t.split_once("\n---").map(|p| p.0.to_owned()));
-        let mut fields: Vec<(String, Vec<String>)> = Vec::new();
-        for line in front.as_deref().unwrap_or_default().lines() {
+        let (mut fields, mut unread): (Vec<(String, Vec<String>)>, bool) = (Vec::new(), false);
+        for line in front.as_deref().unwrap_or_default().lines().filter(|l| !l.trim().is_empty()) {
             let item = line.trim().strip_prefix("- ").map(|i| i.trim().trim_matches(['"', '\'']).to_owned());
             match (line.starts_with([' ', '\t', '-']), line.split_once(':'), fields.last_mut()) {
-                (true, _, Some(last)) => last.1.extend(item),
+                (true, _, Some(last)) if item.is_some() => last.1.extend(item),
                 (false, Some((key, value)), _) => {
-                    let value = value.trim().trim_start_matches('[').trim_end_matches(']');
-                    let words = value.split(',').map(|w| w.trim().trim_matches(['"', '\'']).to_owned());
-                    fields.push((key.trim().to_owned(), words.filter(|w| !w.is_empty()).collect()));
+                    // A form this reader does not read is beyond the frame, never an empty list (F1G-13): a flow
+                    // sequence or a map that goes on past its line, a block scalar, an alias or a tag.
+                    let v = value.trim();
+                    unread |= v.starts_with('[') != v.ends_with(']') || v.starts_with(['{', '|', '>', '&', '*', '!']);
+                    let words = v.trim_start_matches('[').trim_end_matches(']').split(',');
+                    let words = words.map(|w| w.trim().trim_matches(['"', '\'']).to_owned());
+                    fields.push((
+                        key.trim().trim_matches(['"', '\'']).to_owned(),
+                        words.filter(|w| !w.is_empty()).collect(),
+                    ));
                 }
-                _ => {}
+                _ => unread = true,
             }
         }
         let get = |k: &str| fields.iter().find(|f| f.0 == k).map(|f| f.1.clone()).unwrap_or_default();
         let mode = get("permissionMode").first().cloned();
         let outside = match () {
-            _ if front.is_none() || fields.iter().any(|f| !AGENT_FIELDS.contains(&f.0.as_str())) => Some("field"),
+            _ if unread || front.is_none() || fields.iter().any(|f| !AGENT_FIELDS.contains(&f.0.as_str())) => {
+                Some("field")
+            }
             _ if fields.iter().any(|f| f.0 == "mcpServers" || f.0 == "hooks") => Some("extension"),
             _ if mode.as_deref() == Some("bypassPermissions") => Some("bypass"),
             _ => None,

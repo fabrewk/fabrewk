@@ -367,6 +367,40 @@ impl Session {
         self.guarded = paths;
     }
 
+    /// The files (absolute) the record branch's tip holds under `paths` (absolute), and with `index` those the person's
+    /// index holds too; none where the mode does not commit (formula 1g point 3; F1G-4, F1G-5).
+    pub fn tracked(&self, paths: &[PathBuf], index: bool) -> Result<Vec<PathBuf>, Error> {
+        let Some((repo, ..)) = &self.git else { return Ok(Vec::new()) };
+        let rel: Vec<&std::ffi::OsStr> =
+            paths.iter().filter_map(|p| p.strip_prefix(&repo.root).ok()).map(|p| p.as_os_str()).collect();
+        let mut out = std::collections::BTreeSet::new();
+        let head = git::head_of(repo, "HEAD")?.is_some();
+        for list in [&["ls-tree", "-r", "-z", "--name-only", "HEAD", "--"][..], &["ls-files", "-z", "--"][..]] {
+            if rel.is_empty() || list[0] == "ls-tree" && !head || list[0] == "ls-files" && !index {
+                continue;
+            }
+            let mut args = git::os(list);
+            args.extend(rel.iter().copied());
+            let names = git::git(repo, &args, b"", None)?;
+            out.extend(
+                names
+                    .split(|b| *b == 0)
+                    .filter_map(|n| std::str::from_utf8(n).ok())
+                    .filter(|n| !n.is_empty())
+                    .map(|n| repo.root.join(n)),
+            );
+        }
+        Ok(out.into_iter().collect())
+    }
+
+    /// The bytes the person's index holds at `rel`, from the repository's root; `None` where nothing is staged there or
+    /// the mode does not commit.
+    pub fn staged_at(&self, rel: &str) -> Option<Vec<u8>> {
+        let (repo, ..) = self.git.as_ref()?;
+        let root = Repo { root: repo.root.clone(), prefix: PathBuf::new() };
+        git::staged(&root, Path::new(rel)).ok().flatten()
+    }
+
     /// Files (absolute, gone from disk) the record commit takes out of the tree: a tool's file no extension needs any
     /// more (formula 1g point 3).
     pub fn remove(&mut self, paths: Vec<PathBuf>) {

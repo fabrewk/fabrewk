@@ -100,6 +100,9 @@ pub struct Adapter {
     /// subagents, when it loads a project's (formula 1g point 8).
     pub project_skills: &'static str,
     pub project_agents: Option<&'static str>,
+    /// The files Fabrewk alone writes for the tool, relative to the root: one there that the record does not give is not
+    /// Fabrewk's (F1G-10).
+    pub owned: &'static [&'static str],
     /// The files with which the tool loads the MCP servers and hooks the project declares for it (formula 1g point 3).
     pub loads: fn(&[Global]) -> Loads,
     /// The extensions the tool loads from its user's files under `home` for the repository at `root`, besides the

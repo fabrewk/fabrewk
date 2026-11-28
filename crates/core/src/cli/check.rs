@@ -281,7 +281,8 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
             found.extend(crate::globals::check(r, d).into_iter().map(|e| ("C7", unknown(e))));
             found.extend(crate::globals::check_loads(&cx.root, r, cx.adapters).into_iter().map(|e| ("C7", unknown(e))));
             let path = std::env::var_os("PATH");
-            found.extend(crate::globals::needs(r, path.as_deref()).into_iter().map(|e| ("C14", e)));
+            let folder = cx.folder().ok();
+            found.extend(crate::globals::needs(r, path.as_deref(), folder.as_deref()).into_iter().map(|e| ("C14", e)));
             found.extend(crate::globals::outside(r, cx.adapters, &cx.root).into_iter().map(|e| ("C15", e)));
         }
         Err(_) if !absent => found.push(("C7", refuse(CheckUnknown, Some(d), "the record does not replay"))),

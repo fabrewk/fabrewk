@@ -62,7 +62,8 @@ as effective or cooperative.
 
 A machine's own limits go in `machine.toml`, in its private folder, under `[host]`: the memory a heavy run may take
 (`memoryMegabytes`), its build `jobs`, the `scope` command that wraps it, the `environment` a build runs with, and
-`notes` for anything else an agent must know; and each routine that frees disk as `[host.cleanup.<name>]`, its
+`notes` for anything else an agent must know (no variable of `environment` names a token, a secret, a password, a key
+or a credential: `config` shows them); and each routine that frees disk as `[host.cleanup.<name>]`, its
 `command` and who runs it (`by`: `agent`, or `maestro` alone). They grant nothing. No agent reads that folder:
 `fabrewk config` shows them, source `declared`, and the project's skills name the keys, never the figures.
 
@@ -211,7 +212,9 @@ approved and holds no credential and nothing of a machine.
   `other`), its `source`, the `version` approved and the `tools` that load it; the `command` the tool runs, the `url`
   it reaches, or a hook's `event` and `matcher`, when its kind has them; and in `needs`, by name only, what a machine
   needs for it: a name in capitals is an environment variable, any other a program. A value with a home's path or the
-  shape of a token is refused. Each machine sets what an extension needs in the tool's own store or its environment;
+  shape of a token, or a URL's user and password, is refused, already at the proposal. Each machine sets what an
+  extension needs in the tool's own store, its environment, or as a file of its name in its private folder's `needs/`,
+  which Fabrewk never opens;
   `fabrewk check` warns of each one this machine lacks (`NEED_MISSING`, C14), looking only at whether it is there,
   never showing a value.
 
