@@ -280,6 +280,7 @@ Refusals
 - `POLICY_UNCOMMITTED`: The project file is not as committed at the record branch's head.
 - `WIDENING_UNNAMED`: A change widens authority without being named.
 - `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
+- `MOVE_NOT_ALLOWED`: The transition table does not allow this move from the subject's state.
 - `RECORD_ABSENT`: There is no record here.
 - `INSTALLATION_INCOMPLETE`: An apply began here and did not finish, so no other command may write until it does.
 - `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.

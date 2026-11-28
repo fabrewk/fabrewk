@@ -280,6 +280,7 @@ Rechazos
 - `POLICY_UNCOMMITTED`: El archivo del proyecto no está como se confirmó en el head de la rama del registro.
 - `WIDENING_UNNAMED`: Un cambio amplía la autoridad sin nombrarse.
 - `SIGNATURE_UNCONFIRMED`: El movimiento que lleva un agente lo firma solo el agente SSH, y no dio ninguna firma: no se alcanza ningún agente SSH (SSH_AUTH_SOCK), no tiene la llave con que firma Git, o no se confirmó el uso de la llave.
+- `MOVE_NOT_ALLOWED`: La tabla de transiciones no permite este movimiento desde el estado del sujeto.
 - `RECORD_ABSENT`: Aquí no hay registro.
 - `INSTALLATION_INCOMPLETE`: Aquí empezó un apply que no terminó, así que ningún otro comando puede escribir hasta que termine.
 - `POLICY_ABSENT`: No hay una política adoptada, así que no hay configuración efectiva ni mantenedores.

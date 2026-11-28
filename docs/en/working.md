@@ -220,7 +220,8 @@ approved and holds no credential and nothing of a machine.
 
 The integrator proposes each one with its permissions, provenance, version and effects, and the fermento's answer shows
 them. A maestro approves it with one signed move, in the chat or the fermento: the skill's files are written, or the
-declaration is put in the project file, which the same move adopts, each in a commit of its own.
+declaration is put in the project file, which the same move adopts, each in a commit of its own. A plain `fabrewk
+adopt` never brings a global extension into force: it refuses a change to a `[globals.<name>]` table.
 
 From what is approved, Fabrewk writes the files each tool loads them from, so that a clone loads them with nothing set
 up by hand: each skill in `.claude/skills/` for Claude Code and `.agents/skills/` for Codex; the MCP servers in

@@ -675,7 +675,8 @@ fn f1g_4_f1g_5_a_stopped_approval_s_files_are_settled_by_the_next_command() {
     assert_eq!(fx.git(&["status", "--porcelain", "--", ".mcp.json", ".brewstillery/skills"]), "");
     // A removal stopped once the branch moved: the person's index still holds the file.
     approved(&fx, "gone.json", skill_edit(&fx, "house-style", None));
-    let blob = fx.program("sh", &["-c", "printf 'x' | git hash-object -w --stdin"]).trim().to_owned();
+    // The index holds the file as Fabrewk wrote it, as a removal stopped once the branch moved leaves it.
+    let blob = fx.program("sh", &["-c", "printf '%s' \"$0\" | git hash-object -w --stdin", SKILL]).trim().to_owned();
     fx.git(&[
         "update-index",
         "--add",
@@ -815,4 +816,171 @@ fn f1g_16_f1g_17_a_skill_that_stood_before_is_approved_and_a_folder_path_is_refu
     ok(&fx.run(&["check"]));
     let nested = skill_edit(&fx, "new", Some(&[("SKILL.md", SKILL), ("SKILL.md/nested", "x")]));
     refused(&fx, &["propose", &chat(&fx, "n.json", nested)], "ANSWER_INVALID", 1, "es");
+}
+
+// Codex's second review pass of 1g.
+
+#[test]
+fn f1g_2_f1g_19_f1g_20_the_policy_changes_by_an_extension_s_table_alone_and_its_seal_never_goes_back() {
+    // A key before the header would fall into the table above: refused at the proposal.
+    let fx = Fx::new("f1g-2b", "published");
+    let collateral = "minutes = 121\n[globals.fixture]\nkind = \"mcp\"\nsource = \"s\"\nversion = \"1\"\ntools = [\"claude\"]\ncommand = [\"x\"]\n";
+    refused(
+        &fx,
+        &["propose", &chat(&fx, "c.json", declaration_edit(&fx, "fixture", Some(collateral)))],
+        "ANSWER_INVALID",
+        1,
+        "es",
+    );
+    // A plain adoption brings no global extension into force.
+    let path = fx.domain.join("settings.toml");
+    fs::write(&path, fs::read_to_string(&path).unwrap() + "\n" + MCP).unwrap();
+    fx.commit("a declaration by hand");
+    refused(&fx, &["adopt", "--widen", "globals.playwright", "--say", SAY], "MOVE_NOT_ALLOWED", 1, "es");
+    let content = fs::read_to_string(&path).unwrap();
+    let payload = json!({"content": content, "digest": sha256_hex(content.as_bytes()), "heads": json!({}), "widened": ["globals.playwright"]});
+    forge(&fx, "policy-adopted", payload);
+    replay_refused(&fx);
+    // A seal behind the one the adoption before gave.
+    let fx = Fx::new("f1g-19", "published");
+    let table =
+        "[globals.fixture]\nkind = \"mcp\"\nsource = \"s\"\nversion = \"1\"\ntools = [\"claude\"]\ncommand = [\"x\"]\n";
+    let before = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+    let id = fx.run(&["propose", &chat(&fx, "p.json", declaration_edit(&fx, "fixture", Some(table))), "--json"]).doc()
+        ["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let at = fx.events("fermento-xel").pop().unwrap();
+    sweep(&fx);
+    ok(&fx.run(&["adopt", "--say", SAY]));
+    let content = format!("{before}\n{table}");
+    let digest = fabrewk_core::record::sha256_hex(
+        &fs::read(fx.domain.join(format!(
+            "data/events/fermento-xel/{:06}-{}.json",
+            at["seq"].as_u64().unwrap(),
+            &sha_of_event(&fx, &at)[..16]
+        )))
+        .unwrap(),
+    );
+    let payload = json!({"content": content, "digest": sha256_hex(content.as_bytes()), "heads": {"fermento-xel": {"seq": at["seq"], "digest": digest}}, "widened": ["globals.fixture"], "proposal": id});
+    forge(&fx, "policy-adopted", payload);
+    replay_refused(&fx);
+}
+
+/// The digest of `event`'s file, as its name gives its first 16 digits.
+fn sha_of_event(fx: &Fx, event: &Value) -> String {
+    let dir = fx.domain.join(format!("data/events/{}", event["stream"].as_str().unwrap()));
+    let prefix = format!("{:06}-", event["seq"].as_u64().unwrap());
+    let name = fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().into_string().unwrap())
+        .find(|n| n.starts_with(&prefix) && n.ends_with(".json"))
+        .unwrap();
+    name[prefix.len()..prefix.len() + 16].to_owned()
+}
+
+#[test]
+fn f1g_4_an_approval_stopped_before_its_files_has_them_written_by_the_next_command() {
+    let fx = Fx::new_with("f1g-4b", "published", TOOLS);
+    let before = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+    approved(&fx, "skill.json", skill_edit(&fx, "house-style", Some(&[("SKILL.md", SKILL)])));
+    approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(MCP)));
+    // As a stop before the approval's files leaves them: the skill never written, the project file the policy before.
+    fx.git(&["rm", "-q", ".brewstillery/skills/house-style/SKILL.md"]);
+    fs::write(fx.domain.join("settings.toml"), &before).unwrap();
+    fx.commit("as a stop leaves them");
+    sweep(&fx);
+    assert_eq!(fs::read_to_string(fx.domain.join("skills/house-style/SKILL.md")).unwrap(), SKILL);
+    assert!(fs::read_to_string(fx.domain.join("settings.toml")).unwrap().contains("[globals.playwright]"));
+    assert_eq!(fx.git(&["status", "--porcelain", "--", ".brewstillery/skills", ".brewstillery/settings.toml"]), "");
+    ok(&fx.run(&["check"]));
+}
+
+#[test]
+fn f1g_6_f1g_7_f1g_21_f1g_22_git_keeps_a_person_s_files_and_loses_fabrewk_s_stale_ones() {
+    let fx = Fx::new_with("f1g-21", "published", TOOLS);
+    // A committed foreign .mcp.json, another version staged, its working copy gone: both stay.
+    fs::write(fx.root.join(".mcp.json"), "{\"committed\": 1}\n").unwrap();
+    fx.commit("a person's file");
+    fs::write(fx.root.join(".mcp.json"), "{\"staged\": 2}\n").unwrap();
+    fx.git(&["add", ".mcp.json"]);
+    fs::remove_file(fx.root.join(".mcp.json")).unwrap();
+    sweep(&fx);
+    assert_eq!(fx.git(&["show", "HEAD:.mcp.json"]), "{\"committed\": 1}");
+    assert_eq!(fx.git(&["show", ":.mcp.json"]), "{\"staged\": 2}");
+    fx.git(&["rm", "-q", "--cached", ".mcp.json"]);
+    fx.commit("the person's file goes");
+    // An approved server; a person stages their own version and puts the generated one back on disk: theirs stays staged.
+    approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(MCP)));
+    let generated = fs::read_to_string(fx.root.join(".mcp.json")).unwrap();
+    fs::write(fx.root.join(".mcp.json"), "{\"mine\": 3}\n").unwrap();
+    fx.git(&["add", ".mcp.json"]);
+    fs::write(fx.root.join(".mcp.json"), &generated).unwrap();
+    sweep(&fx);
+    assert_eq!(fx.git(&["show", ":.mcp.json"]), "{\"mine\": 3}");
+    fx.git(&["reset", "-q", "--", ".mcp.json"]);
+    // A link at its place: never followed into the commit.
+    let saved = fx.root.parent().unwrap().join("f1g-7-saved.json");
+    fs::write(&saved, &generated).unwrap();
+    fx.git(&["rm", "-q", ".mcp.json"]);
+    fx.commit("the generated file goes");
+    std::os::unix::fs::symlink(&saved, fx.root.join(".mcp.json")).unwrap();
+    sweep(&fx);
+    assert_eq!(fx.git(&["ls-tree", "HEAD", "--", ".mcp.json"]), "");
+    fs::remove_file(fx.root.join(".mcp.json")).unwrap();
+    // A removal stopped once the branch moved: the index holds Fabrewk's file, which leaves it.
+    approved(&fx, "gone.json", declaration_edit(&fx, "playwright", None));
+    let blob =
+        fx.program("sh", &["-c", "printf '%s' \"$0\" | git hash-object -w --stdin", &generated]).trim().to_owned();
+    fx.git(&["update-index", "--add", "--cacheinfo", &format!("100644,{blob},.mcp.json")]);
+    sweep(&fx);
+    assert_eq!(fx.git(&["ls-files", "--", ".mcp.json"]), "");
+}
+
+#[test]
+fn f1g_11_f1g_12_f1g_23_f1g_25_f1g_26_values_that_may_not_travel_and_a_need_that_is_no_file() {
+    let fx = Fx::new_with("f1g-11b", "published", TOOLS);
+    let mut assessed = declaration_edit(&fx, "playwright", Some(MCP));
+    assessed["units"][0]["assessment"]["provenance"] = json!("From https://user:fixture-secret@x.example/mcp");
+    refused(&fx, &["propose", &chat(&fx, "a.json", assessed)], "ANSWER_INVALID", 1, "es");
+    let hidden = skill_edit(&fx, "house-style", Some(&[("SKILL.md", SKILL), (".SKILL.md.tmp", "x")]));
+    refused(&fx, &["propose", &chat(&fx, "t.json", hidden)], "ANSWER_INVALID", 1, "es");
+    let home = skill_edit(&fx, "house-style", Some(&[("SKILL.md", &format!("{SKILL}Run /home/ana/bin/npx.\n"))]));
+    refused(&fx, &["propose", &chat(&fx, "h.json", home)], "ANSWER_INVALID", 1, "es");
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(fx.folder().join("needs/SYNTHETIC_API_TOKEN")).unwrap();
+    fs::set_permissions(fx.folder(), fs::Permissions::from_mode(0o700)).unwrap();
+    approved(
+        &fx,
+        "mcp.json",
+        declaration_edit(&fx, "playwright", Some(&MCP.replace("[\"node\"]", "[\"SYNTHETIC_API_TOKEN\"]"))),
+    );
+    assert!(fx.run(&["check", "--json"]).stdout.contains("NEED_MISSING"));
+    fs::write(
+        fx.folder().join("machine.toml"),
+        "[host]\nenvironment = [\"DATABASE_URL=https://user:fixture-secret@db.example/x\"]\n",
+    )
+    .unwrap();
+    let ran = fx.run(&["config", "--json"]);
+    assert!(ran.status != 0 && !ran.all().contains("fixture-secret"), "{ran:?}");
+}
+
+#[test]
+fn f1g_24_an_inline_comment_hides_no_mode() {
+    let fx = Fx::new_with("f1g-24", "published", TOOLS);
+    approved(
+        &fx,
+        "frame.json",
+        declaration_edit(&fx, "subagents", Some(&FRAME.replace("modes = [\"default\", \"plan\"]\n", ""))),
+    );
+    let agent = fx.root.join(".claude/agents/reader.md");
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    fs::write(
+        &agent,
+        AGENT_FILE.replace("model: sonnet", "model: sonnet\npermissionMode: bypassPermissions # for speed"),
+    )
+    .unwrap();
+    assert_eq!(c15(&fx).len(), 1);
 }

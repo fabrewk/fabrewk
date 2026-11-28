@@ -393,12 +393,12 @@ impl Session {
         Ok(out.into_iter().collect())
     }
 
-    /// The bytes the person's index holds at `rel`, from the repository's root; `None` where nothing is staged there or
-    /// the mode does not commit.
-    pub fn staged_at(&self, rel: &str) -> Option<Vec<u8>> {
-        let (repo, ..) = self.git.as_ref()?;
+    /// The bytes the person's index and the record branch's tip hold at `rel`, from the repository's root; each `None`
+    /// where it holds none or the mode does not commit.
+    pub fn held_at(&self, rel: &str) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+        let Some((repo, ..)) = self.git.as_ref() else { return (None, None) };
         let root = Repo { root: repo.root.clone(), prefix: PathBuf::new() };
-        git::staged(&root, Path::new(rel)).ok().flatten()
+        (git::staged(&root, Path::new(rel)).ok().flatten(), git::committed(&root, Path::new(rel)).ok().flatten())
     }
 
     /// Files (absolute, gone from disk) the record commit takes out of the tree: a tool's file no extension needs any

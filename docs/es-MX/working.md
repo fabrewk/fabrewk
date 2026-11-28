@@ -238,7 +238,8 @@ en la versión que aprobó un maestro y no guarda ninguna credencial ni nada de 
 El integrador propone cada una con sus permisos, su procedencia, su versión y sus efectos, y la respuesta del fermento
 los muestra. Un maestro la aprueba con un solo movimiento firmado, en el chat o en el fermento: se escriben los
 archivos de la skill, o la declaración entra al archivo del proyecto, que el mismo movimiento adopta, cada una en un
-commit propio.
+commit propio. Un `fabrewk adopt` simple nunca pone en vigor una extensión global: rechaza un cambio a una tabla
+`[globals.<nombre>]`.
 
 Con lo aprobado, Fabrewk escribe los archivos de los que cada herramienta las carga, para que un clon las cargue sin
 configurar nada a mano: cada skill en `.claude/skills/` para Claude Code y en `.agents/skills/` para Codex; los

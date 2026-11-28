@@ -359,15 +359,16 @@ fn portable(path: &str, value: &Val) -> bool {
             .any(|s| t.split('=').next().unwrap_or("").contains(s))
     };
     match path {
-        "host.environment" => !texts.iter().any(|t| secret(t)),
-        _ => texts.iter().all(|t| !suspect(t, true) && (!path.ends_with(".needs") || name(t))),
+        // Nor a value that looks like a credential (F1G-12).
+        "host.environment" => !texts.iter().any(|t| secret(t) || suspect(t, 0)),
+        _ => texts.iter().all(|t| !suspect(t, 2) && (!path.ends_with(".needs") || name(t))),
     }
 }
 
-/// Whether `text` holds what looks like a credential, a URL's user and password among them, or, with `homes`, a path
-/// of a home or a user: a suspicion, never a proof that none is there (formula 1g points 1 and 5; F1G-11).
-pub fn suspect(text: &str, homes: bool) -> bool {
-    const HOMES: [&str; 5] = ["/home/", "/Users/", "/root/", "C:\\", "-----BEGIN"];
+/// Whether `text` holds what looks like a credential, a URL's user and password among them; with `homes` above 0 a
+/// person's absolute path, a skill's too (F1G-25); above 1 a path from `~`, as a declaration may not hold: a suspicion, never a proof that none is there (formula 1g points 1 and 5; F1G-11).
+pub fn suspect(text: &str, homes: u8) -> bool {
+    const HOMES: [&str; 4] = ["/home/", "/Users/", "/root/", "C:\\"];
     const TOKENS: [&str; 8] = ["ghp_", "gho_", "github_pat_", "glpat-", "sk-", "xox", "AKIA", "AIza"];
     let userinfo = text
         .split("://")
@@ -376,8 +377,8 @@ pub fn suspect(text: &str, homes: bool) -> bool {
     let mut words = text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-' && c != '~');
     userinfo
         || text.contains("-----BEGIN")
-        || words.any(|w| TOKENS.iter().any(|s| w.starts_with(s)) || homes && w.starts_with('~'))
-        || homes && HOMES.iter().any(|h| text.contains(h))
+        || words.any(|w| TOKENS.iter().any(|s| w.starts_with(s)) || homes > 1 && w.starts_with('~'))
+        || homes > 0 && HOMES.iter().any(|h| text.contains(h))
 }
 
 /// A TOML value as a [`Val`]; anything else (a float, a date, a table, a list of non-strings) is refused.

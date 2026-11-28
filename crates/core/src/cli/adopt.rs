@@ -18,6 +18,11 @@ pub(super) fn run(cx: &Cx, options: &Options) -> Result<Out, Failed> {
         let say = write::words(cx, &st.policy, &alias, options)?;
         let repo = Repo::for_domain(&cx.domain, st.mode);
         let adoption = settings::adopt(&cx.domain, Some(&st.policy), &options.widen, repo.as_ref())?;
+        // A global extension enters through its proposal and its assessment, never a plain adoption (F1G-20).
+        if let Some(c) = adoption.changes.iter().find(|c| c.key.starts_with("globals.")) {
+            let why = format!("{}: a global extension is approved through its proposal", c.place());
+            return Err(crate::code::refuse(crate::code::Code::MoveNotAllowed, None, why).into());
+        }
         let draft = Draft {
             kind: "policy-adopted".into(),
             actor,

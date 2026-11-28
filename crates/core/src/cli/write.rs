@@ -588,9 +588,6 @@ fn held<T>(
         return Ok(None);
     }
     let planned = plan(record)?;
-    // The tools' files as the record gives them before this command (formula 1g point 3): a file that is not those is
-    // not Fabrewk's to touch.
-    let loaded = crate::globals::loads(record, cx.adapters).0;
     let policy = state(cx, record)?.policy.digest;
     let mut heads: BTreeMap<String, Option<Head>> =
         planned.events.iter().map(|(s, _)| (s.clone(), head_in(record, s))).collect();
@@ -711,17 +708,25 @@ fn held<T>(
     views.extend(view::write(&cx.domain, &record).map_err(late_view)?);
     // The files with which the tools load the global extensions, from the record these events made, committed with it
     // where the domain is the product's (formula 1g point 3); in the other modes the product's own commit takes them.
-    let after = crate::globals::loads(&record, cx.adapters).0;
+    // The approved skills' files too, which a stopped approval may not have written (F1G-4); what Fabrewk gave a file
+    // in any state of the record tells its own from a person's.
+    let domain = cx.domain.strip_prefix(&cx.root).ok().and_then(|d| d.to_str()).unwrap_or(".brewstillery");
+    let (after, known) =
+        (crate::globals::given(&record, cx.adapters, domain), crate::globals::known(&record, cx.adapters, domain));
     let tmp = cx.domain.join("local/tmp");
     std::fs::create_dir_all(&tmp).map_err(crate::code::io_at(&tmp))?;
-    let index = |rel: &str| session.staged_at(rel);
-    let wrote = crate::globals::write_loads((&cx.root, &tmp, &index), &loaded, &after);
+    let published = mode == Publication::Published;
+    let index = |rel: &str| if published { session.held_at(rel) } else { (None, None) };
+    let wrote = crate::globals::write_loads((&cx.root, &tmp, &index), &known, &after);
     let (tools, mut gone) = wrote.map_err(late("the next write command writes them"))?;
-    if mode == Publication::Published {
-        // And whatever a stopped command left of them uncommitted, or staged where the record gives nothing (F1G-4, F1G-5).
-        let tracked = |paths: &[std::path::PathBuf], index: bool| session.tracked(paths, index).unwrap_or_default();
-        let (present, stale) = crate::globals::settled(&record, cx.adapters, (&cx.root, &cx.domain), &tracked);
-        views.extend(tools.into_iter().chain(present));
+    let policy =
+        crate::globals::restore_policy(&record, &cx.domain, &tmp).map_err(late("the next write command writes it"))?;
+    if published {
+        // And whatever a stopped command left uncommitted, or staged where the record gives nothing (F1G-4, F1G-5).
+        let tracked = |paths: &[std::path::PathBuf]| session.tracked(paths, true).unwrap_or_default();
+        let (present, stale) =
+            crate::globals::settled((&cx.root, domain), cx.adapters, (&known, &after), (&index, &tracked));
+        views.extend(tools.into_iter().chain(present).chain(policy));
         gone.extend(stale);
         gone.sort();
         gone.dedup();

@@ -380,13 +380,17 @@ fn extension(units: &[Value]) -> Result<(), Error> {
         }),
         ("declaration", Some(name)) if u.get("files").is_none() => u["text"].as_str().is_none_or(|t| {
             let headers: Vec<&str> = t.lines().map(str::trim).filter(|l| l.starts_with('[')).collect();
-            headers == [format!("[globals.{name}]")]
+            // Its header first: no key before it falls into the table above (F1G-2).
+            let first = t.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#'));
+            headers == [format!("[globals.{name}]")] && first == Some(headers[0])
         }),
         _ => false,
     };
     // No credential enters the record, which travels with the project, even before an approval (F1G-11).
     let texts = u["files"].as_array().into_iter().flatten().map(|f| &f["text"]).chain([&u["text"]]);
-    let ok = ok && !texts.filter_map(Value::as_str).any(|t| crate::settings::suspect(t, kind == "declaration"));
+    let assessed = u["assessment"].as_object().into_iter().flatten().map(|(_, v)| v);
+    let homes = if kind == "declaration" { 2 } else { 1 };
+    let ok = ok && !texts.chain(assessed).filter_map(Value::as_str).any(|t| crate::settings::suspect(t, homes));
     let why = "units: not one skill (SKILL.md among its files, each at a plain path once) or one declaration (its \
                table alone), with a plain name and an assessment";
     if ok { Ok(()) } else { Err(invalid(why)) }

@@ -89,7 +89,8 @@ fn agents(root: &Path) -> Vec<Agent> {
                 (false, Some((key, value)), _) => {
                     // A form this reader does not read is beyond the frame, never an empty list (F1G-13): a flow
                     // sequence or a map that goes on past its line, a block scalar, an alias or a tag.
-                    let v = value.trim();
+                    // An inline comment is no part of the value (F1G-24).
+                    let v = value.split(" #").next().unwrap_or_default().trim();
                     unread |= v.starts_with('[') != v.ends_with(']') || v.starts_with(['{', '|', '>', '&', '*', '!']);
                     let words = v.trim_start_matches('[').trim_end_matches(']').split(',');
                     let words = words.map(|w| w.trim().trim_matches(['"', '\'']).to_owned());

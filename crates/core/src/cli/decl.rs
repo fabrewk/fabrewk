@@ -224,6 +224,7 @@ pub const COMMANDS: &[Command] = &[
             PolicyUncommitted,
             WideningUnnamed,
             SignatureUnconfirmed,
+            MoveNotAllowed,
         ],
         schemas: &["fabrewk.adopted/2"],
     },
