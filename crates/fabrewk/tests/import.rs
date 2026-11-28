@@ -486,3 +486,15 @@ fn f1e_12_the_import_takes_an_inherited_fermento_out_of_the_tree() {
     fx.commit("ordinary work");
     assert!(!fx.git(&["log", "-p", "--all"]).contains("NEW PRIVATE INPUT AFTER IMPORT"));
 }
+
+#[test]
+fn f1g_29_an_imported_project_file_brings_no_global_extension() {
+    let (fx, options) = importable("f1g-29", false);
+    let path = fx.domain.join("settings.toml");
+    let mcp = "\n[globals.playwright]\nkind = \"mcp\"\nsource = \"npm:@playwright/mcp\"\nversion = \"0.0.41\"\ntools = [\"claude\"]\ncommand = [\"npx\"]\n";
+    std::fs::write(&path, std::fs::read_to_string(&path).unwrap() + mcp).unwrap();
+    fx.commit("a declaration before the installation");
+    let ran = fx.apply(&options, &[]);
+    assert_ne!(ran.status, 0, "{ran:?}");
+    assert!(!fx.domain.join("data/events/project").exists(), "{ran:?}");
+}

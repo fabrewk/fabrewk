@@ -172,7 +172,9 @@ pub(crate) fn committed(repo: &Repo, path: &Path) -> Result<Option<Vec<u8>>, Err
     };
     let rel = repo.prefix.join(path).to_string_lossy().into_owned();
     // Whether the tip holds it is read apart, so that a Git that fails is never taken for its absence (P9G-3).
-    if git(repo, &os(&["ls-tree", "-z", &head, "--", &format!(":(literal){rel}")]), b"", None)?.is_empty() {
+    // A folder or a submodule at the path is no file of it (F1G-33).
+    let entry = git(repo, &os(&["ls-tree", "-z", &head, "--", &format!(":(literal){rel}")]), b"", None)?;
+    if !entry.windows(6).any(|w| w == b" blob ") {
         return Ok(None);
     }
     git(repo, &os(&["cat-file", "blob", &format!("{head}:{rel}")]), b"", None).map(Some)
@@ -181,7 +183,10 @@ pub(crate) fn committed(repo: &Repo, path: &Path) -> Result<Option<Vec<u8>>, Err
 /// The bytes of `path`, relative to the domain, as the person's index holds them; `None` if the index lacks it.
 pub(crate) fn staged(repo: &Repo, path: &Path) -> Result<Option<Vec<u8>>, Error> {
     let rel = repo.prefix.join(path).to_string_lossy().into_owned();
-    if git(repo, &os(&["ls-files", "-z", "--", &format!(":(literal){rel}")]), b"", None)?.is_empty() {
+    // The path itself, never the files of a folder there (F1G-33).
+    if git(repo, &os(&["ls-files", "-z", "--", &format!(":(literal){rel}")]), b"", None)?
+        != format!("{rel}\0").as_bytes()
+    {
         return Ok(None);
     }
     git(repo, &os(&["cat-file", "blob", &format!(":{rel}")]), b"", None).map(Some)

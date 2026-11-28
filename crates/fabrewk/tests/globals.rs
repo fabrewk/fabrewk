@@ -697,7 +697,8 @@ fn f1g_6_f1g_8_a_staged_or_personal_file_is_never_overwritten_nor_removed() {
     fs::write(fx.root.join(".claude/.settings.json.tmp"), "personal\n").unwrap();
     approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(MCP)));
     approved(&fx, "hook.json", declaration_edit(&fx, "format", Some(HOOK)));
-    assert_eq!(fx.git(&["show", ":.mcp.json"]), "{\"mine\": true}");
+    // These files are Fabrewk's alone: a version staged by hand is not kept (formula 1g point 3).
+    assert!(fx.git(&["show", ":.mcp.json"]).contains("mcpServers"));
     assert_eq!(fs::read_to_string(fx.root.join(".claude/.settings.json.tmp")).unwrap(), "personal\n");
 }
 
@@ -919,7 +920,7 @@ fn f1g_6_f1g_7_f1g_21_f1g_22_git_keeps_a_person_s_files_and_loses_fabrewk_s_stal
     fx.git(&["add", ".mcp.json"]);
     fs::write(fx.root.join(".mcp.json"), &generated).unwrap();
     sweep(&fx);
-    assert_eq!(fx.git(&["show", ":.mcp.json"]), "{\"mine\": 3}");
+    assert!(fx.git(&["show", ":.mcp.json"]).contains("mcpServers"));
     fx.git(&["reset", "-q", "--", ".mcp.json"]);
     // A link at its place: never followed into the commit.
     let saved = fx.root.parent().unwrap().join("f1g-7-saved.json");
@@ -983,4 +984,142 @@ fn f1g_24_an_inline_comment_hides_no_mode() {
     )
     .unwrap();
     assert_eq!(c15(&fx).len(), 1);
+}
+
+// Codex's third review pass of 1g.
+
+#[test]
+fn f1g_19_f1g_28_no_seal_behind_any_adoption_s_and_a_proposal_is_its_content_s() {
+    let fx = Fx::new("f1g-19b", "published");
+    let table =
+        "[globals.fixture]\nkind = \"mcp\"\nsource = \"s\"\nversion = \"1\"\ntools = [\"claude\"]\ncommand = [\"x\"]\n";
+    let before = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+    let id = fx.run(&["propose", &chat(&fx, "p.json", declaration_edit(&fx, "fixture", Some(table))), "--json"]).doc()
+        ["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let at = fx.events("fermento-xel").pop().unwrap();
+    sweep(&fx);
+    ok(&fx.run(&["adopt", "--say", SAY]));
+    // An ordinary adoption with no seal does not erase the one before.
+    let digest = sha256_hex(before.as_bytes());
+    forge(&fx, "policy-adopted", json!({"content": before, "digest": digest, "heads": {}, "widened": []}));
+    let content = format!("{before}\n{table}");
+    let head = sha256_hex(
+        &fs::read(fx.domain.join(format!(
+            "data/events/fermento-xel/{:06}-{}.json",
+            at["seq"].as_u64().unwrap(),
+            sha_of_event(&fx, &at)
+        )))
+        .unwrap(),
+    );
+    let payload = json!({"content": content, "digest": sha256_hex(content.as_bytes()), "heads": {"fermento-xel": {"seq": at["seq"], "digest": head}}, "widened": ["globals.fixture"], "proposal": id});
+    forge(&fx, "policy-adopted", payload);
+    replay_refused(&fx);
+    // A proposal recorded under an identifier that is not its content's.
+    let fx = Fx::new("f1g-28", "published");
+    let mut edit = skill_edit(&fx, "house-style", Some(&[("SKILL.md", SKILL)]));
+    let id =
+        fx.run(&["propose", &chat(&fx, "s.json", edit.clone()), "--json"]).doc()["id"].as_str().unwrap().to_owned();
+    edit["units"][0]["assessment"]["provenance"] = json!("Another provenance.");
+    use fabrewk_core::record::{Draft, Session};
+    let mut payload = json!({"asked": {"text": "Otra.", "lang": "es-MX"}, "id": id});
+    for k in ["target", "base", "units", "keys", "result"] {
+        payload[k] = edit[k].clone();
+    }
+    let actor = json!({"kind": "agent", "tool": "claude-code", "provider": "anthropic", "modelRequested": "claude-opus-5-5", "modelObserved": null});
+    let policy = sha256_hex(&fs::read(fx.domain.join("settings.toml")).unwrap());
+    let d = Draft {
+        kind: "proposal-recorded".into(),
+        actor,
+        policy,
+        instance: "SHA256:fixture".into(),
+        say: None,
+        payload,
+    };
+    let verifier = fabrewk_core::identity::PolicyVerifier;
+    let mut s = Session::begin(&fx.domain, None, &verifier).unwrap();
+    let head = s.head("fermento-xel").unwrap();
+    s.append("fermento-xel", head.as_ref(), &d, None).unwrap();
+    let _ = s.finish(&verifier, &[]);
+    replay_refused(&fx);
+}
+
+#[test]
+fn f1g_24_f1g_37_a_tab_hides_no_mode_and_adopt_refuses_as_the_replay_does() {
+    let fx = Fx::new_with("f1g-24b", "published", TOOLS);
+    approved(
+        &fx,
+        "frame.json",
+        declaration_edit(&fx, "subagents", Some(&FRAME.replace("modes = [\"default\", \"plan\"]\n", ""))),
+    );
+    let agent = fx.root.join(".claude/agents/reader.md");
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    fs::write(
+        &agent,
+        AGENT_FILE.replace("model: sonnet", "model: sonnet\npermissionMode: bypassPermissions\t# for speed"),
+    )
+    .unwrap();
+    assert_eq!(c15(&fx).len(), 1);
+    fs::remove_file(&agent).unwrap();
+    // An empty need written out is a change of the declaration as the replay reads it: adopt refuses it, writing nothing.
+    approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(&MCP.replace("needs = [\"node\"]\n", ""))));
+    let path = fx.domain.join("settings.toml");
+    fs::write(
+        &path,
+        fs::read_to_string(&path).unwrap().replace("[globals.playwright]\n", "[globals.playwright]\nneeds = []\n"),
+    )
+    .unwrap();
+    fx.commit("an empty need written out");
+    let kept = fx.snapshot();
+    refused(&fx, &["adopt", "--say", SAY], "MOVE_NOT_ALLOWED", 1, "es");
+    assert_eq!(fx.snapshot(), kept);
+    ok(&fx.run(&["config"]));
+}
+
+#[test]
+fn f1g_30_f1g_33_f1g_34_f1g_35_f1g_36_what_the_tip_holds_of_a_person_s_or_a_retired_one_s() {
+    let fx = Fx::new_with("f1g-30", "published", TOOLS);
+    // A skill whose file becomes a folder reaches the tools' copies too.
+    approved(&fx, "s1.json", skill_edit(&fx, "house-style", Some(&[("SKILL.md", SKILL), ("examples", "one\n")])));
+    approved(
+        &fx,
+        "s2.json",
+        skill_edit(&fx, "house-style", Some(&[("SKILL.md", SKILL), ("examples/one.md", "one\n")])),
+    );
+    assert_eq!(fs::read_to_string(fx.root.join(".claude/skills/house-style/examples/one.md")).unwrap(), "one\n");
+    // A FIFO at a tool's file: the command completes and leaves it.
+    approved(&fx, "mcp-2.json", declaration_edit(&fx, "playwright", Some(MCP)));
+    fs::remove_file(fx.root.join(".mcp.json")).unwrap();
+    fx.program("mkfifo", &[fx.root.join(".mcp.json").to_str().unwrap()]);
+    sweep(&fx);
+    fs::remove_file(fx.root.join(".mcp.json")).unwrap();
+    fx.git(&["checkout", "--", ".mcp.json"]);
+    // A retired permanent subagent leaves the tip, its working copy gone before.
+    let after: Files = [("AGENT.md".to_owned(), AGENT_FILE.as_bytes().to_vec())].into();
+    let unit = json!({"kind": "agent", "name": "reader", "text": null, "assessment": assessment(), "files": [{"path": "AGENT.md", "text": AGENT_FILE}]});
+    approved(
+        &fx,
+        "a1.json",
+        json!({"target": "extensions", "base": digest(&Files::new()), "keys": [], "result": digest(&after), "units": [unit.clone()]}),
+    );
+    fs::remove_file(fx.root.join(".claude/agents/reader.md")).unwrap();
+    let mut gone = unit;
+    gone["files"] = json!(null);
+    approved(
+        &fx,
+        "a2.json",
+        json!({"target": "extensions", "base": digest(&after), "keys": [], "result": digest(&Files::new()), "units": [gone]}),
+    );
+    assert_eq!(fx.git(&["ls-tree", "HEAD", "--", ".claude/agents/reader.md"]), "");
+    // The project file is restored neither through a link nor over a person's staged edit.
+    let path = fx.domain.join("settings.toml");
+    let before = fs::read_to_string(&path).unwrap();
+    approved(&fx, "mcp-3.json", declaration_edit(&fx, "other", Some(&MCP.replace("playwright", "other"))));
+    fs::write(&path, before.replace("name = \"fixture\"", "name = \"staged\"")).unwrap();
+    fx.git(&["add", ".brewstillery/settings.toml"]);
+    fs::write(&path, &before).unwrap();
+    sweep(&fx);
+    assert!(fx.git(&["show", ":.brewstillery/settings.toml"]).contains("name = \"staged\""));
 }

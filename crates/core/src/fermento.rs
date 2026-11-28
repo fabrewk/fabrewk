@@ -568,6 +568,14 @@ pub fn proposals(record: &Replay) -> Result<BTreeMap<String, Proposal>, Vec<Erro
                     ("proposal-recorded", None) => {
                         let state = step(None)?.to;
                         let payload = e.value["payload"].clone();
+                        // An extension's identifier is its content's, as it was recorded, assessment included: no other
+                        // proposal is taken for the one a maestro approved (F1G-28); the others bind their result.
+                        let mut bare = payload.clone();
+                        bare.as_object_mut().map(|o| o.remove("id"));
+                        let whole = crate::record::subject_digest(&json!({"fermento": alias, "proposal": bare}));
+                        if payload["target"] == "extensions" && whole.is_none_or(|d| id != format!("p-{}", &d[..8])) {
+                            return Err(bad(e, format!("{id} is not the identifier of its content")));
+                        }
                         out.insert(id.clone(), Proposal { id, alias: alias.to_owned(), state, payload });
                     }
                     ("proposal-recorded", Some(_)) => return Err(bad(e, format!("{id} is recorded twice"))),

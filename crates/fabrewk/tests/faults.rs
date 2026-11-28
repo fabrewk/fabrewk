@@ -2142,3 +2142,34 @@ fn f1e_17_an_intent_to_add_survives_a_refused_race() {
     assert!(ran.status == 1 && ran.stderr.contains("RECORD_COMMIT_RACE"), "{ran:?}");
     assert_eq!((fx.git(&["ls-files", "-s", "--debug"]), fx.git(&["diff", "--cached", "--name-only"])), before);
 }
+
+/// Formula 1g, Codex's third pass (F1G-31): a read of Git that fails is the command's failure, never an absent entry,
+/// so a staged version is never taken for none.
+#[test]
+fn f1g_31_a_failed_read_of_the_index_is_no_absent_entry() {
+    let tools = "\n[tools.claude]\nadapter = \"claude-code\"\nproviders = [\"anthropic\"]\n";
+    let fx = Fx::new_with("faults-f1g-31", "published", tools);
+    let path = fx.domain.join("settings.toml");
+    let text = fs::read_to_string(&path).unwrap();
+    let table =
+        "[globals.probe]\nkind = \"mcp\"\nsource = \"s\"\nversion = \"1\"\ntools = [\"claude\"]\ncommand = [\"x\"]\n";
+    let after = format!("{text}\n{table}");
+    let assessment = json!({"permissions": "p", "provenance": "p", "version": "1", "effects": "e"});
+    let edit = json!({"target": "extensions", "base": sha256_hex(text.as_bytes()), "keys": [], "result": sha256_hex(after.as_bytes()),
+                      "units": [{"kind": "declaration", "name": "probe", "text": table, "assessment": assessment}]});
+    let doc = json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-opus-5-5"},
+                     "asked": {"alias": "xel", "text": "Agrégala.", "lang": "es-MX"}, "edit": edit});
+    let file = fx.root.parent().unwrap().join("f1g-31.json");
+    fs::write(&file, serde_json::to_vec(&doc).unwrap()).unwrap();
+    let id = fx.run(&["propose", file.to_str().unwrap(), "--json"]).doc()["id"].as_str().unwrap().to_owned();
+    assert_eq!(fx.run(&["approve", &id, "--say", "La apruebo."]).status, 0);
+    // An empty sweep, which writes and commits the tools' files, with Git failing to read the staged .mcp.json.
+    fs::write(fx.domain.join("xel/fermento.md"), "## Maestro [input]\n\n## Agente [output]\n").unwrap();
+    let answer = fx.root.parent().unwrap().join("f1g-31-answer.json");
+    let doc =
+        json!({"agent": {"tool": "claude-code", "provider": "anthropic", "model": "claude-opus-5-5"}, "ideas": []});
+    fs::write(&answer, serde_json::to_vec(&doc).unwrap()).unwrap();
+    let args = ["sweep", "xel", "--answer", answer.to_str().unwrap()];
+    let ran = fx.run_env(&args, &[("FABREWK_FAULT_GIT", "cat-file blob :.mcp.json")]);
+    assert!(ran.status != 0 && ran.stderr.contains("TOOL_FAILED"), "{ran:?}");
+}

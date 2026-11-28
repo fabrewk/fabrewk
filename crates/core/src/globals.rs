@@ -283,8 +283,8 @@ fn adopted<'a>(policy: &Policy, adapters: &[&'a Adapter]) -> Vec<(&'a Adapter, V
 }
 
 /// What Git holds at a path from the root, the index's and the record branch's tip's, each `None` where it holds none or
-/// the mode keeps no repository.
-pub type Index<'a> = &'a dyn Fn(&str) -> (Option<Vec<u8>>, Option<Vec<u8>>);
+/// the mode keeps no repository; a read that fails is an error.
+pub type Index<'a> = &'a dyn Fn(&str) -> Result<(Option<Vec<u8>>, Option<Vec<u8>>), Error>;
 
 /// The paths Git holds under some places, absolute, the index's and the tip's.
 pub type Tracked<'a> = &'a dyn Fn(&[PathBuf]) -> Vec<PathBuf>;
@@ -316,37 +316,27 @@ pub fn known(record: &Replay, adapters: &[&Adapter], domain: &str) -> Known {
     out
 }
 
-/// Writes under `root` the files `after` gives, and takes away those it no longer gives, each only where the file and
-/// what the index holds are absent or Fabrewk's (`known`), so that none changed by hand, staged by a person (F1G-6) or
-/// not Fabrewk's is touched, none reached through a link (F1G-7), and each written through a temporary file in `tmp`,
-/// never beside it (F1G-8): the absolute paths written and those removed, for the record commit.
+/// Writes under `root` the files `after` gives, and takes away those it no longer gives, each only where the file is
+/// absent or Fabrewk's (`known`), so that none changed by hand or not Fabrewk's is touched, none reached through a link
+/// (F1G-7), and each written through a temporary file in `tmp`, never beside it (F1G-8): the absolute paths written and
+/// those removed, for the record commit.
 pub fn write_loads(
-    (root, tmp, index): (&Path, &Path, Index),
+    (root, tmp): (&Path, &Path),
     known: &Known,
     after: &BTreeMap<String, Vec<u8>>,
 ) -> Result<(Vec<PathBuf>, Vec<PathBuf>), Error> {
     let (mut written, mut removed) = (Vec::new(), Vec::new());
-    let ours = |rel: &str, b: &Option<Vec<u8>>| {
-        b.as_ref().is_none_or(|b| known.get(rel).is_some_and(|k| k.contains(&sha256_hex(b))))
-    };
     let disk = |rel: &str| {
         let (at, unlinked) = (root.join(rel), crate::code::unlinked(root, rel));
         let plain = unlinked && std::fs::symlink_metadata(&at).is_ok_and(|m| m.is_file());
         let absent = unlinked && std::fs::symlink_metadata(&at).is_err();
-        (absent || plain && ours(rel, &std::fs::read(&at).ok()), if plain { std::fs::read(&at).ok() } else { None }, at)
+        let now = if plain { std::fs::read(&at).ok() } else { None };
+        (absent || plain && ours(known, rel, &now), now, at)
     };
-    for (rel, bytes) in after {
-        let (mine, now, at) = disk(rel);
-        if mine && ours(rel, &index(rel).0) && now.as_ref() != Some(bytes) {
-            let dir = at.parent().unwrap_or(root);
-            std::fs::create_dir_all(dir).map_err(io_at(dir))?;
-            crate::record::write_atomic_via(&at, bytes, tmp)?;
-            written.push(at);
-        }
-    }
+    // What is given no more goes first, so that a file a folder replaces is gone before the folder is made (F1G-33).
     for rel in known.keys().filter(|rel| !after.contains_key(*rel)) {
         let (mine, now, at) = disk(rel);
-        if mine && now.is_some() && ours(rel, &index(rel).0) {
+        if mine && now.is_some() {
             std::fs::remove_file(&at).map_err(io_at(&at))?;
             for dir in at.ancestors().skip(1).take_while(|d| *d != root) {
                 if std::fs::remove_dir(dir).is_err() {
@@ -356,44 +346,66 @@ pub fn write_loads(
             removed.push(at);
         }
     }
+    for (rel, bytes) in after {
+        let (mine, now, at) = disk(rel);
+        if mine && now.as_ref() != Some(bytes) {
+            let dir = at.parent().unwrap_or(root);
+            std::fs::create_dir_all(dir).map_err(io_at(dir))?;
+            crate::record::write_atomic_via(&at, bytes, tmp)?;
+            written.push(at);
+        }
+    }
     Ok((written, removed))
 }
 
-/// What a record commit in the published mode takes besides its events (F1G-4, F1G-5, F1G-21, F1G-22): every file the
-/// record gives where it so stands on disk, unlinked, its index entry none, Fabrewk's or the same (F1G-6, F1G-7); and
-/// each path under the domain's folders and the tools' places that Git holds, Fabrewk's in the tip and the index, gone
-/// from disk and given no more.
+/// What a record commit in the published mode takes besides its events (formula 1g point 3): every file the record
+/// gives where it so stands on disk, a regular file reached through no link (F1G-7, F1G-36); and each path the tip or
+/// the index holds under the domain's folders and the tools' places, Fabrewk's by its content in both, gone from disk
+/// and given no more. These
+/// files are Fabrewk's alone: no version a person stages there is kept. A read of Git that fails is the command's
+/// failure, never an absent entry (F1G-31).
 pub fn settled(
     (root, domain): (&Path, &str),
     adapters: &[&Adapter],
     (known, after): (&Known, &BTreeMap<String, Vec<u8>>),
     (index, tracked): (Index, Tracked),
-) -> (Vec<PathBuf>, Vec<PathBuf>) {
-    let ours = |rel: &str, b: &Option<Vec<u8>>| {
-        b.as_ref().is_none_or(|b| known.get(rel).is_some_and(|k| k.contains(&sha256_hex(b))))
+) -> Result<(Vec<PathBuf>, Vec<PathBuf>), Error> {
+    let regular = |rel: &str| {
+        let ok =
+            crate::code::unlinked(root, rel) && std::fs::symlink_metadata(root.join(rel)).is_ok_and(|m| m.is_file());
+        if ok { std::fs::read(root.join(rel)).ok() } else { None }
     };
-    let on_disk =
-        |rel: &str| Some(rel).filter(|r| crate::code::unlinked(root, r)).and_then(|r| std::fs::read(root.join(r)).ok());
-    let present = after.iter().filter(|(rel, b)| {
-        let (staged, _) = index(rel);
-        on_disk(rel).as_ref() == Some(*b) && (ours(rel, &staged) || staged.as_ref() == Some(*b))
-    });
+    let present = after.iter().filter(|(rel, b)| regular(rel).as_ref() == Some(*b)).map(|(rel, _)| root.join(rel));
     let mut places: Vec<PathBuf> = [SKILLS, "agents"].iter().map(|d| root.join(domain).join(d)).collect();
     for a in adapters {
-        places.push(root.join(a.project_skills));
-        places.extend(a.owned.iter().map(|o| root.join(o)));
+        places.extend(
+            [a.project_skills].into_iter().chain(a.project_agents).chain(a.owned.iter().copied()).map(|p| root.join(p)),
+        );
     }
-    let gone = tracked(&places).into_iter().filter(|p| {
+    let mut gone = Vec::new();
+    for p in tracked(&places) {
         let rel = p.strip_prefix(root).ok().and_then(Path::to_str).unwrap_or_default();
-        let (staged, head) = index(rel);
-        !after.contains_key(rel) && std::fs::symlink_metadata(p).is_err() && ours(rel, &staged) && ours(rel, &head)
-    });
-    (present.map(|(rel, _)| root.join(rel)).collect(), gone.collect())
+        let (staged, head) = index(rel)?;
+        // Fabrewk's in the tip and the index: a stopped removal's leftover leaves both (F1G-5, F1G-22).
+        if !after.contains_key(rel)
+            && std::fs::symlink_metadata(&p).is_err()
+            && ours(known, rel, &staged)
+            && ours(known, rel, &head)
+        {
+            gone.push(p);
+        }
+    }
+    Ok((present.collect(), gone))
+}
+
+/// Whether `bytes`, if any, are what the record gave `rel` in some state.
+pub fn ours(known: &Known, rel: &str, bytes: &Option<Vec<u8>>) -> bool {
+    bytes.as_ref().is_none_or(|b| known.get(rel).is_some_and(|k| k.contains(&sha256_hex(b))))
 }
 
 /// The project file, written again as the policy in force when the last adoption approved a declaration and the file
 /// is still the policy before it, as an approval stopped before the file leaves it (F1G-4): its path, when written.
-pub fn restore_policy(record: &Replay, domain: &Path, tmp: &Path) -> Result<Option<PathBuf>, Error> {
+pub fn restore_policy(record: &Replay, domain: &Path, (tmp, index): (&Path, Index)) -> Result<Option<PathBuf>, Error> {
     let adoptions: Vec<&Value> = record
         .streams
         .get("project")
@@ -404,9 +416,17 @@ pub fn restore_policy(record: &Replay, domain: &Path, tmp: &Path) -> Result<Opti
         .collect();
     let path = domain.join("settings.toml");
     match adoptions[..] {
+        // Its file regular, through no link, and Git's index and tip still the policy before (F1G-35).
         [.., before, last]
             if last.get("proposal").is_some()
-                && std::fs::read(&path).ok().as_deref() == before["content"].as_str().map(str::as_bytes) =>
+                && crate::code::unlinked(domain, "settings.toml")
+                && std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file())
+                && std::fs::read(&path).ok().as_deref() == before["content"].as_str().map(str::as_bytes)
+                && [index(".brewstillery/settings.toml")?].iter().all(|(i, h)| {
+                    [i, h]
+                        .iter()
+                        .all(|b| b.as_deref().is_none_or(|b| Some(b) == before["content"].as_str().map(str::as_bytes)))
+                }) =>
         {
             crate::record::write_atomic_via(&path, last["content"].as_str().unwrap_or_default().as_bytes(), tmp)?;
             Ok(Some(path))
@@ -725,14 +745,14 @@ pub fn approval(domain: &Path, policy: &Policy, p: &Proposal) -> Result<Approval
 }
 
 /// Whether an adoption's content changes a global extension of `before`'s: only a proposal's approval may (F1G-20).
-fn globals_changed(before: &str, p: &Value) -> bool {
+pub fn globals_changed(before: &str, after: &str) -> bool {
     let path = Path::new("settings.toml");
     let parse = |t: &str| settings::parse(path, t, Level::Project).ok();
     let globals = |s: Option<settings::Settings>| {
         let all = s.into_iter().flat_map(|s| s.values.into_iter());
         all.filter(|(k, _)| k.starts_with("globals.")).map(|(k, e)| (k, e.value)).collect::<BTreeMap<_, _>>()
     };
-    globals(parse(before)) != globals(parse(p["content"].as_str().unwrap_or_default()))
+    globals(parse(before)) != globals(parse(after))
 }
 
 /// The replay's hold on the extensions' approvals (formula 1g point 2): in the stream `project`, each skill's
@@ -777,7 +797,9 @@ pub fn validate(record: &Replay, proposals: &BTreeMap<String, Proposal>) -> Vec<
             .and_then(|id| proposals.get(id.as_str()?));
         let unit = q.map(|q| (&q.payload, &q.payload["units"][0]));
         match (e.kind.as_str(), unit) {
-            ("policy-adopted", None) if p.get("proposal").is_none() && !globals_changed(&content, p) => {}
+            ("policy-adopted", None)
+                if p.get("proposal").is_none()
+                    && !globals_changed(&content, p["content"].as_str().unwrap_or_default()) => {}
             ("policy-adopted", Some((qp, u)))
                 if u["kind"] == "declaration"
                     && qp["base"].as_str() == policy.as_deref()
@@ -809,7 +831,12 @@ pub fn validate(record: &Replay, proposals: &BTreeMap<String, Proposal>) -> Vec<
         if e.kind == "policy-adopted" {
             policy = p["digest"].as_str().map(str::to_owned);
             content = p["content"].as_str().unwrap_or_default().to_owned();
-            seal = p["heads"].as_object().cloned().unwrap_or_default();
+            // Every head any adoption sealed, at its highest (F1G-19).
+            for (k, h) in p["heads"].as_object().into_iter().flatten() {
+                if seal.get(k).is_none_or(|o| o["seq"].as_u64() < h["seq"].as_u64()) {
+                    seal.insert(k.clone(), h.clone());
+                }
+            }
         }
     }
     errors

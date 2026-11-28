@@ -716,16 +716,25 @@ fn held<T>(
     let tmp = cx.domain.join("local/tmp");
     std::fs::create_dir_all(&tmp).map_err(crate::code::io_at(&tmp))?;
     let published = mode == Publication::Published;
-    let index = |rel: &str| if published { session.held_at(rel) } else { (None, None) };
-    let wrote = crate::globals::write_loads((&cx.root, &tmp, &index), &known, &after);
+    let index = |rel: &str| if published { session.held_at(rel) } else { Ok((None, None)) };
+    let wrote = crate::globals::write_loads((&cx.root, &tmp), &known, &after);
     let (tools, mut gone) = wrote.map_err(late("the next write command writes them"))?;
-    let policy =
-        crate::globals::restore_policy(&record, &cx.domain, &tmp).map_err(late("the next write command writes it"))?;
+    let policy = crate::globals::restore_policy(&record, &cx.domain, (&tmp, &index));
+    let policy = policy.map_err(late("the next write command writes it"))?;
     if published {
-        // And whatever a stopped command left uncommitted, or staged where the record gives nothing (F1G-4, F1G-5).
+        // A removal takes out of the tip only Fabrewk's own (F1G-30); and what a stopped command left is settled.
+        let late_git = late("the next write command commits them");
+        let mut kept = Vec::new();
+        for p in gone {
+            let rel = p.strip_prefix(&cx.root).ok().and_then(|r| r.to_str()).unwrap_or_default().to_owned();
+            if crate::globals::ours(&known, &rel, &index(&rel).map_err(&late_git)?.1) {
+                kept.push(p);
+            }
+        }
+        gone = kept;
         let tracked = |paths: &[std::path::PathBuf]| session.tracked(paths, true).unwrap_or_default();
-        let (present, stale) =
-            crate::globals::settled((&cx.root, domain), cx.adapters, (&known, &after), (&index, &tracked));
+        let settled = crate::globals::settled((&cx.root, domain), cx.adapters, (&known, &after), (&index, &tracked));
+        let (present, stale) = settled.map_err(late_git)?;
         views.extend(tools.into_iter().chain(present).chain(policy));
         gone.extend(stale);
         gone.sort();

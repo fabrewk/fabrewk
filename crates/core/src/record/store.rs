@@ -60,6 +60,9 @@ impl Drop for Session {
     }
 }
 
+/// What the person's index and the record branch's tip hold at a path, each `None` where it holds none.
+pub type Held = (Option<Vec<u8>>, Option<Vec<u8>>);
+
 impl Session {
     /// Opens a write command (REQ-REG-5, REQ-REG-8, REQ-REG-11). First, reading only: with `repo` (the modes
     /// that commit), that the repository's root is its main working tree's (`NOT_A_REPOSITORY` otherwise: a linked
@@ -395,10 +398,10 @@ impl Session {
 
     /// The bytes the person's index and the record branch's tip hold at `rel`, from the repository's root; each `None`
     /// where it holds none or the mode does not commit.
-    pub fn held_at(&self, rel: &str) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
-        let Some((repo, ..)) = self.git.as_ref() else { return (None, None) };
+    pub fn held_at(&self, rel: &str) -> Result<Held, Error> {
+        let Some((repo, ..)) = self.git.as_ref() else { return Ok((None, None)) };
         let root = Repo { root: repo.root.clone(), prefix: PathBuf::new() };
-        (git::staged(&root, Path::new(rel)).ok().flatten(), git::committed(&root, Path::new(rel)).ok().flatten())
+        Ok((git::staged(&root, Path::new(rel))?, git::committed(&root, Path::new(rel))?))
     }
 
     /// Files (absolute, gone from disk) the record commit takes out of the tree: a tool's file no extension needs any
