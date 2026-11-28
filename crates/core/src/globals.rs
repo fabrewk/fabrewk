@@ -465,30 +465,47 @@ pub fn check_loads((root, domain): (&Path, &str), record: &Replay, adapters: &[&
         }
     }
     let policy = settings::in_force(record).ok().flatten();
+    let known = known(record, adapters, domain);
+    let regular = |rel: &str| {
+        let ok =
+            crate::code::unlinked(root, rel) && std::fs::symlink_metadata(root.join(rel)).is_ok_and(|m| m.is_file());
+        if ok { std::fs::read(root.join(rel)).ok() } else { None }
+    };
+    // Fabrewk's own, which the loop below reports as left, is no foreign file.
+    let mine = |rel: &str| ours(&known, rel, &regular(rel)) && regular(rel).is_some();
     for (a, _) in policy.as_ref().map(|p| adopted(p, adapters)).unwrap_or_default() {
-        let owned =
-            a.owned.iter().filter(|o| !files.contains_key(**o) && std::fs::symlink_metadata(root.join(o)).is_ok());
+        let owned = a
+            .owned
+            .iter()
+            .filter(|o| !files.contains_key(**o) && std::fs::symlink_metadata(root.join(o)).is_ok() && !mine(o));
         out.extend(owned.map(|o| bad(o, "not written by Fabrewk: the record gives no such file")));
         match files_in(root, a.project_skills, Code::ToolFileChanged) {
             Ok(found) => out.extend(
                 found
                     .keys()
                     .map(|p| format!("{}/{p}", a.project_skills))
-                    .filter(|p| !files.contains_key(p))
+                    .filter(|p| !files.contains_key(p) && !mine(p))
                     .map(|p| bad(&p, "not a file of an approved skill")),
             ),
             Err(e) => out.push(e),
         }
     }
-    // A retired permanent subagent's copy, Fabrewk's bytes the record no longer gives, whatever tool is adopted now
-    // (F1G-46, F1G-52).
-    let known = known(record, adapters, domain);
-    for dir in adapters.iter().filter_map(|a| a.project_agents) {
-        for name in crate::adapter::stems(&root.join(dir), "md") {
-            let rel = format!("{dir}/{name}.md");
-            let held = std::fs::read(root.join(&rel)).ok();
+    // A file Fabrewk wrote that the record no longer gives, whatever tool is adopted now: a retired permanent
+    // subagent's copy, a tool's file or skill copy left by a stop (F1G-46, F1G-52, F1G-57); read only when regular
+    // (F1G-58).
+    for a in adapters {
+        let agents = a
+            .project_agents
+            .iter()
+            .flat_map(|d| crate::adapter::stems(&root.join(d), "md").into_iter().map(move |n| format!("{d}/{n}.md")));
+        let skills = files_in(root, a.project_skills, Code::ToolFileChanged)
+            .unwrap_or_default()
+            .into_keys()
+            .map(|p| format!("{}/{p}", a.project_skills));
+        for rel in agents.chain(skills).chain(a.owned.iter().map(|o| (*o).to_owned())) {
+            let held = regular(&rel);
             if !files.contains_key(&rel) && held.is_some() && ours(&known, &rel, &held) {
-                out.push(bad(&rel, "the copy of a retired permanent subagent"));
+                out.push(bad(&rel, "written by Fabrewk, and the record no longer gives it"));
             }
         }
     }
@@ -507,13 +524,14 @@ pub fn subagents(record: &Replay, adapters: &[&Adapter], root: &Path) -> Vec<(St
             Some(settings::Val::List(l)) => Some(l.clone()),
             _ => None,
         };
-    let mut out = Vec::new();
-    for tool in policy.settings.tables.keys().filter_map(|t| t.strip_prefix("tools.")) {
-        let name = policy.settings.values.get(&format!("tools.{tool}.adapter")).map(|e| &e.value);
-        let mine = |a: &&&Adapter| name == Some(&settings::Val::Str(a.program.adapter.unwrap_or_default().into()));
-        let Some(a) = adapters.iter().find(mine) else { continue };
-        let frame =
-            declared.iter().find(|(g, t)| g.kind == "subagents" && t.iter().any(|t| t == tool)).map(|(g, _)| &g.name);
+    let (mut out, adopted) = (Vec::new(), adopted(&policy, adapters));
+    // Every adapter's folder: a phase's subagent of a tool no longer adopted still stands, with no frame (F1G-59).
+    for a in adapters {
+        let tools = adopted.iter().find(|(b, _)| std::ptr::eq(*b, *a)).map(|(_, t)| t.clone()).unwrap_or_default();
+        let frame = declared
+            .iter()
+            .find(|(g, t)| g.kind == "subagents" && t.iter().any(|t| tools.contains(t)))
+            .map(|(g, _)| &g.name);
         let (permanent, written) = (loads(record, adapters).0, known(record, adapters, ".brewstillery"));
         // A permanent one is the file Fabrewk writes, byte for byte; another at its place is a phase's (F1G-14). A
         // retired one's copy is Fabrewk's to take away, which check reports, never a phase's (F1G-53).

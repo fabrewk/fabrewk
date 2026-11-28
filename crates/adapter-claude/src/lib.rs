@@ -44,6 +44,25 @@ pub const ADAPTER: Adapter = Adapter {
     agents,
 };
 
+/// The subagents of a folder by the name their frontmatter gives, else their file's (F1G-56).
+fn agent_names(dir: &Path) -> Vec<String> {
+    let named = |stem: String| {
+        let text = std::fs::read_to_string(dir.join(format!("{stem}.md"))).unwrap_or_default();
+        let front = text.strip_prefix("---\n").and_then(|t| t.split_once("\n---")).map(|p| p.0).unwrap_or_default();
+        let name = front.lines().find_map(|l| l.strip_prefix("name:")).map(|n| n.trim().trim_matches(['"', '\'']));
+        name.filter(|n| !n.is_empty()).map(str::to_owned).unwrap_or(stem)
+    };
+    stems(dir, "md").into_iter().map(named).collect()
+}
+
+/// Adds `word` to `key`'s values, the field opened if it is not yet.
+fn fields_push(fields: &mut Vec<(String, Vec<String>)>, key: &str, word: &str) {
+    match fields.iter_mut().find(|f| f.0 == key) {
+        Some(f) => f.1.push(word.to_owned()),
+        None => fields.push((key.to_owned(), vec![word.to_owned()])),
+    }
+}
+
 /// The fields a subagent's frontmatter may hold (`code.claude.com/docs/en/sub-agents`, read 2026-11-27).
 const AGENT_FIELDS: &[&str] = &[
     "name",
@@ -77,47 +96,54 @@ fn agents(root: &Path) -> Vec<Agent> {
     names.sort();
     for name in names {
         let path = format!(".claude/agents/{name}.md");
-        let bytes = std::fs::read(root.join(&path)).unwrap_or_default();
+        // Never opened unless a regular file reached through no link: anything else stands beyond the frame (F1G-58).
+        let regular = fabrewk_core::adapter::regular(root, &path);
+        let Some(bytes) = regular else {
+            out.push(Agent { path, outside: Some("field"), ..Agent::default() });
+            continue;
+        };
         let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
         let text = text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned();
         let front = text.strip_prefix("---\n").and_then(|t| t.split_once("\n---").map(|p| p.0.to_owned()));
         let (mut fields, mut unread): (Vec<(String, Vec<String>)>, bool) = (Vec::new(), false);
-        // A comment after a space or a tab is no part of a value or an item (F1G-24); a quoted one holding `#` is a form
-        // this reader does not read (F1G-44).
-        let bare = |s: &str| s.split([' ', '\t']).take_while(|w| !w.starts_with('#')).collect::<Vec<_>>().join(" ");
-        // A `#` inside quotes, before any comment begins; a quote within a comment counts for nothing (F1G-50).
-        let quoted = |s: &str| {
-            let mut open = None;
-            for c in s.chars() {
-                match (open, c) {
-                    (None, '"' | '\'') => open = Some(c),
-                    (Some(o), c) if c == o => open = None,
-                    (Some(_), '#') => return true,
-                    (None, '#') => return false,
-                    _ => {}
+        // Only the values of the fields the frame bounds are read, each a list of plain words; any other form of theirs
+        // is beyond the frame (F1G-13, F1G-44, F1G-55, F1G-60). Of every other field only its name counts, so its value
+        // may be any text; a comment, after a space or a tab or on a line of its own, is no part of anything (F1G-24).
+        let plain = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_ascii_alphanumeric() || "_-.*():/".contains(c));
+        let strip = |s: &str| s.split([' ', '\t']).take_while(|w| !w.starts_with('#')).collect::<Vec<_>>().join(" ");
+        let bounded = |k: &str| ["tools", "disallowedTools", "model", "permissionMode", "skills"].contains(&k);
+        for line in front.as_deref().unwrap_or_default().lines() {
+            let t = line.trim();
+            if t.is_empty() || t.starts_with('#') {
+                continue;
+            }
+            if line.starts_with([' ', '\t', '-']) {
+                let Some(last) = fields.last_mut().filter(|f| bounded(&f.0)) else { continue };
+                match t.strip_prefix("- ").map(strip) {
+                    Some(item) if plain(item.trim()) => last.1.push(item.trim().to_owned()),
+                    _ => unread = true,
+                }
+                continue;
+            }
+            let Some((key, value)) = line.split_once(':').filter(|(k, _)| plain(k.trim())) else {
+                unread = true;
+                continue;
+            };
+            let (key, value) = (key.trim().to_owned(), strip(value));
+            if bounded(&key) {
+                let v = value.trim();
+                let inner = v.strip_prefix('[').map(|i| {
+                    i.strip_suffix(']').unwrap_or_else(|| {
+                        unread = true;
+                        i
+                    })
+                });
+                for w in inner.unwrap_or(v).split(',').map(str::trim).filter(|w| !w.is_empty()) {
+                    if plain(w) { fields_push(&mut fields, &key, w) } else { unread = true }
                 }
             }
-            false
-        };
-        for line in front.as_deref().unwrap_or_default().lines().filter(|l| !l.trim().is_empty()) {
-            unread |= quoted(line);
-            let item = line.trim().strip_prefix("- ").map(|i| bare(i).trim().trim_matches(['"', '\'']).to_owned());
-            match (line.starts_with([' ', '\t', '-']), line.split_once(':'), fields.last_mut()) {
-                (true, _, Some(last)) if item.is_some() => last.1.extend(item),
-                (false, Some((key, value)), _) => {
-                    // A form this reader does not read is beyond the frame, never an empty list (F1G-13): a flow
-                    // sequence or a map that goes on past its line, a block scalar, an alias or a tag.
-                    let v = bare(value);
-                    let v = v.trim();
-                    unread |= v.starts_with('[') != v.ends_with(']') || v.starts_with(['{', '|', '>', '&', '*', '!']);
-                    let words = v.trim_start_matches('[').trim_end_matches(']').split(',');
-                    let words = words.map(|w| w.trim().trim_matches(['"', '\'']).to_owned());
-                    fields.push((
-                        key.trim().trim_matches(['"', '\'']).to_owned(),
-                        words.filter(|w| !w.is_empty()).collect(),
-                    ));
-                }
-                _ => unread = true,
+            if !fields.iter().any(|f| f.0 == key) {
+                fields.push((key, Vec::new()));
             }
         }
         let get = |k: &str| fields.iter().find(|f| f.0 == k).map(|f| f.1.clone()).unwrap_or_default();
@@ -153,7 +179,7 @@ fn own(home: &Path, root: &Path) -> Option<Vec<Own>> {
     out.extend(named("hook", keys(&settings["hooks"])));
     let enabled = settings["enabledPlugins"].as_object().into_iter().flatten().filter(|(_, on)| **on == true);
     out.extend(named("plugin", enabled.map(|(k, _)| k.clone()).collect()));
-    out.extend(named("agent", stems(&home.join(".claude/agents"), "md")));
+    out.extend(named("agent", agent_names(&home.join(".claude/agents"))));
     if settings["permissions"]["defaultMode"] == "bypassPermissions" {
         out.push(Own { kind: "setting", name: "permissions.defaultMode".into(), contradicts: Some("bypass") });
     }

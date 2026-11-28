@@ -167,6 +167,13 @@ pub fn toml_at(text: &str, path: &[&str]) -> (Vec<String>, Option<String>) {
     }
 }
 
+/// The bytes of `root/rel` when it is a regular file reached through no link, never opening anything else.
+pub fn regular(root: &Path, rel: &str) -> Option<Vec<u8>> {
+    let plain =
+        crate::code::unlinked(root, rel) && std::fs::symlink_metadata(root.join(rel)).is_ok_and(|m| m.is_file());
+    if plain { std::fs::read(root.join(rel)).ok() } else { None }
+}
+
 /// The names of the files of `dir` ending in `.ext`, without it.
 pub fn stems(dir: &Path, ext: &str) -> Vec<String> {
     let names = std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok());

@@ -1301,3 +1301,97 @@ fn f1g_52_a_retired_copy_is_reported_once_its_tool_is_no_longer_adopted() {
     fs::write(fx.root.join(".claude/agents/helper.md"), AGENT_FILE).unwrap();
     check_reports(&fx, ".claude/agents/helper.md");
 }
+
+// Codex's sixth review pass of 1g.
+
+#[test]
+fn f1g_55_f1g_60_only_the_bounded_fields_are_read_and_only_as_plain_words() {
+    let fx = Fx::new_with("f1g-55", "published", TOOLS);
+    approved(
+        &fx,
+        "frame.json",
+        declaration_edit(&fx, "subagents", Some(&FRAME.replace("modes = [\"default\", \"plan\"]\n", ""))),
+    );
+    let agent = fx.root.join(".claude/agents/reader.md");
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    // A comment on its own line, and an apostrophe in a field the frame does not bound: inside.
+    for inside in ["model: sonnet\n# an 'ordinary' comment", "model: sonnet\ndescription2: x"] {
+        let text = AGENT_FILE.replace("model: sonnet", inside).replace("description2: x", "");
+        let text = text.replace("Reads widely and reports.", "Review the project's fixtures # ordinary comment");
+        fs::write(&agent, text).unwrap();
+        assert_eq!(c15(&fx), Vec::<String>::new(), "{inside}");
+    }
+    // A bounded field quoted, or escaped, is no plain word: beyond.
+    for beyond in ["permissionMode: \"by\\u0070assPermissions\"", "model: \"son\\\"net\""] {
+        fs::write(
+            &agent,
+            AGENT_FILE
+                .replace("model: sonnet", &format!("model: sonnet\n{beyond}"))
+                .replace("model: sonnet\nmodel:", "model:"),
+        )
+        .unwrap();
+        assert_eq!(c15(&fx).len(), 1, "{beyond}");
+    }
+}
+
+#[test]
+fn f1g_56_a_machine_s_subagent_is_named_by_its_frontmatter() {
+    let fx = Fx::new_with("f1g-56", "published", TOOLS);
+    let after: Files = [("AGENT.md".to_owned(), AGENT_FILE.as_bytes().to_vec())].into();
+    let unit = json!({"kind": "agent", "name": "reviewer", "text": null, "assessment": assessment(), "files": [{"path": "AGENT.md", "text": AGENT_FILE}]});
+    approved(
+        &fx,
+        "a.json",
+        json!({"target": "extensions", "base": digest(&Files::new()), "keys": [], "result": digest(&after), "units": [unit]}),
+    );
+    fs::create_dir_all(fx.home.join(".claude/agents")).unwrap();
+    fs::write(fx.home.join(".claude/agents/renamed.md"), "---\nname: reviewer\ndescription: mine\n---\n").unwrap();
+    let own = fx.run(&["check", "--json"]).doc()["own"].to_string();
+    assert!(own.contains("\"name\":\"reviewer\",\"shadows\":true"), "{own}");
+}
+
+#[test]
+fn f1g_57_f1g_58_f1g_59_a_tool_no_longer_adopted_leaves_nothing_unseen() {
+    let fx = Fx::new_with("f1g-57", "published", TOOLS);
+    approved(
+        &fx,
+        "mcp.json",
+        declaration_edit(&fx, "playwright", Some(&MCP.replace("[\"claude\", \"codex\"]", "[\"codex\"]"))),
+    );
+    approved(
+        &fx,
+        "mcp-2.json",
+        declaration_edit(
+            &fx,
+            "other",
+            Some(&MCP.replace("playwright", "other").replace("[\"claude\", \"codex\"]", "[\"claude\"]")),
+        ),
+    );
+    let generated = fs::read_to_string(fx.root.join(".mcp.json")).unwrap();
+    // A phase's subagent stands, and Claude Code leaves the policy (its declaration first).
+    approved(&fx, "gone.json", declaration_edit(&fx, "other", None));
+    fs::create_dir_all(fx.root.join(".claude/agents")).unwrap();
+    fs::write(fx.root.join(".claude/agents/reader.md"), AGENT_FILE).unwrap();
+    let path = fx.domain.join("settings.toml");
+    let text = fs::read_to_string(&path).unwrap();
+    let text = text.replace("\n[tools.claude]\nadapter = \"claude-code\"\nproviders = [\"anthropic\"]\n", "");
+    fs::write(&path, text).unwrap();
+    fx.commit("Claude Code leaves");
+    ok(&fx.run(&["adopt", "--say", SAY]));
+    // A stop before the files settle leaves Fabrewk's .mcp.json: check reports it.
+    fs::write(fx.root.join(".mcp.json"), &generated).unwrap();
+    check_reports(&fx, ".mcp.json");
+    fs::remove_file(fx.root.join(".mcp.json")).unwrap();
+    // A FIFO in the agents' folder: check completes.
+    fx.program("mkfifo", &[fx.root.join(".claude/agents/leftover.md").to_str().unwrap()]);
+    let _ = fx.run(&["check", "--json"]);
+    fs::remove_file(fx.root.join(".claude/agents/leftover.md")).unwrap();
+    // The phase's subagent of the tool no longer adopted still stands: no cut opens beside it.
+    fs::write(
+        fx.domain.join("FORMULA.md"),
+        "# Formula\n\n## Phase 1: the first\n\n### 1a. The first cut\n\n1. Do it.\n",
+    )
+    .unwrap();
+    ok(&fx.run(&["approve", "formula", "--say", SAY]));
+    refused(&fx, &["cut", "1a"], "SUBAGENT_OUTSIDE", 1, "es");
+}
