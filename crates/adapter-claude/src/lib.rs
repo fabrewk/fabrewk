@@ -85,7 +85,20 @@ fn agents(root: &Path) -> Vec<Agent> {
         // A comment after a space or a tab is no part of a value or an item (F1G-24); a quoted one holding `#` is a form
         // this reader does not read (F1G-44).
         let bare = |s: &str| s.split([' ', '\t']).take_while(|w| !w.starts_with('#')).collect::<Vec<_>>().join(" ");
-        let quoted = |s: &str| s.contains(['"', '\'']) && s.contains('#');
+        // A `#` inside quotes, before any comment begins; a quote within a comment counts for nothing (F1G-50).
+        let quoted = |s: &str| {
+            let mut open = None;
+            for c in s.chars() {
+                match (open, c) {
+                    (None, '"' | '\'') => open = Some(c),
+                    (Some(o), c) if c == o => open = None,
+                    (Some(_), '#') => return true,
+                    (None, '#') => return false,
+                    _ => {}
+                }
+            }
+            false
+        };
         for line in front.as_deref().unwrap_or_default().lines().filter(|l| !l.trim().is_empty()) {
             unread |= quoted(line);
             let item = line.trim().strip_prefix("- ").map(|i| bare(i).trim().trim_matches(['"', '\'']).to_owned());

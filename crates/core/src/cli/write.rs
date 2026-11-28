@@ -715,11 +715,17 @@ fn held<T>(
         (crate::globals::given(&record, cx.adapters, domain), crate::globals::known(&record, cx.adapters, domain));
     let tmp = cx.domain.join("local/tmp");
     std::fs::create_dir_all(&tmp).map_err(crate::code::io_at(&tmp))?;
-    let published = mode == Publication::Published;
-    let index = |rel: &str| if published { session.held_at(rel) } else { Ok((None, None)) };
+    let (published, own) = (mode == Publication::Published, mode == Publication::OwnRepository);
+    // In its own repository the domain's files are that repository's, by their path in it (F1G-51).
+    let prefix = format!("{domain}/");
+    let index = |rel: &str| match rel.strip_prefix(&prefix) {
+        _ if published => session.held_at(rel),
+        Some(inner) if own => session.held_at(inner),
+        _ => Ok((None, None)),
+    };
     let wrote = crate::globals::write_loads((&cx.root, &tmp), &known, &after);
     let (tools, mut gone) = wrote.map_err(late("the next write command writes them"))?;
-    let policy = crate::globals::restore_policy(&record, &cx.domain, (&tmp, &index, published));
+    let policy = crate::globals::restore_policy(&record, &cx.domain, (&tmp, &index, published || own));
     let policy = policy.map_err(late("the next write command writes it"))?;
     if published {
         // A removal takes out of the tip only Fabrewk's own (F1G-30); and what a stopped command left is settled.
@@ -740,6 +746,8 @@ fn held<T>(
         gone.sort();
         gone.dedup();
         session.remove(gone);
+    } else if own {
+        views.extend(policy);
     }
     let commit = session.finish_held(&PolicyVerifier, &views)?;
     caches(cx, session, machine.as_ref(), &used)?;

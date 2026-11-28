@@ -479,15 +479,16 @@ pub fn check_loads((root, domain): (&Path, &str), record: &Replay, adapters: &[&
             ),
             Err(e) => out.push(e),
         }
-        // A retired permanent subagent's copy, Fabrewk's bytes the record no longer gives (F1G-46).
-        let known = known(record, adapters, domain);
-        if let Some(dir) = a.project_agents {
-            for name in crate::adapter::stems(&root.join(dir), "md") {
-                let rel = format!("{dir}/{name}.md");
-                let held = std::fs::read(root.join(&rel)).ok();
-                if !files.contains_key(&rel) && held.is_some() && ours(&known, &rel, &held) {
-                    out.push(bad(&rel, "the copy of a retired permanent subagent"));
-                }
+    }
+    // A retired permanent subagent's copy, Fabrewk's bytes the record no longer gives, whatever tool is adopted now
+    // (F1G-46, F1G-52).
+    let known = known(record, adapters, domain);
+    for dir in adapters.iter().filter_map(|a| a.project_agents) {
+        for name in crate::adapter::stems(&root.join(dir), "md") {
+            let rel = format!("{dir}/{name}.md");
+            let held = std::fs::read(root.join(&rel)).ok();
+            if !files.contains_key(&rel) && held.is_some() && ours(&known, &rel, &held) {
+                out.push(bad(&rel, "the copy of a retired permanent subagent"));
             }
         }
     }
@@ -513,9 +514,13 @@ pub fn subagents(record: &Replay, adapters: &[&Adapter], root: &Path) -> Vec<(St
         let Some(a) = adapters.iter().find(mine) else { continue };
         let frame =
             declared.iter().find(|(g, t)| g.kind == "subagents" && t.iter().any(|t| t == tool)).map(|(g, _)| &g.name);
-        let permanent = loads(record, adapters).0;
-        // A permanent one is the file Fabrewk writes, byte for byte; another at its place is a phase's (F1G-14).
-        for agent in (a.agents)(root).into_iter().filter(|g| permanent.get(&g.path) != Some(&g.bytes)) {
+        let (permanent, written) = (loads(record, adapters).0, known(record, adapters, ".brewstillery"));
+        // A permanent one is the file Fabrewk writes, byte for byte; another at its place is a phase's (F1G-14). A
+        // retired one's copy is Fabrewk's to take away, which check reports, never a phase's (F1G-53).
+        let phase = |g: &crate::adapter::Agent| {
+            permanent.get(&g.path) != Some(&g.bytes) && !ours(&written, &g.path, &Some(g.bytes.clone()))
+        };
+        for agent in (a.agents)(root).into_iter().filter(phase) {
             let beyond = |key: &str, have: &[String]| {
                 frame.and_then(|f| list(f, key)).is_some_and(|l| have.iter().any(|h| !l.contains(h)))
             };
@@ -591,6 +596,14 @@ pub fn machine(record: Option<&Replay>, adapters: &[&Adapter], home: Option<&Pat
     let policy = record.and_then(|r| settings::in_force(r).ok().flatten());
     let mut globals: BTreeSet<String> = policy.iter().flat_map(declared).map(|(g, _)| g.name).collect();
     globals.extend(record.map(approved_skills).unwrap_or_default().into_keys());
+    // And the permanent subagents' (F1G-54).
+    globals.extend(
+        record
+            .map(approved)
+            .unwrap_or_default()
+            .into_keys()
+            .filter_map(|k| Some(k.strip_prefix("agents/")?.to_owned())),
+    );
     let tools = adapters.iter().map(|a| {
         let found = home.and_then(|h| (a.own)(h, root));
         let each = |o: &crate::adapter::Own| {

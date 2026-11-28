@@ -1209,3 +1209,95 @@ fn f1g_44_f1g_46_f1g_49_comments_in_items_retired_copies_and_every_subagent_name
     fs::write(fx.root.join(".claude/agents/keeper.md"), AGENT_FILE).unwrap();
     check_reports(&fx, ".claude/agents/keeper.md");
 }
+
+// Codex's fifth review pass of 1g.
+
+#[test]
+fn f1g_50_f1g_53_f1g_54_a_quote_in_a_comment_a_retired_copy_at_a_cut_and_a_machine_s_namesake() {
+    let fx = Fx::new_with("f1g-50", "published", TOOLS);
+    approved(
+        &fx,
+        "frame.json",
+        declaration_edit(&fx, "subagents", Some(&FRAME.replace("[\"Read\", \"Grep\"]", "[\"Read\"]"))),
+    );
+    let agent = fx.root.join(".claude/agents/reader.md");
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    fs::write(&agent, AGENT_FILE.replace("tools: Read, Grep", "tools:\n  - Read # \"read only\"")).unwrap();
+    assert_eq!(c15(&fx), Vec::<String>::new());
+    fs::remove_file(&agent).unwrap();
+    // A permanent subagent, retired, its copy left by a stop: the next cut opens, and check reports the copy.
+    let after: Files = [("AGENT.md".to_owned(), AGENT_FILE.as_bytes().to_vec())].into();
+    let unit = json!({"kind": "agent", "name": "helper", "text": null, "assessment": assessment(), "files": [{"path": "AGENT.md", "text": AGENT_FILE}]});
+    approved(
+        &fx,
+        "a1.json",
+        json!({"target": "extensions", "base": digest(&Files::new()), "keys": [], "result": digest(&after), "units": [unit.clone()]}),
+    );
+    // A machine's own subagent of the same name is warned about.
+    fs::create_dir_all(fx.home.join(".claude/agents")).unwrap();
+    fs::write(fx.home.join(".claude/agents/helper.md"), "---\nname: helper\ndescription: mine\n---\n").unwrap();
+    let own = fx.run(&["check", "--json"]).doc()["own"].to_string();
+    assert!(own.contains("\"name\":\"helper\",\"shadows\":true"), "{own}");
+    let mut gone = unit;
+    gone["files"] = json!(null);
+    approved(
+        &fx,
+        "a2.json",
+        json!({"target": "extensions", "base": digest(&after), "keys": [], "result": digest(&Files::new()), "units": [gone]}),
+    );
+    fs::create_dir_all(fx.root.join(".claude/agents")).unwrap();
+    fs::write(fx.root.join(".claude/agents/helper.md"), AGENT_FILE).unwrap();
+    fs::write(
+        fx.domain.join("FORMULA.md"),
+        "# Formula\n\n## Phase 1: the first\n\n### 1a. The first cut\n\n1. Do it.\n",
+    )
+    .unwrap();
+    ok(&fx.run(&["approve", "formula", "--say", SAY]));
+    ok(&fx.run(&["cut", "1a"]));
+}
+
+#[test]
+fn f1g_51_in_its_own_repository_the_domain_s_project_file_reaches_its_branch() {
+    let fx = Fx::applied("f1g-51", "own-repository", None);
+    let path = fx.domain.join("settings.toml");
+    let before = fs::read_to_string(&path).unwrap();
+    approved(
+        &fx,
+        "mcp.json",
+        declaration_edit(&fx, "playwright", Some(&MCP.replace("[\"claude\", \"codex\"]", "[\"claude\"]"))),
+    );
+    let after = fs::read_to_string(&path).unwrap();
+    let domain = fx.domain.to_str().unwrap().to_owned();
+    // As a stop after the file is written and before its commit alone leaves it.
+    fs::write(&path, &before).unwrap();
+    fx.git(&["-C", &domain, "commit", "-q", "-am", "the policy before in Git"]);
+    fs::write(&path, &after).unwrap();
+    fs::write(fx.domain.join("xel/fermento.md"), fermento("\n")).unwrap();
+    let answer = fx.root.parent().unwrap().join("answer.json");
+    let doc = json!({"agent": serde_json::from_str::<Value>(AGENT).unwrap(), "ideas": []});
+    fs::write(&answer, serde_json::to_vec(&doc).unwrap()).unwrap();
+    ok(&fx.run(&["sweep", "xel", "--answer", answer.to_str().unwrap()]));
+    assert_eq!(fx.git(&["-C", &domain, "show", "HEAD:settings.toml"]), after.trim_end());
+}
+
+#[test]
+fn f1g_52_a_retired_copy_is_reported_once_its_tool_is_no_longer_adopted() {
+    let fx = Fx::new_with("f1g-52", "published", TOOLS);
+    let after: Files = [("AGENT.md".to_owned(), AGENT_FILE.as_bytes().to_vec())].into();
+    let unit = json!({"kind": "agent", "name": "helper", "text": null, "assessment": assessment(), "files": [{"path": "AGENT.md", "text": AGENT_FILE}]});
+    approved(
+        &fx,
+        "a1.json",
+        json!({"target": "extensions", "base": digest(&Files::new()), "keys": [], "result": digest(&after), "units": [unit]}),
+    );
+    // Claude Code leaves the policy; a stop before the tools' files settle leaves its copy.
+    let path = fx.domain.join("settings.toml");
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, text.replace("\n[tools.claude]\nadapter = \"claude-code\"\nproviders = [\"anthropic\"]\n", ""))
+        .unwrap();
+    fx.commit("Claude Code leaves");
+    ok(&fx.run(&["adopt", "--say", SAY]));
+    fs::create_dir_all(fx.root.join(".claude/agents")).unwrap();
+    fs::write(fx.root.join(".claude/agents/helper.md"), AGENT_FILE).unwrap();
+    check_reports(&fx, ".claude/agents/helper.md");
+}
