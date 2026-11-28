@@ -185,8 +185,12 @@ The extensions the alambique now holds (section 2, 6.38, 6.51) and rule R1 are b
 3. From the domain, Fabrewk writes, in the place each supported tool (Claude Code and Codex) requires, the files with
    which that tool loads the adopted global extensions: declared, minimal, holding nothing of a machine. A clone loads
    them with nothing installed or configured by hand; Fabrewk never skips a confirmation the tool asks for on its own,
-   such as trusting a folder, and says when a tool cannot load one. `check` reports such a file missing, changed by
-   hand, or not written by Fabrewk.
+   such as trusting a folder, and says when a tool cannot load one. These files, as the skills' and subagents' folders
+   in the domain, are Fabrewk's alone: every command that writes writes them again from the record and, in the mode that
+   publishes the domain, commits them where they are Fabrewk's by their content; a version a person edits or stages
+   there by hand is not kept, and `check` reports such a file missing, changed by hand, or not written by Fabrewk. A
+   command stopped midway leaves them as they stood until the next command that writes: the record's own events are
+   recovered as REQ-REG-10 says, and in the meantime `check` reports what of these files is missing or stale.
 4. A machine's own extensions are detected in each tool's user folders and shown with the effective configuration
    (`config`, `check`, `status`), never touched or carried; Fabrewk warns when one bears a global's name or contradicts
    the project's rules. This widens 1e point 5 from skills to every kind of extension.
