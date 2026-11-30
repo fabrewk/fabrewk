@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sharp Edges"
+  short_description: "Find error-prone APIs and dangerous configuration choices"
+  brand_color: "#D83A34"
