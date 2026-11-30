@@ -226,6 +226,11 @@ phase's subagent inside the frame written with no signature and found by Claude 
 bound and one with a field Fabrewk does not know reported and the cut's report refused, and the next cut refused while
 one stands; this repository's global extensions approved and adopted.
 
+By the maestro's decision, the independent review's findings its eighth pass left (F1G-61, F1G-63, F1G-66, F1G-67 partly
+closed; F1G-70 to F1G-78), chiefly the Claude adapter's reading of a subagent's frontmatter and of folders a link or a
+permission hides, and the mutation of 1g's change beyond `globals.rs` and the Claude adapter, are carried to 1h's first
+review pass; 1g is accepted without them, each finding it corrected with a test that fails without its correction.
+
 ### 1h. Checks that build Rust, and the profiles
 
 1. A confined check can build and test this workspace with no network, its dependencies available read-only.
