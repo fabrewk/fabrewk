@@ -47,12 +47,32 @@ pub const ADAPTER: Adapter = Adapter {
 /// The subagents of a folder by the name their frontmatter gives, else their file's (F1G-56).
 fn agent_names(dir: &Path) -> Vec<String> {
     let named = |stem: String| {
-        let text = std::fs::read_to_string(dir.join(format!("{stem}.md"))).unwrap_or_default();
-        let front = text.strip_prefix("---\n").and_then(|t| t.split_once("\n---")).map(|p| p.0).unwrap_or_default();
-        let name = front.lines().find_map(|l| l.strip_prefix("name:")).map(|n| n.trim().trim_matches(['"', '\'']));
-        name.filter(|n| !n.is_empty()).map(str::to_owned).unwrap_or(stem)
+        // Never opened unless regular and reached through no link (F1G-66); its name as a value is read (F1G-63).
+        let bytes = fabrewk_core::adapter::regular(dir, &format!("{stem}.md")).unwrap_or_default();
+        let front = frontmatter(&bytes).unwrap_or_default();
+        let name = front
+            .lines()
+            .find_map(|l| l.strip_prefix("name:"))
+            .map(|n| comment_off(n).trim().trim_matches(['"', '\'']).to_owned());
+        name.filter(|n| !n.is_empty()).unwrap_or(stem)
     };
     stems(dir, "md").into_iter().map(named).collect()
+}
+
+/// A file's frontmatter: the lines between a first line `---` and the next line that is `---` alone, line ends and a
+/// byte order mark aside (F1G-62).
+fn frontmatter(bytes: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(bytes).replace("\r\n", "\n");
+    let mut lines =
+        text.strip_prefix('\u{feff}').unwrap_or(&text).lines().map(str::to_owned).collect::<Vec<_>>().into_iter();
+    (lines.next()? == "---").then_some(())?;
+    let body: Vec<String> = lines.by_ref().take_while(|l| l != "---").collect();
+    Some(body.join("\n"))
+}
+
+/// A value without a comment that follows a space or a tab.
+fn comment_off(s: &str) -> String {
+    s.split([' ', '\t']).take_while(|w| !w.starts_with('#')).collect::<Vec<_>>().join(" ")
 }
 
 /// Adds `word` to `key`'s values, the field opened if it is not yet.
@@ -92,7 +112,12 @@ const AGENT_FIELDS: &[&str] = &[
 /// that skips every confirmation (`bypass`).
 fn agents(root: &Path) -> Vec<Agent> {
     let mut out = Vec::new();
-    let mut names = stems(&root.join(".claude/agents"), "md");
+    // A folder that cannot be listed hides nothing: it stands beyond the frame itself (F1G-67).
+    let folder = root.join(".claude/agents");
+    if std::fs::symlink_metadata(&folder).is_ok() && std::fs::read_dir(&folder).is_err() {
+        return vec![Agent { path: ".claude/agents".into(), outside: Some("field"), ..Agent::default() }];
+    }
+    let mut names = stems(&folder, "md");
     names.sort();
     for name in names {
         let path = format!(".claude/agents/{name}.md");
@@ -102,14 +127,17 @@ fn agents(root: &Path) -> Vec<Agent> {
             out.push(Agent { path, outside: Some("field"), ..Agent::default() });
             continue;
         };
-        let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
-        let text = text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned();
-        let front = text.strip_prefix("---\n").and_then(|t| t.split_once("\n---").map(|p| p.0.to_owned()));
+        let front = frontmatter(&bytes);
         let (mut fields, mut unread): (Vec<(String, Vec<String>)>, bool) = (Vec::new(), false);
         // Only the values of the fields the frame bounds are read, each a list of plain words; any other form of theirs
         // is beyond the frame (F1G-13, F1G-44, F1G-55, F1G-60). Of every other field only its name counts, so its value
         // may be any text; a comment, after a space or a tab or on a line of its own, is no part of anything (F1G-24).
-        let plain = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_ascii_alphanumeric() || "_-.*():/".contains(c));
+        // A plain word: no anchor, alias or tag at its start (F1G-61).
+        let plain = |w: &str| {
+            !w.is_empty()
+                && !w.starts_with(['*', '&', '!'])
+                && w.chars().all(|c| c.is_ascii_alphanumeric() || "_-.*():/".contains(c))
+        };
         let strip = |s: &str| s.split([' ', '\t']).take_while(|w| !w.starts_with('#')).collect::<Vec<_>>().join(" ");
         let bounded = |k: &str| ["tools", "disallowedTools", "model", "permissionMode", "skills"].contains(&k);
         for line in front.as_deref().unwrap_or_default().lines() {
@@ -138,7 +166,11 @@ fn agents(root: &Path) -> Vec<Agent> {
                         i
                     })
                 });
-                for w in inner.unwrap_or(v).split(',').map(str::trim).filter(|w| !w.is_empty()) {
+                // No empty item, and one value for a field of one (F1G-61).
+                let words: Vec<&str> = inner.unwrap_or(v).split(',').map(str::trim).collect();
+                let single = key == "model" || key == "permissionMode";
+                unread |= words.len() > 1 && words.iter().any(|w| w.is_empty()) || single && words.len() > 1;
+                for w in words.into_iter().filter(|w| !w.is_empty()) {
                     if plain(w) { fields_push(&mut fields, &key, w) } else { unread = true }
                 }
             }

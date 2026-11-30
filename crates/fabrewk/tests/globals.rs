@@ -1395,3 +1395,95 @@ fn f1g_57_f1g_58_f1g_59_a_tool_no_longer_adopted_leaves_nothing_unseen() {
     ok(&fx.run(&["approve", "formula", "--say", SAY]));
     refused(&fx, &["cut", "1a"], "SUBAGENT_OUTSIDE", 1, "es");
 }
+
+// Codex's seventh review pass of 1g.
+
+#[test]
+fn f1g_61_f1g_62_aliases_empty_items_lists_of_one_and_a_key_like_the_end_stand_beyond() {
+    let fx = Fx::new_with("f1g-61", "published", TOOLS);
+    approved(
+        &fx,
+        "frame.json",
+        declaration_edit(
+            &fx,
+            "subagents",
+            Some(
+                &FRAME
+                    .replace("[\"Read\", \"Grep\"]", "[\"Read\"]")
+                    .replace("[\"default\", \"plan\"]", "[\"default\"]"),
+            ),
+        ),
+    );
+    let agent = fx.root.join(".claude/agents/reader.md");
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    for (from, to) in [
+        ("tools: Read, Grep", "tools: Read\ndisallowedTools: *anchor"),
+        ("tools: Read, Grep", "tools: [Read,,Read]"),
+        ("tools: Read, Grep", "tools: Read\npermissionMode: [default, bypassPermissions]"),
+        ("tools: Read, Grep", "tools: Read\n---extra: ignored\npermissionMode: bypassPermissions"),
+    ] {
+        fs::write(&agent, AGENT_FILE.replace(from, to)).unwrap();
+        assert_eq!(c15(&fx).len(), 1, "{to:?}");
+    }
+}
+
+#[test]
+fn f1g_63_f1g_66_f1g_67_a_machine_s_name_read_as_written_no_link_and_no_folder_unlisted() {
+    let fx = Fx::new_with("f1g-63", "published", TOOLS);
+    let after: Files = [("AGENT.md".to_owned(), AGENT_FILE.as_bytes().to_vec())].into();
+    let unit = json!({"kind": "agent", "name": "reviewer", "text": null, "assessment": assessment(), "files": [{"path": "AGENT.md", "text": AGENT_FILE}]});
+    approved(
+        &fx,
+        "a.json",
+        json!({"target": "extensions", "base": digest(&Files::new()), "keys": [], "result": digest(&after), "units": [unit]}),
+    );
+    let home = fx.home.join(".claude/agents");
+    fs::create_dir_all(&home).unwrap();
+    fs::write(home.join("alternate.md"), "---\r\nname: reviewer # local\r\ndescription: mine\r\n---\r\n").unwrap();
+    let own = fx.run(&["check", "--json"]).doc()["own"].to_string();
+    assert!(own.contains("\"name\":\"reviewer\",\"shadows\":true"), "{own}");
+    // A link there is never opened: its name is the file's.
+    fs::remove_file(home.join("alternate.md")).unwrap();
+    let target = fx.root.parent().unwrap().join("f1g-66-target.md");
+    fs::write(&target, "---\nname: elsewhere\n---\n").unwrap();
+    std::os::unix::fs::symlink(&target, home.join("linked.md")).unwrap();
+    let own = fx.run(&["check", "--json"]).doc()["own"].to_string();
+    assert!(own.contains("\"name\":\"linked\"") && !own.contains("elsewhere"), "{own}");
+    // A project's agents folder that cannot be listed hides nothing: no cut opens beside it.
+    let folder = fx.root.join(".claude/agents");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("reader.md"), AGENT_FILE).unwrap();
+    fs::write(
+        fx.domain.join("FORMULA.md"),
+        "# Formula\n\n## Phase 1: the first\n\n### 1a. The first cut\n\n1. Do it.\n",
+    )
+    .unwrap();
+    ok(&fx.run(&["approve", "formula", "--say", SAY]));
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o100)).unwrap();
+    let ran = fx.run(&["cut", "1a"]);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(ran.status != 0 && ran.stderr.contains("SUBAGENT_OUTSIDE"), "{ran:?}");
+}
+
+#[test]
+fn f1g_65_f1g_68_a_bad_sibling_hides_no_stale_copy_and_a_stale_one_is_named_so() {
+    let fx = Fx::new_with("f1g-65", "published", TOOLS);
+    approved(&fx, "skill.json", skill_edit(&fx, "house-style", Some(&[("SKILL.md", SKILL)])));
+    approved(&fx, "hook.json", declaration_edit(&fx, "format", Some(HOOK)));
+    let old_hook = fs::read_to_string(fx.root.join(".claude/settings.json")).unwrap();
+    approved(
+        &fx,
+        "hook-2.json",
+        declaration_edit(&fx, "format", Some(&HOOK.replace("cargo\", \"fmt", "cargo\", \"clippy"))),
+    );
+    // A stop before the new hook is written: the file holds Fabrewk's bytes of before, which check calls stale.
+    fs::write(fx.root.join(".claude/settings.json"), &old_hook).unwrap();
+    let ran = fx.run(&["check", "--json"]);
+    assert!(ran.stdout.contains("stale"), "{ran:?}");
+    fx.git(&["checkout", "--", ".claude/settings.json"]);
+    // A link beside a skill's copy is reported, and hides nothing else.
+    std::os::unix::fs::symlink("/etc/hostname", fx.root.join(".claude/skills/house-style/linked")).unwrap();
+    let ran = fx.run(&["check", "--json"]);
+    assert!(ran.status != 0 && ran.stdout.contains("TOOL_FILE_CHANGED"), "{ran:?}");
+}

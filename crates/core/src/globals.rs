@@ -449,7 +449,7 @@ pub fn restore_policy(
 pub fn check_loads((root, domain): (&Path, &str), record: &Replay, adapters: &[&Adapter]) -> Vec<Error> {
     let bad = |rel: &str, why: &str| refuse(Code::ToolFileChanged, Some(&root.join(rel)), why.to_owned());
     let (files, _) = loads(record, adapters);
-    let mut out = Vec::new();
+    let (mut out, history) = (Vec::new(), known(record, adapters, domain));
     for (rel, bytes) in &files {
         let at = root.join(rel);
         let unlinked = crate::code::unlinked(root, rel);
@@ -460,6 +460,9 @@ pub fn check_loads((root, domain): (&Path, &str), record: &Replay, adapters: &[&
         match now {
             _ if !unlinked => out.push(bad(rel, "reached through a link")),
             None => out.push(bad(rel, "missing: the next command that writes writes it")),
+            Some(now) if now != *bytes && ours(&history, rel, &Some(now.clone())) => {
+                out.push(bad(rel, "stale: Fabrewk's of before, which the next command that writes writes again"))
+            }
             Some(now) if now != *bytes => out.push(bad(rel, "changed by hand, or not written by Fabrewk")),
             Some(_) => {}
         }
@@ -498,10 +501,14 @@ pub fn check_loads((root, domain): (&Path, &str), record: &Replay, adapters: &[&
             .project_agents
             .iter()
             .flat_map(|d| crate::adapter::stems(&root.join(d), "md").into_iter().map(move |n| format!("{d}/{n}.md")));
-        let skills = files_in(root, a.project_skills, Code::ToolFileChanged)
-            .unwrap_or_default()
-            .into_keys()
-            .map(|p| format!("{}/{p}", a.project_skills));
+        // A bad entry is reported, never taken for no skill at all (F1G-65).
+        let skills: Vec<String> = match files_in(root, a.project_skills, Code::ToolFileChanged) {
+            Ok(found) => found.into_keys().map(|p| format!("{}/{p}", a.project_skills)).collect(),
+            Err(e) => {
+                out.push(e);
+                Vec::new()
+            }
+        };
         for rel in agents.chain(skills).chain(a.owned.iter().map(|o| (*o).to_owned())) {
             let held = regular(&rel);
             if !files.contains_key(&rel) && held.is_some() && ours(&known, &rel, &held) {
