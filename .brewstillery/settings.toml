@@ -47,3 +47,9 @@ tool = "claude"
 model = "opus"
 effort = "high"
 checks = ["rust"]
+
+[profiles.review]
+kind = "review"
+tool = "codex"
+model = "sol"
+effort = "high"
