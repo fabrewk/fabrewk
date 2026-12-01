@@ -196,9 +196,14 @@ fn req_ext_2_an_extension_sees_the_four_variables_and_reads_the_status() {
     assert_eq!(fs::read_to_string(home.join("pwd")).unwrap(), format!("{}\n", root.display()));
     let status: Value = serde_json::from_slice(&fs::read(home.join("status")).unwrap()).unwrap();
     assert_eq!(status["schema"], "fabrewk.status/7", "{status}");
-    // The same record, read from inside; only what `local/` holds is hidden there.
-    let mut outside = fx.run(&["status", "--json"]).doc();
+    // The same record, read from inside; only what `local/` holds is hidden there, and what is detected of the machine
+    // is what the cell shows of it, at its own time (formula 1h point 3).
+    let (mut status, mut outside) = (status, fx.run(&["status", "--json"]).doc());
     outside["local"] = json!({"evidence": 0, "tmp": 0});
+    for doc in [&mut status, &mut outside] {
+        assert!(doc["host"]["values"].as_array().is_some_and(|v| !v.is_empty()), "{doc}");
+        doc["host"] = Value::Null;
+    }
     assert_eq!(status, outside);
 }
 
