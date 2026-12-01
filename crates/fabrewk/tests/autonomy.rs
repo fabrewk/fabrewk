@@ -98,6 +98,7 @@ fn waiting(fx: &Fx) -> Vec<(String, String)> {
 // ---- Points 2 and 4: the whole cycle, with no person's move -----------------------------------------------------------
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn formula_1b_2_4_the_whole_task_cycle_inside_the_formula_takes_no_persons_move() {
     let fx = inside("f1b-cycle", BOUNDS);
     let approval = fx.events("formula").into_iter().rfind(|e| e["kind"] == "formula-approved").unwrap();
@@ -228,6 +229,7 @@ fn formula_1b_1_3_each_bound_exceeded_is_refused_naming_it() {
 /// move holds its stage to the phase's current budget and checks (F1B-7); a widening the maestro signed is the agent's
 /// to use, never to make (F1B-8); a budget's sum does not overflow (F1B-9).
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn formula_1b_1_3_a_task_move_holds_its_stage_and_the_grants_in_force() {
     let fx = inside("f1b-stage-moves", BOUNDS);
     // F1B-6: a task the maestro authorized alone, in a stage the agent authorizes with --run once the paths narrow.
@@ -308,6 +310,7 @@ fn formula_1b_1_3_the_phase_counts_every_stage_its_agents_work_on() {
 /// Points 3 and 4: an agent accepts only a verified task, and a task halted with no progress waits for the maestro,
 /// whose alternatives the formula names.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn formula_1b_3_4_a_halt_with_no_progress_and_an_acceptance_unverified_wait_for_the_maestro() {
     let fx = inside("f1b-progress", BOUNDS);
     let findings: Vec<Value> = (1..=2)

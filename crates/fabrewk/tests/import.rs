@@ -53,6 +53,7 @@ fn headings(text: &str) -> Vec<String> {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
 fn f_4_the_bootstrap_s_import_records_every_entry_and_file_and_check_passes() {
     let (fx, options) = importable("f4", true);
     let decisions = std::fs::read_to_string(fx.domain.join("bootstrap/decisions.md")).unwrap();

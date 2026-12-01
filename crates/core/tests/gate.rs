@@ -13,6 +13,7 @@ fn check() -> Check {
         name: "test".into(),
         definition: json!({"command": ["sh", "-c", "true"], "network": false, "minutes": 30, "tools": ["python3"]}),
         tools: json!({"python3": {"path": "/usr/bin/python3.14", "version": "Python 3.14.0"}}),
+        reads: json!({}),
     }
 }
 
@@ -30,7 +31,16 @@ fn refusal_evidence_stale_each_input_of_an_identity_changes_it() {
     versioned.tools["python3"]["version"] = json!("Python 3.14.1");
     let mut renamed = check();
     renamed.name = "other".into();
+    let mut reading = check();
+    reading.reads = json!({".cargo/registry": "/srv/registry"});
+    let mut elsewhere = reading.clone();
+    elsewhere.reads[".cargo/registry"] = json!("/srv/other");
+    assert_ne!(
+        gate::identity(&product, &reading, &policy, platform),
+        gate::identity(&product, &elsewhere, &policy, platform)
+    );
     for (what, other) in [
+        ("folder read", gate::identity(&product, &reading, &policy, platform)),
         ("tree", gate::identity(&"c".repeat(64), &check(), &policy, platform)),
         ("definition", gate::identity(&product, &defined, &policy, platform)),
         ("policy", gate::identity(&product, &check(), &"d".repeat(64), platform)),

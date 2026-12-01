@@ -136,6 +136,7 @@ fn until(what: &str, f: impl Fn() -> bool) {
 // ---- The run to its candidate (REQ-RUN-1, REQ-RUN-4, S-5, D-082) ---------------------------------------------------
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_fake_builder_and_reviewer_verify_a_task() {
     let fx = Fx::builder("candidate", "published", &format!("{WRITES}{SUCCESS}"));
     let id = authorized(&fx, json!({}));
@@ -252,6 +253,7 @@ fn event_file(fx: &Fx, stream: &str, seq: usize) -> PathBuf {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_45_the_candidate_carries_the_sign_off_the_project_requires() {
     let fx = Fx::builder_with("sign-off", "published", &format!("{WRITES}{SUCCESS}"), "\n[git]\nsignOff = true\n");
     let id = authorized(&fx, json!({}));
@@ -261,6 +263,7 @@ fn pd_45_the_candidate_carries_the_sign_off_the_project_requires() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn authorize_run_and_run_of_a_stage_run_at_once() {
     let fx = Fx::builder("at-once", "published", &format!("{WRITES}{SUCCESS}"));
     // `authorize --run`: the authorization, then the run, with the same words; the document holds both.
@@ -301,6 +304,7 @@ fn authorize_run_and_run_of_a_stage_run_at_once() {
 /// The run relies on the authorization in force, whichever it is (P9E-3): a stage's that came after the task's own,
 /// and the task's own when a stage's authorization with `--run` does not bind it.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_run_relies_on_the_authorization_in_force() {
     let fx = Fx::builder("in-force", "published", &format!("{WRITES}{SUCCESS}"));
     let (stage, ids) = plan(&fx, json!({}), vec![json!({})]);
@@ -325,6 +329,7 @@ fn a_run_relies_on_the_authorization_in_force() {
 // ---- The guards before the run, refusing or halting (REQ-RUN-2, REQ-TASK-3, REQ-TASK-5, S-6) -----------------------
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_tool_missing() {
     let fx = Fx::builder("tool-missing", "published", SUCCESS);
     // A required tool that lives outside the system directories a cell shows (S-6), one absent, then one under
@@ -350,6 +355,7 @@ fn refusal_tool_missing() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_budget_exhausted() {
     let fx = Fx::builder("budget", "published", &format!("{WRITES}{SUCCESS}"));
     // The stage's dispatches (the first task's builder and reviewer), then its tokens (12 read and 5 written by the
@@ -387,6 +393,7 @@ fn refusal_budget_exhausted() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_confinement_unavailable() {
     let fx = Fx::builder("confinement", "published", &format!("{WRITES}{SUCCESS}"));
     // No `bwrap` nor `pasta` on this machine's `PATH`: the backend is unavailable, and the run halts before it starts.
@@ -424,6 +431,7 @@ fn refusal_confinement_unavailable() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_disk_low() {
     let fx = Fx::builder_with("disk", "published", SUCCESS, "\n[limits]\nfreeDiskMegabytes = 999999999\n");
     let id = authorized(&fx, json!({}));
@@ -441,6 +449,7 @@ fn a_packet_longer_than_an_argument_may_be_halts_before_any_dispatch() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_base_moved_and_a_dependent_tasks_base_fixed_at_its_run() {
     let fx = Fx::builder("base", "published", &format!("{WRITES}{SUCCESS}"));
     let (stage, ids) = plan(
@@ -478,6 +487,7 @@ fn integrate(fx: &Fx, id: &str) {
 /// The last of a task's dependencies' integrations is read from the record branch's history, never from the clock
 /// (P9E-9): the product must be the one the latest left, and an integration the history does not hold is none.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_base_moved_reads_the_last_integration_from_the_history() {
     let fx = Fx::builder("base-chain", "published", SUCCESS);
     fx.fake(&format!("mkdir -p src && printf 'a\\n' > src/a.txt\n{SUCCESS}"));
@@ -515,6 +525,7 @@ fn refusal_base_moved_reads_the_last_integration_from_the_history() {
 // ---- The attempt: its copy, its dispatch, its end (REQ-RUN-3, REQ-RUN-6, REQ-REG-13, D-079) --------------------------
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_21_a_failed_export_is_recorded_before_any_dispatch_and_a_link_is_exported_as_a_link() {
     let fx = Fx::builder("pd-21", "published", &format!("{WRITES}{SUCCESS}"));
     // A base the repository does not hold.
@@ -538,6 +549,7 @@ fn pd_21_a_failed_export_is_recorded_before_any_dispatch_and_a_link_is_exported_
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn d_079_a_login_that_expires_within_the_attempt_halts_before_the_tool_starts() {
     let fx = Fx::builder("expiry", "published", SUCCESS);
     let soon = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() + 30_000;
@@ -564,6 +576,7 @@ fn d_079_a_login_that_expires_within_the_attempt_halts_before_the_tool_starts() 
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn the_change_set_halts_a_candidate_it_refuses() {
     let fx = Fx::builder("lanes", "published", SUCCESS);
     for (script, code) in [
@@ -587,6 +600,7 @@ fn the_change_set_halts_a_candidate_it_refuses() {
 /// A failure of Git while the candidate is made, after the builder succeeded (P9E-11): the halt names evidence of its
 /// own, holding the core's words, never the builder's output.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_candidate_git_cannot_make_halts_naming_its_own_evidence() {
     let fx = Fx::builder("git-fails", "published", &format!("{WRITES}{SUCCESS}"));
     let id = authorized(&fx, json!({}));
@@ -606,6 +620,7 @@ fn a_candidate_git_cannot_make_halts_naming_its_own_evidence() {
 /// Git failing to say where the candidate's branch is, before the candidate is made (P9E-14): the task halts, its
 /// evidence its own.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_branch_git_cannot_read_halts_naming_its_own_evidence() {
     let mut fx = Fx::builder("git-reads", "published", &format!("{WRITES}{SUCCESS}"));
     let id = authorized(&fx, json!({}));
@@ -630,6 +645,7 @@ fn a_branch_git_cannot_read_halts_naming_its_own_evidence() {
 
 /// A changed path that is a name of white space alone is a path like any other: recorded, and the record replays.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_candidate_whose_path_is_white_space_is_recorded_and_replays() {
     let fx = Fx::builder("space", "published", &format!("printf 'x' > ' '\n{SUCCESS}"));
     let id = authorized(&fx, json!({"allowed": ["?"]}));
@@ -639,6 +655,7 @@ fn a_candidate_whose_path_is_white_space_is_recorded_and_replays() {
 
 /// A stream that names an empty model: recorded as it said, and the record replays.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn an_empty_model_a_stream_names_is_recorded_and_replays() {
     let fx = Fx::builder(
         "empty-model",
@@ -669,6 +686,7 @@ fn refusal_widening_unnamed_at_run_after_a_stricter_policy() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_28_pd_29_a_failed_builders_output_is_evidence_and_never_enters_the_record() {
     let fx = Fx::builder("pd-28", "published", SUCCESS);
     let error = r#"echo '{"type":"system","subtype":"init","model":"claude-sonnet-5-5"}'
@@ -717,6 +735,7 @@ echo MARKER-FOUR >&2
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_39_tokens_are_recorded_as_reported() {
     let fx = Fx::builder("pd-39", "published", SUCCESS);
     // No cached tokens reported, then zero; each a task of its own.
@@ -755,6 +774,7 @@ fn started(fx: &Fx, id: &str) -> (std::process::Child, PathBuf) {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_08_pd_10_a_killed_run_is_ended_unknown_by_the_next_write_command() {
     let fx = Fx::builder("pd-08", "published", &format!("{WAITS}{WRITES}{SUCCESS}"));
     let (stage, ids) = plan(&fx, json!({}), vec![json!({}), json!({"goal": "Two."})]);
@@ -841,6 +861,7 @@ fn start_time(pid: u32) -> String {
 /// D-092, P9I-2: a stopped run's cell that has not ended when the next write command recovers it keeps its directories
 /// and what names its helper, which a later write command ends once the cell is gone.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn d_092_a_cell_still_ending_keeps_its_directories_until_its_helper_is_ended() {
     let fx = Fx::builder("still-ending", "published", &format!("{WAITS}{WRITES}{SUCCESS}"));
     let (stage, ids) = plan(&fx, json!({}), vec![json!({}), json!({"goal": "Two."})]);
@@ -894,6 +915,7 @@ fn d_092_a_cell_still_ending_keeps_its_directories_until_its_helper_is_ended() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_run_7_an_attempt_ended_unknown_counts_its_whole_time_against_the_minutes() {
     let fx = Fx::builder("unknown-minutes", "published", &format!("{WAITS}{SUCCESS}"));
     let (stage, ids) =
@@ -935,6 +957,7 @@ fn packet(fx: &Fx, commit: &str) -> Value {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_07_pd_33_a_reject_starts_the_next_round_until_the_rounds_are_spent() {
     let fx = Fx::builder("rounds", "published", &format!("{KEEPS}{SUCCESS}"));
     fx.reviewer(Some(&reject(1, "Missing")));
@@ -967,6 +990,7 @@ fn pd_07_pd_33_a_reject_starts_the_next_round_until_the_rounds_are_spent() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_no_progress_and_counts_that_fall_do_not_halt() {
     let fx = Fx::builder("progress", "published", &format!("{KEEPS}{SUCCESS}"));
     // Findings 2, 2, 2 over three rounds: NO_PROGRESS at the third round's end, before the round limit.
@@ -1004,6 +1028,7 @@ fn staged(command: &str) -> Value {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_gate_1_2_the_required_checks_run_confined_on_a_fresh_export() {
     let fx = Fx::builder_with("checks", "published", &format!("{WRITES}{SUCCESS}"), CHECKED);
     // The stage's check probes its cell: the candidate's export, no repository in it, no route out (REQ-GATE-2), and
@@ -1056,7 +1081,70 @@ fn req_gate_1_2_the_required_checks_run_confined_on_a_fresh_export() {
     assert!(e["detail"].as_str().unwrap().contains("no-such-tool"), "{e}");
 }
 
+/// Formula 1h point 1: a folder of the home a check reads, read-only at its place in the cell's home, as this machine
+/// has it: the person's own, or where `host.reads` says; refused when it is no plain folder, when it holds the
+/// repository, or when this machine has none.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
+fn formula_1h_1_a_check_reads_its_folders_read_only() {
+    let reading = |reads: &str| {
+        format!(
+            "\n[checks.reading]\ncommand = [\"sh\", \"-c\", \"cat $HOME/.store/mark; ! touch $HOME/.store/new 2>/dev/null\"]\nminutes = 1\nreads = [{reads}]\n"
+        )
+    };
+    let fx = Fx::builder_with("reads", "published", &format!("{WRITES}{SUCCESS}"), &reading(""));
+    // A folder the check reads widens what it sees: a maestro names it when adopting.
+    let set = |reads: &str| {
+        let text = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+        let start = text.find("\n[checks.reading]").unwrap();
+        fx.edit_policy(&format!("{}{}", &text[..start], reading(reads)));
+        ok(&fx.run(&["adopt", "--say", "La ajusto.", "--widen", "checks.reading.reads"]));
+    };
+    set("\".store\"");
+    let declared = fx.root.parent().unwrap().join("declared-store");
+    for (dir, mark) in [(fx.home.join(".store"), "home"), (declared.clone(), "declared")] {
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("mark"), mark).unwrap();
+    }
+    let seen = |fx: &Fx| {
+        let id = authorized(fx, json!({"checks": ["reading"]}));
+        let new = verifies(fx, &id);
+        let e = new.iter().find(|e| e["kind"] == "check-recorded").unwrap();
+        assert_eq!(e["payload"]["outcome"], "passed", "{e}");
+        let dir = fx.domain.join(format!("local/evidence/check-{id}-{}", e["seq"]));
+        (fs::read_to_string(dir.join("stdout")).unwrap(), e["payload"]["identity"].as_str().unwrap().to_owned())
+    };
+    // The person's own folder, read and not written; then where this machine declares it, another identity.
+    let (home, first) = seen(&fx);
+    assert_eq!(home, "home");
+    fs::write(fx.folder().join("machine.toml"), format!("[host]\nreads = [\".store={}\"]\n", declared.display()))
+        .unwrap();
+    let (other, second) = seen(&fx);
+    assert_eq!(other, "declared");
+    assert_ne!(first, second);
+    assert!(!fx.home.join(".store/new").exists() && !declared.join("new").exists());
+    // A folder that holds the repository is refused, as is one this machine does not have.
+    let (_, ids) = plan(&fx, json!({}), vec![json!({"checks": ["reading"]}), json!({"checks": ["reading"]})]);
+    for id in &ids {
+        ok(&authorize(&fx, id, &[]));
+    }
+    let root = fx.root.parent().unwrap();
+    fs::write(fx.folder().join("machine.toml"), format!("[host]\nreads = [\".store={}\"]\n", root.display())).unwrap();
+    let e = refused(&fx, &["run", &ids[0], "--say", SAY], "SETTINGS_INVALID", 1, "es");
+    assert!(e["detail"].as_str().unwrap().contains("repository"), "{e}");
+    fs::remove_file(fx.folder().join("machine.toml")).unwrap();
+    fs::remove_dir_all(fx.home.join(".store")).unwrap();
+    let e = refused(&fx, &["run", &ids[0], "--say", SAY], "TOOL_MISSING", 1, "es");
+    assert!(e["detail"].as_str().unwrap().contains(".store"), "{e}");
+    // A folder that is no plain path of the home.
+    for bad in ["\"../store\"", "\"/store\"", "\"\""] {
+        set(bad);
+        refused(&fx, &["run", &ids[1], "--say", SAY], "SETTINGS_INVALID", 1, "es");
+    }
+}
+
+#[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_gate_6_a_check_that_does_not_pass_ends_the_round_without_a_reviewer() {
     // The builder makes `src/second` once its packet carries a failed check.
     let builder = format!("{WRITES}{KEEPS}case \"$*\" in *failedChecks*) touch src/second;; esac\n{SUCCESS}");
@@ -1106,6 +1194,7 @@ fn req_gate_6_a_check_that_does_not_pass_ends_the_round_without_a_reviewer() {
 const ABSENT: &str = "\n[tools.codex]\nadapter = \"codex\"\nproviders = [\"openai\"]\n\n[providers.openai]\nallowed = true\n\n[models.luna]\nprovider = \"openai\"\nid = \"gpt-6-luna\"\nefforts = [\"low\"]\n\n[profiles.other]\nkind = \"review\"\ntool = \"codex\"\nmodel = \"luna\"\neffort = \"low\"\nminutes = 1\n";
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_provider_missing_and_the_limitation_recorded() {
     let mut fx = Fx::builder_with("provider", "published", &format!("{WRITES}{SUCCESS}"), ABSENT);
     // A `PATH` that holds the fake Claude Code and the programs the run drives, and no Codex.
@@ -1154,6 +1243,7 @@ fn refusal_provider_missing_and_the_limitation_recorded() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_25_pd_26_a_review_that_examined_nothing_does_not_verify() {
     let fx = Fx::builder("unexamined", "published", &format!("{WRITES}{SUCCESS}"));
     let recorded: Vec<Value> =
@@ -1250,6 +1340,7 @@ fn pd_25_pd_26_a_review_that_examined_nothing_does_not_verify() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_run_9_a_verified_task_whose_evidence_went_stale_is_revalidated() {
     let fx = Fx::builder_with("revalidate", "published", &format!("{WRITES}{SUCCESS}"), CHECKED);
     let id = authorized(&fx, json!({"checks": ["test"], "limits": {"rounds": 2, "dispatches": 6, "minutes": 120}}));
@@ -1295,6 +1386,7 @@ fn req_run_9_a_verified_task_whose_evidence_went_stale_is_revalidated() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_run_killed_during_a_check_is_recovered_and_its_copy_removed() {
     let fx = Fx::builder("killed-check", "published", &format!("{WRITES}{SUCCESS}"));
     let (stage, ids) =
@@ -1323,6 +1415,7 @@ fn accepted_and_integrated(fx: &Fx, id: &str) -> (Value, Value) {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_gate_7_8_pd_37_accept_shows_what_it_binds_and_integrates_a_verified_task() {
     let fx = Fx::builder("accept", "published", &format!("{WRITES}{SUCCESS}"));
     let id = verified_task(&fx, json!({}), json!({}));
@@ -1414,6 +1507,7 @@ fn own(fx: &Fx) {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_gate_8_with_the_head_at_the_base_the_branch_moves_to_the_candidate_itself() {
     for mode in ["own-repository", "unpublished"] {
         let fx = Fx::builder(&format!("ff-{mode}"), mode, &format!("{WRITES}{SUCCESS}"));
@@ -1436,6 +1530,7 @@ fn req_gate_8_with_the_head_at_the_base_the_branch_moves_to_the_candidate_itself
 /// What a candidate removes and a link it adds: status shows the removal, the integration writes the link as a link,
 /// and the files it hashed to read the working tree are gone, none left in the repository.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_gate_8_a_removal_and_a_link_are_integrated() {
     let script = "rm src/old.txt && ln -s new.txt src/link && ";
     let fx = Fx::builder("accept-kinds", "published", &format!("{script}{WRITES}{SUCCESS}"));
@@ -1456,6 +1551,7 @@ fn req_gate_8_a_removal_and_a_link_are_integrated() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_move_not_allowed_for_accept() {
     let fx = Fx::builder("accept-moves", "published", &format!("{WRITES}{SUCCESS}"));
     // A task with no candidate, and an authorized one whose branch is not at its candidate: nothing to accept.
@@ -1473,6 +1569,7 @@ fn refusal_move_not_allowed_for_accept() {
 /// moved (record commits alone do not move it), a touched path with a person's edit in the working tree or in the
 /// index, an alambique no maestro approved, and evidence a policy adopted since makes stale, though the task requires no check (D-086 point 4).
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_base_moved_worktree_dirty_and_evidence_stale_at_accept() {
     let fx = Fx::builder("accept-pre", "published", &format!("{WRITES}{SUCCESS}"));
     let id = verified_task(&fx, json!({}), json!({}));
@@ -1515,6 +1612,7 @@ fn refusal_base_moved_worktree_dirty_and_evidence_stale_at_accept() {
 /// cherry-pick in `published`, so that the record's commits stay): `accept` integrates it with no move, and `reject`
 /// stops it, saying where the branch is; with no acceptance on record `reject` is allowed (PD-14).
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_44_pd_14_a_branch_brought_to_the_candidate_by_hand_is_accepted_or_rejected() {
     for (state, accept) in [("verified", true), ("authorized", true), ("halted", true), ("verified", false)] {
         let fx = Fx::builder(&format!("pd-44-{state}-{accept}"), "published", &format!("{WRITES}{SUCCESS}"));
@@ -1548,6 +1646,7 @@ fn pd_44_pd_14_a_branch_brought_to_the_candidate_by_hand_is_accepted_or_rejected
 /// integrated and its hook runs for none of Fabrewk's ref updates; a configured filter the base's `.gitattributes` names
 /// leaves the working tree's bytes those of the objects.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn t_28_no_hook_or_filter_a_candidate_brings_runs_at_integration() {
     let hook = "mkdir -p hooks && printf '#!/bin/sh\\ntouch \"$PWD/../ran\"\\n' > hooks/reference-transaction && chmod +x hooks/reference-transaction\n";
     let fx = Fx::builder("t-28", "published", &format!("{WRITES}{hook}{SUCCESS}"));

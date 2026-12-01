@@ -105,6 +105,7 @@ fn refused(fx: &Fx, args: &[&str], code: &str, exit: i32) -> Ran {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_ext_1_a_permitted_present_extension_runs_and_nothing_else_does() {
     let fx = fixture("ext-1", "\n[extensions.hello]\n\n[extensions.absent]\n\n[extensions.status]\n");
     let hello = install(&fx, "hello", "echo \"$@\" > \"$HOME/args\"");
@@ -171,6 +172,7 @@ fn req_ext_1_a_permitted_present_extension_runs_and_nothing_else_does() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_ext_2_an_extension_sees_the_four_variables_and_reads_the_status() {
     let fx = fixture("ext-2", "\n[extensions.probe]\n");
     install(
@@ -201,6 +203,7 @@ fn req_ext_2_an_extension_sees_the_four_variables_and_reads_the_status() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_ext_3_requests_are_applied_by_the_outer_core_with_the_extension_as_actor() {
     let fx = fixture("ext-3", "\n[extensions.index]\n");
     let base = fx.git(&["rev-parse", "HEAD"]);
@@ -268,6 +271,7 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn refusal_extension_output_invalid() {
     let fx = fixture("ext-invalid", "\n[extensions.bad]\n");
     let ok = line(&note("fine"));
@@ -300,6 +304,7 @@ fn refusal_extension_output_invalid() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_ext_4_an_extension_reads_the_repository_and_writes_only_its_area() {
     let fx = fixture("ext-4", "\n[extensions.probe]\n");
     // An SSH agent's socket and the private folder, both outside what the cell shows; the socket in the temporary
@@ -360,6 +365,7 @@ fn req_ext_4_an_extension_reads_the_repository_and_writes_only_its_area() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn s_9_an_extension_whose_interpreter_lies_outside_its_cell_fails_saying_so() {
     let fx = fixture("ext-s9", "\n[extensions.py]\n");
     // An interpreter installed beside the extension, outside the repository and the system directories.
@@ -377,6 +383,7 @@ fn s_9_an_extension_whose_interpreter_lies_outside_its_cell_fails_saying_so() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_ext_5_the_core_returns_once_the_extension_has_ended_and_gives_it_no_network() {
     let fx = fixture("ext-5", "\n[extensions.slow]\n\n[extensions.net]\nnetwork = true\n");
     install(&fx, "slow", "(sleep 2; touch \"$HOME/late\") &\nsleep 1; touch \"$HOME/done\"");
@@ -395,6 +402,7 @@ fn req_ext_5_the_core_returns_once_the_extension_has_ended_and_gives_it_no_netwo
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_cli_3_an_extension_that_does_not_support_the_protocol_exits_10() {
     let fx = fixture("ext-10", "\n[extensions.old]\n");
     install(&fx, "old", &format!("{}\nexit 10", line(&note("never"))));
@@ -422,6 +430,7 @@ fn req_sec_2_with_no_backend_an_extension_refuses_and_never_runs() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn an_extension_area_reached_through_a_link_is_refused_and_nothing_is_made_through_it() {
     let fx = fixture("ext-link", "\n[extensions.probe]\n");
     install(&fx, "probe", "touch \"$HOME/ran\"");
@@ -437,6 +446,7 @@ fn an_extension_area_reached_through_a_link_is_refused_and_nothing_is_made_throu
 /// P9H-1: a run of an extension, confined with write access to its area, cannot swap the area's home for a link that
 /// another run then mounts: two runs of one extension never overlap (`LOCK_HELD`), and a link left behind is refused.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn p9h_1_no_run_of_an_extension_mounts_a_home_another_run_swapped() {
     let fx = fixture("ext-p9h1", "\n[extensions.probe]\n");
     let own = area(&fx, "probe");
@@ -468,6 +478,7 @@ fn p9h_1_no_run_of_an_extension_mounts_a_home_another_run_swapped() {
 /// a proposal written meanwhile does not make its note a rollback, and a policy adopted meanwhile that no longer
 /// permits it refuses them, `EXTENSION_DIGEST`.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn p9h_3_an_extensions_requests_are_planned_on_the_record_as_it_is_once_it_ends() {
     let fx = fixture_in("ext-p9h3", "published", "\n[extensions.wait]\n");
     let home = area(&fx, "wait").join("home");

@@ -161,6 +161,7 @@ fn under<'a>(zone: &'a str, about: &str) -> &'a str {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn formula_1f_1_every_command_printed_pastes_as_it_is_in_sh_and_in_fish() {
     // What an installation prints: the plan's `apply`, with values each shell would split, expand or unquote, and Git's
     // commands to sign; no place for the words, which `apply` asks on the terminal.

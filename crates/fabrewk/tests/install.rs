@@ -67,6 +67,7 @@ fn content(doc: &Value, path: &str) -> String {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_ins_1_assess_writes_nothing_and_a_read_only_cell_with_no_network_gives_the_same_plan() {
     let fx = product("ins-1-cell");
     std::fs::create_dir_all(fx.home.join(".claude")).unwrap();

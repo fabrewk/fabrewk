@@ -261,6 +261,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
     fn this_repository_s_decisions_split_into_its_opening_and_entries_whose_texts_are_the_file() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.brewstillery/bootstrap/decisions.md");
         let text = std::fs::read_to_string(path).unwrap();

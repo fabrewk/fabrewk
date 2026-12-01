@@ -265,6 +265,7 @@ fn f_3_a_maestro_and_a_contributor_in_two_clones() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn f_1_a_stage_from_its_proposal_to_its_close_in_published() {
     let fx = fixture("f-1", "published");
     let mut flow = Flow::new(&fx, "published");
@@ -272,6 +273,7 @@ fn f_1_a_stage_from_its_proposal_to_its_close_in_published() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn f_2_the_same_flow_in_own_repository_and_unpublished() {
     for mode in ["own-repository", "unpublished"] {
         let fx = fixture(&format!("f-2-{mode}"), mode);

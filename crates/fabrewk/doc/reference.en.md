@@ -379,6 +379,7 @@ The file of an edit asked in the chat, instead: an object with these fields; ask
         provenance: text
         version: text
         effects: text
+      table (optional): text
       text: text, or null
     keys: a list, each item an object with these fields
       point: text
@@ -700,6 +701,7 @@ The answer file: an object with these fields
           provenance: text
           version: text
           effects: text
+        table (optional): text
         text: text, or null
       keys: a list, each item an object with these fields
         point: text

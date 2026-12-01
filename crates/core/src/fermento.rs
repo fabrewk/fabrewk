@@ -246,6 +246,7 @@ const UNIT: T = T::Obj(&[
     ("?name", T::Text),
     ("?files", T::Nullable(&T::List(&FILE))),
     ("?assessment", ASSESSMENT),
+    ("?table", T::One(&crate::globals::TABLES)),
     ("text", T::Nullable(&T::Text)),
 ]);
 const KEY: T = T::Obj(&[("point", T::Text), ("key", T::Text)]);
@@ -346,7 +347,7 @@ pub(crate) fn edit(e: &Value) -> Result<(), Error> {
             _ => n.is_some() && m.is_none(),
         };
         let key = (kind, n.and_then(Value::as_u64), m.and_then(Value::as_u64));
-        let extra = ["name", "files", "assessment"].iter().any(|k| u.get(*k).is_some());
+        let extra = ["name", "files", "assessment", "table"].iter().any(|k| u.get(*k).is_some());
         let wrong = (kind == "rule") != rules || (kind == "formula") != formula || UNITS[5..].contains(&kind) || extra;
         if !numbers || wrong || (u["text"].is_null() && kind != "rule") || !seen.insert(key) {
             return Err(invalid(format!(
@@ -360,7 +361,8 @@ pub(crate) fn edit(e: &Value) -> Result<(), Error> {
 
 /// An extension's one unit (formula 1g point 2): its name, a plain name; its assessment; and either a skill's files,
 /// each at a plain path once, `SKILL.md` among them (`null` removes the skill), or a declaration's table, its header
-/// `[globals.<name>]` its only one (`null` removes it).
+/// `[<table>.<name>]` its only one, `<table>` a global extension's (`globals`, when absent), a profile's or a check's
+/// (formula 1h point 2; `null` removes it).
 fn extension(units: &[Value]) -> Result<(), Error> {
     let [u] = units else { return Err(invalid("units: an extension's edit has one unit")) };
     let name = u["name"].as_str().filter(|n| crate::record::is_name(n));
@@ -368,7 +370,7 @@ fn extension(units: &[Value]) -> Result<(), Error> {
     let ok = match (kind, name) {
         (_, None) => false,
         _ if u.get("assessment").is_none() || u.get("n").is_some() || u.get("m").is_some() => false,
-        ("skill" | "agent", _) if !u["text"].is_null() || u.get("files").is_none() => false,
+        ("skill" | "agent", _) if !u["text"].is_null() || u.get("files").is_none() || u.get("table").is_some() => false,
         // A permanent subagent is one file, `AGENT.md` (formula 1g point 8).
         ("agent", _) => u["files"].as_array().is_none_or(|f| f.len() == 1 && f[0]["path"] == "AGENT.md"),
         ("skill", _) => u["files"].as_array().is_none_or(|files| {
@@ -378,11 +380,11 @@ fn extension(units: &[Value]) -> Result<(), Error> {
             let nested = paths.iter().any(|p| paths.iter().any(|q| q.starts_with(&format!("{p}/"))));
             once && !nested && paths.contains(&"SKILL.md") && paths.iter().all(|p| crate::globals::plain(p))
         }),
-        ("declaration", Some(name)) if u.get("files").is_none() => u["text"].as_str().is_none_or(|t| {
+        ("declaration", Some(_)) if u.get("files").is_none() => u["text"].as_str().is_none_or(|t| {
             let headers: Vec<&str> = t.lines().map(str::trim).filter(|l| l.starts_with('[')).collect();
             // Its header first: no key before it falls into the table above (F1G-2).
             let first = t.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#'));
-            headers == [format!("[globals.{name}]")] && first == Some(headers[0])
+            headers == [format!("[{}]", crate::globals::table(u))] && first == Some(headers[0])
         }),
         _ => false,
     };
@@ -707,7 +709,11 @@ pub fn answer(record: &Replay, alias: &str, lang: &str) -> String {
             // A skill's files by their paths; an extension's assessment after it (formula 1g point 2).
             let files: Vec<&str> =
                 u["files"].as_array().into_iter().flatten().filter_map(|f| f["path"].as_str()).collect();
-            let name = one_line(u["name"].as_str().unwrap_or_default());
+            // A declaration by its table, `profiles.build` and the like (formula 1h point 2).
+            let name = match kind {
+                "declaration" => one_line(&crate::globals::table(u)),
+                _ => one_line(u["name"].as_str().unwrap_or_default()),
+            };
             let params = [("n", num("n")), ("m", num("m")), ("name", name), ("files", files.join(", "))];
             let params: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
             match (u["text"].as_str(), kind) {

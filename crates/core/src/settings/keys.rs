@@ -61,6 +61,7 @@ pub const KEYS: &[Key] = &[
     k("host.jobs", Int, M, Absent, Neutral, "Build jobs a heavy run may use"),
     k("host.scope", Command, M, Absent, Neutral, "What every heavy run is wrapped in"),
     k("host.environment", Strs, M, Absent, Neutral, "Variables a build runs with"),
+    k("host.reads", Strs, M, Absent, Neutral, "Where a folder a check reads is, as <folder>=<path>"),
     k("host.notes", Strs, M, Absent, Neutral, "What else an agent must know of this machine"),
     k("host.cleanup.*.command", Command, M, Required, Neutral, "A routine that frees disk on this machine"),
     k("host.cleanup.*.by", Enum(&["agent", "maestro"]), M, Required, Neutral, "Who runs it"),
@@ -86,6 +87,7 @@ pub const KEYS: &[Key] = &[
     k("checks.*.network", Bool, P, Lit("false"), Widens, "Whether the check has network"),
     k("checks.*.minutes", Int, P, Lit("30"), Widens, "The check's time limit"),
     k("checks.*.tools", Strs, P, Lit("[]"), Neutral, "Tools the check needs"),
+    k("checks.*.reads", Strs, P, Lit("[]"), Widens, "Folders of the home the check reads, read-only"),
     k(
         "review.differentProvider",
         Ordered(&["off", "prefer", "require"]),

@@ -141,6 +141,7 @@ fn req_dom_2_the_domain_s_own_git_is_part_of_it_only_in_own_repository() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
 fn req_dom_2_this_repository_s_domain_holds_only_the_bootstrap_beside_the_listed_names() {
     let domain = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.brewstillery");
     assert_eq!(findings(&domain), [("bootstrap".into(), Code::DomainUnknownEntry)]);

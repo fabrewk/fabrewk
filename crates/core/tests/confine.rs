@@ -120,6 +120,7 @@ fn a_verified_backend_is_not_probed_again() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_backend_that_drives_no_program_is_probed_at_every_use() {
     let d = domain("confine-no-program");
     let b = Backend { programs: &[], ..UNCONFINED };
@@ -128,6 +129,7 @@ fn a_backend_that_drives_no_program_is_probed_at_every_use() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_backend_whose_cell_sees_the_planted_file_fails_its_probe_and_names_its_evidence() {
     let d = domain("confine-probe");
     let mut found = detection(None, true);

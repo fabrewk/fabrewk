@@ -744,13 +744,20 @@ pub fn check(record: &Replay, domain: &Path) -> Vec<Error> {
     out
 }
 
-/// The project file's text with the table `globals.<name>` replaced by `table` (its header and keys as the proposal
+/// The tables a declaration may hold (formula 1g point 2, 1h point 2): a global extension's, a profile's or a check's.
+pub const TABLES: [&str; 3] = ["globals", "profiles", "checks"];
+
+/// The table a declaration's unit names, `<table>.<name>`; its `table`, absent, is `globals`.
+pub fn table(u: &Value) -> String {
+    format!("{}.{}", u["table"].as_str().unwrap_or("globals"), u["name"].as_str().unwrap_or_default())
+}
+
+/// The project file's text with the table `path` (`<table>.<name>`) replaced by `table` (its header and keys as the proposal
 /// writes them), added at the end when absent, or removed with `None`. The table runs from its header to the last line
 /// before the next header that is neither blank nor a comment.
-pub fn declare(text: &str, settings: &settings::Settings, name: &str, table: Option<&str>) -> String {
-    let path = format!("globals.{name}");
+pub fn declare(text: &str, settings: &settings::Settings, path: &str, table: Option<&str>) -> String {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let mut out: String = match settings.tables.get(&path) {
+    let mut out: String = match settings.tables.get(path) {
         Some(&header) => {
             let next = settings.tables.values().copied().filter(|l| *l > header).min().unwrap_or(lines.len() + 1);
             let body = |l: &&str| !l.trim().is_empty() && !l.trim_start().starts_with('#');
@@ -813,14 +820,14 @@ pub fn approval(domain: &Path, policy: &Policy, p: &Proposal) -> Result<Approval
     if sha256_hex(text.as_bytes()) != policy.digest || policy.digest != base {
         return Err(stale("the project file is not the policy in force the proposal starts from"));
     }
-    let new = declare(&text, &policy.settings, &name, u["text"].as_str());
+    let table = table(u);
+    let new = declare(&text, &policy.settings, &table, u["text"].as_str());
     let parsed = settings::parse(&path, &new, Level::Project)?;
-    let table = format!("globals.{name}");
     let other = settings::changes(&policy.settings, &parsed)
         .into_iter()
         .find(|c| c.key != table && !c.key.starts_with(&format!("{table}.")));
     if let Some(c) = other {
-        let why = format!("the declaration changes {}, which is not the table globals.{name}", c.place());
+        let why = format!("the declaration changes {}, which is not the table {table}", c.place());
         return Err(vec![refuse(Code::SettingsInvalid, Some(&path), why)]);
     }
     Ok(Approval::Declaration { name, text: new, settings: parsed })
@@ -851,14 +858,14 @@ pub fn validate(record: &Replay, proposals: &BTreeMap<String, Proposal>) -> Vec<
         let path = Path::new("settings.toml");
         let Ok(old) = settings::parse(path, before, Level::Project) else { return false };
         let u = &q.payload["units"][0];
-        let new = declare(before, &old, u["name"].as_str().unwrap_or_default(), u["text"].as_str());
+        let table = table(u);
+        let new = declare(before, &old, &table, u["text"].as_str());
         let Ok(parsed) = settings::parse(path, &new, Level::Project) else { return false };
         let widened: Vec<String> = settings::changes(&old, &parsed)
             .into_iter()
             .filter(|c| c.effect == settings::Effect::Widening)
             .map(|c| c.key)
             .collect();
-        let table = format!("globals.{}", u["name"].as_str().unwrap_or_default());
         let under = |k: &str| k == table || k.starts_with(&format!("{table}."));
         let other = settings::changes(&old, &parsed).into_iter().any(|c| !under(&c.key));
         // No head behind what the adoption before sealed (F1G-19).

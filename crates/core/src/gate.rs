@@ -10,15 +10,17 @@ use crate::record::{Event, encode, sha256_hex};
 use crate::settings::{Effective, Val};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
-/// A required check: its name, its definition (`command`, `network`, `minutes`, `tools`) and each tool it names as
-/// its cell finds it, where it resolves and the version it reports, as the check's identity holds them.
+/// A required check: its name, its definition (`command`, `network`, `minutes`, `tools`, and `reads` when it names
+/// one), each tool it names as its cell finds it, where it resolves and the version it reports, and each folder it
+/// reads as this machine has it, as the check's identity holds them.
 #[derive(Debug, Clone)]
 pub struct Check {
     pub name: String,
     pub definition: Value,
     pub tools: Value,
+    pub reads: Value,
 }
 
 fn texts(v: &Value) -> impl Iterator<Item = String> + '_ {
@@ -28,8 +30,9 @@ fn texts(v: &Value) -> impl Iterator<Item = String> + '_ {
 /// REQ-GATE-1: a task's required checks, by name: the union of its own (`task`, its proposal), its build profile's and
 /// those its stage (`stage`, its proposal) approved, each with its definition, the stage's or the policy's, which must be
 /// the same, as the policy in force reads (`CHECK_DUPLICATE`); `SETTINGS_INVALID` for a name neither defines. A tool a check names must be found on
-/// the cell's own `PATH`, under the system directories a cell shows (S-6), else `TOOL_MISSING`.
-pub fn required(eff: &Effective, task: &Value, stage: &Value) -> Result<Vec<Check>, Error> {
+/// the cell's own `PATH`, under the system directories a cell shows (S-6), else `TOOL_MISSING`; a folder it reads, as
+/// [`reads`] finds it. `domain` is the repository's.
+pub fn required(eff: &Effective, task: &Value, stage: &Value, domain: &Path) -> Result<Vec<Check>, Error> {
     // A policy adopted after the stage may define one of its checks otherwise (P9F-2).
     crate::task::duplicates(&stage["checks"], eff)?;
     let mut names: BTreeSet<String> = texts(&task["checks"]).collect();
@@ -51,18 +54,52 @@ pub fn required(eff: &Effective, task: &Value, stage: &Value) -> Result<Vec<Chec
             })?;
             tools.insert(t, json!({"path": at.to_string_lossy(), "version": version}));
         }
-        Ok(Check { name, definition, tools: tools.into() })
+        let reads = reads(eff, &name, &definition, domain)?;
+        Ok(Check { name, definition, tools: tools.into(), reads })
     };
     names.into_iter().map(one).collect()
+}
+
+/// The folders a check reads, read-only (formula 1h point 1), each a folder of the cell's home, as this machine has it:
+/// where `host.reads` declares it (`<folder>=<path>`), else the same folder of the person's home. `SETTINGS_INVALID`
+/// for a folder that is not a plain relative path, or one that holds the repository or lies in its domain (T-01);
+/// `TOOL_MISSING` for one this machine does not have.
+fn reads(eff: &Effective, name: &str, definition: &Value, domain: &Path) -> Result<Value, Error> {
+    let declared = match eff.values.get("host.reads") {
+        Some((Val::List(l), _)) => l.clone(),
+        _ => vec![],
+    };
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let domain = domain.canonicalize().unwrap_or_else(|_| domain.to_path_buf());
+    let mut out = serde_json::Map::new();
+    for rel in texts(&definition["reads"]) {
+        let plain = !rel.is_empty() && Path::new(&rel).components().all(|c| matches!(c, Component::Normal(_)));
+        let invalid = |why: &str| refuse(Code::SettingsInvalid, None, format!("checks.{name}.reads: {rel:?} {why}"));
+        if !plain {
+            return Err(invalid("is not a folder of the home"));
+        }
+        let host = declared.iter().find_map(|d| d.strip_prefix(&format!("{rel}="))).map(PathBuf::from);
+        let at = host.or_else(|| home.as_ref().map(|h| h.join(&rel))).and_then(|p| p.canonicalize().ok());
+        let why = format!("checks.{name}.reads: this machine has no folder {rel}; host.reads may say where it is");
+        let at = at.filter(|p| p.is_dir()).ok_or_else(|| refuse(Code::ToolMissing, None, why))?;
+        if domain.starts_with(&at) || at.starts_with(&domain) {
+            return Err(invalid("holds the repository or lies in its domain"));
+        }
+        out.insert(rel, at.to_string_lossy().into());
+    }
+    Ok(out.into())
 }
 
 /// REQ-GATE-3: a check result's identity, the digest of the candidate's product tree (`product`, its own digest), the
 /// check's definition, the policy's digest, the tools it names as they resolve with their versions, and the platform.
 pub fn identity(product: &str, check: &Check, policy: &str, platform: &str) -> String {
-    let parts = json!({
+    let mut parts = json!({
         "product": product, "definition": check.definition, "policy": policy, "tools": check.tools,
         "platform": platform,
     });
+    if check.reads.as_object().is_some_and(|r| !r.is_empty()) {
+        parts["reads"] = check.reads.clone();
+    }
     sha256_hex(&encode(&parts).expect("an identity's parts are integers and texts"))
 }
 
@@ -77,13 +114,19 @@ pub fn requirements(task: &Value) -> String {
     sha256_hex(&encode(&task["requirements"]).expect("requirements are texts"))
 }
 
-/// A check's cell (`confinement-design.md` 3.4): its fresh copy writable at `/work`, no network, no credential, no
-/// namespace of its own, and the cell's own variables; its command run without a shell.
+/// A check's cell (`confinement-design.md` 3.4): its fresh copy writable at `/work`, each folder it reads read-only at
+/// its place in the cell's home (formula 1h point 1), no network, no credential, no namespace of its own, and the
+/// cell's own variables; its command run without a shell.
 pub fn cell(scratch: &Scratch, check: &Check) -> Cell {
+    let mut mounts = vec![Mount { host: scratch.work.clone(), inside: "/work".into(), access: Access::ReadWrite }];
+    for (rel, host) in check.reads.as_object().into_iter().flatten() {
+        let host = PathBuf::from(host.as_str().unwrap_or_default());
+        mounts.push(Mount { host, inside: Path::new("/home/agent").join(rel), access: Access::ReadOnly });
+    }
     Cell {
         home: scratch.home.clone(),
         tmp: scratch.tmp.clone(),
-        mounts: vec![Mount { host: scratch.work.clone(), inside: "/work".into(), access: Access::ReadWrite }],
+        mounts,
         network: Network::None,
         nested: false,
         env: CELL_ENV.iter().map(|(k, v)| (k.into(), v.into())).collect(),

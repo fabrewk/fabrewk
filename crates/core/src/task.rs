@@ -474,11 +474,16 @@ pub fn wildcards(allowed: &[&str], protected: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
-/// A check's definition as the policy gives it (`command`, `network`, `minutes`, `tools`, its defaults filled); `None`
+/// A check's definition as the policy gives it (`command`, `network`, `minutes`, `tools`, its defaults filled, and
+/// `reads` when it names a folder); `None`
 /// when the policy defines no check of that name.
 pub fn definition(eff: &Effective, name: &str) -> Option<Value> {
     let leaf = |l: &str| eff.values.get(&format!("checks.{name}.{l}")).map_or(Value::Null, |v| json_of(&v.0));
-    let ours = json!({"command": leaf("command"), "network": leaf("network"), "minutes": leaf("minutes"), "tools": leaf("tools")});
+    let mut ours = json!({"command": leaf("command"), "network": leaf("network"), "minutes": leaf("minutes"), "tools": leaf("tools")});
+    // A folder read only the policy names (formula 1h point 1); none, the definition is as before.
+    if leaf("reads").as_array().is_some_and(|r| !r.is_empty()) {
+        ours["reads"] = leaf("reads");
+    }
     (!ours["command"].is_null()).then_some(ours)
 }
 

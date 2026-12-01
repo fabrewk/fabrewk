@@ -202,6 +202,7 @@ fn req_bud_2_crate_counts_over_limits_are_reported() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: the release toolchain")]
 fn req_bud_2_binary_within_budget() {
     // The frozen limit is the musl release binary's (D-042), built here by the cargo running the suite, which must
     // have that target (D-043); this test fails, never skips, when it cannot.

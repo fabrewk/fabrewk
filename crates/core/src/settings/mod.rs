@@ -529,6 +529,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
     fn req_set_2_every_key_is_declared_once_and_whole() {
         let spec = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -711,6 +712,7 @@ mod tests {
         canonicalDocumentationLanguage = \"en\"\ndocumentationLanguages = [\"en\", \"es-MX\"]\n";
 
     #[test]
+    #[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
     fn req_dom_3_this_repositorys_project_file_reads_in_its_production_form_and_its_bootstrap_keys_are_refused() {
         // Point 8.2 of "The bootstrap's import and stage 0" (part 11c): the maestro's edit replaced the bootstrap keys.
         let text =
@@ -729,6 +731,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
     fn req_set_3_personal_keys_are_accepted_and_this_repositorys_personal_file_reads() {
         let text =
             std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.brewstillery/xel/settings.toml"))

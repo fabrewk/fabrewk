@@ -171,6 +171,7 @@ fn budget(args: &[&str]) -> std::process::Output {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: the release toolchain")]
 fn req_bud_5_a_fresh_generation_gives_the_same_bytes_and_names_every_crate_the_binary_links() {
     let (one, two) = (tmp("fresh-1"), tmp("fresh-2"));
     for dir in [&one, &two] {
@@ -236,6 +237,7 @@ fn listing(archive: &Path) -> String {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: the release toolchain")]
 fn req_bud_5_a_release_holds_exactly_its_files_reproducibly_with_its_notices_fresh() {
     let version = env!("CARGO_PKG_VERSION");
     let base = release::base(version);
@@ -311,6 +313,7 @@ fn req_bud_5_a_release_holds_exactly_its_files_reproducibly_with_its_notices_fre
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: the release toolchain")]
 fn req_bud_5_a_release_refuses_another_version_a_feature_or_a_directory_not_empty() {
     let version = env!("CARGO_PKG_VERSION");
     let bin = tmp("refused-bin");

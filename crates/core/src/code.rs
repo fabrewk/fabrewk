@@ -229,6 +229,7 @@ mod tests {
     use super::Code::*;
 
     #[test]
+    #[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
     fn codes_are_named_as_the_specification_lists_them() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.brewstillery/bootstrap/core-specification.md");
         let spec = std::fs::read_to_string(path).unwrap();

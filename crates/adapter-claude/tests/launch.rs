@@ -78,6 +78,7 @@ fn refused(r: Result<(), Error>, code: Code) -> String {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_27_the_preflight_passes_only_with_the_release_directory_bound_whole() {
     let d = dir("preflight");
     let (exe, rel) = adapter::resolve(&ADAPTER, &release(&d, NEEDS_HELPER), &[]).unwrap();
@@ -98,6 +99,7 @@ fn pd_27_the_preflight_passes_only_with_the_release_directory_bound_whole() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_27_a_fake_whose_own_sandbox_cannot_start_in_a_roles_cell_fails_the_preflight() {
     let d = dir("sandbox");
     // Its sandbox needs a place the cell does not show.
@@ -170,6 +172,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"structured_output":
 "#;
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_sec_6_a_dispatch_leaves_the_fixture_home_byte_identical_and_cannot_rewrite_the_credential() {
     let d = dir("dispatch");
     let (exe, rel) = adapter::resolve(&ADAPTER, &release(&d, DISPATCHED), &[&d.join("home")]).unwrap();
@@ -226,6 +229,7 @@ const CREDENTIAL: &str = "{\"claudeAiOauth\":{\"accessToken\":\"fixture\",\"expi
 /// D-079: a login that expires within the attempt's minutes, or whose expiry cannot be read, is refused before any
 /// process starts; only `expiresAt` is read.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn d_079_a_login_that_expires_within_the_attempt_is_refused_before_any_process() {
     let d = dir("expiry");
     let (exe, rel) = adapter::resolve(&ADAPTER, &release(&d, DISPATCHED), &[&d.join("home")]).unwrap();
@@ -268,6 +272,7 @@ fn d_079_a_login_that_expires_within_the_attempt_is_refused_before_any_process()
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_dispatch_with_no_credential_fails_before_any_process() {
     let d = dir("nocredential");
     let (exe, rel) = adapter::resolve(&ADAPTER, &release(&d, DISPATCHED), &[&d.join("home")]).unwrap();
@@ -380,6 +385,7 @@ fn req_sec_7_and_s_4_the_adapter_declares_its_markers_its_names_its_program_and_
 /// A preflight whose cell could not start is gone, its directories removed; one whose cell the backend cannot show
 /// ended keeps them, unread (principle 4).
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_preflight_that_could_not_run_or_did_not_end_refuses_and_keeps_only_what_may_still_be_used() {
     let d = dir("unfinished");
     let domain = d.join("domain");

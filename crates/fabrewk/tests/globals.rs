@@ -40,13 +40,21 @@ fn skill_edit(fx: &Fx, name: &str, files: Option<&[(&str, &str)]>) -> Value {
 
 /// A declaration's edit: `table` as the table `globals.<name>` of the project file as it stands, or none.
 fn declaration_edit(fx: &Fx, name: &str, table: Option<&str>) -> Value {
+    table_edit(fx, None, name, table)
+}
+
+/// A declaration's edit of the table `<family>.<name>` (`globals`, when `family` is `None`; formula 1h point 2).
+fn table_edit(fx: &Fx, family: Option<&str>, name: &str, table: Option<&str>) -> Value {
     let path = fx.domain.join("settings.toml");
     let text = fs::read_to_string(&path).unwrap();
     let settings = parse(&path, &text, Level::Project).unwrap();
-    let after = declare(&text, &settings, name, table);
+    let after = declare(&text, &settings, &format!("{}.{name}", family.unwrap_or("globals")), table);
+    let mut unit = json!({"kind": "declaration", "name": name, "text": table, "assessment": assessment()});
+    if let Some(f) = family {
+        unit["table"] = json!(f);
+    }
     json!({"target": "extensions", "base": sha256_hex(text.as_bytes()), "keys": [],
-           "result": sha256_hex(after.as_bytes()),
-           "units": [{"kind": "declaration", "name": name, "text": table, "assessment": assessment()}]})
+           "result": sha256_hex(after.as_bytes()), "units": [unit]})
 }
 
 /// Proposes `edit` from the chat and approves it; gives the proposal's identifier.
@@ -171,7 +179,7 @@ fn formula_1g_2_the_answer_shows_an_extension_with_its_assessment() {
     let zone = fs::read_to_string(fx.domain.join("xel/fermento.md")).unwrap();
     for needed in [
         "las extensiones globales del proyecto",
-        "La declaración de playwright, en el archivo del proyecto:",
+        "La declaración de globals.playwright, en el archivo del proyecto:",
         "La skill house-style, en .brewstillery/skills/house-style/, con estos archivos: SKILL.md.",
         "Permisos: Reads the repository; runs no command.",
         "Procedencia: Written for this project, MIT-0.",
@@ -448,6 +456,7 @@ fn formula_1g_5_what_this_machine_lacks_is_said_and_no_secret_is_shown() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
 fn formula_1g_6_the_methods_hold_no_figure_of_this_machine_and_config_shows_its_limits() {
     // The two skills of this repository keep the method and name the keys; the figures are each machine's.
     let skills = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.brewstillery/skills");
@@ -1634,4 +1643,65 @@ fn f1g_78_config_shows_the_machine_s_skills() {
     let ran = fx.run(&["config", "--json"]);
     assert!(ran.doc()["skills"].to_string().contains("local-probe-skill"), "{ran:?}");
     assert!(fx.run(&["config"]).stdout.contains("local-probe-skill"));
+}
+
+/// The catalogue a profile names: a tool, its provider and a model, without profiles.
+const CATALOGUE: &str = "\n[tools.claude]\nadapter = \"claude-code\"\nproviders = [\"anthropic\"]\n\n[providers.anthropic]\nallowed = true\n\n[models.opus]\nprovider = \"anthropic\"\nid = \"claude-opus-5-5\"\nefforts = [\"high\"]\n";
+const BUILD: &str =
+    "[profiles.build]\nkind = \"build\"\ntool = \"claude\"\nmodel = \"opus\"\neffort = \"high\"\nchecks = [\"rust\"]\n";
+const REVIEW: &str = "[profiles.review]\nkind = \"review\"\ntool = \"claude\"\nmodel = \"opus\"\neffort = \"high\"\n";
+const RUST: &str = "[checks.rust]\ncommand = [\"sh\", \"tools/cell-tests.sh\"]\nminutes = 60\ntools = [\"sh\"]\nreads = [\".cargo/registry\"]\n";
+
+/// Formula 1h point 2: the profiles and a check the phases name, each declared in the project file by a proposal from
+/// the chat that a maestro's signed approval writes and adopts, its widenings named; `config` shows them from the
+/// policy in force. A declaration's table is one of a global extension, a profile or a check, and its header is it.
+#[test]
+fn formula_1h_2_profiles_and_checks_are_declared_by_a_signed_approval_and_config_shows_them() {
+    let fx = Fx::new_with("profiles", "published", CATALOGUE);
+    let rust = approved(&fx, "rust.json", table_edit(&fx, Some("checks"), "rust", Some(RUST)));
+    approved(&fx, "build.json", table_edit(&fx, Some("profiles"), "build", Some(BUILD)));
+    approved(&fx, "review.json", table_edit(&fx, Some("profiles"), "review", Some(REVIEW)));
+    // Each is an adoption that names its proposal and what it widens (a new table, by its path), its file committed
+    // alone.
+    let adoptions: Vec<Value> = fx.events("project").into_iter().filter(|e| e["kind"] == "policy-adopted").collect();
+    let first = adoptions.iter().find(|e| e["payload"]["proposal"] == rust.as_str()).unwrap();
+    let widened: Vec<&str> = first["payload"]["widened"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert_eq!(widened, ["checks.rust"], "{first}");
+    let (message, names) = last_commit(&fx, 1);
+    assert!(message.starts_with("extensions: proposal "), "{message}");
+    assert_eq!(names, [".brewstillery/settings.toml"]);
+    let text = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+    assert!(text.contains(BUILD) && text.contains(REVIEW) && text.contains(RUST), "{text}");
+    ok(&fx.run(&["check"]));
+    // `config` shows both profiles and the check, from the policy in force.
+    let doc = fx.run(&["config", "--json"]).doc();
+    let from_policy = |key: &str| {
+        let values = doc["values"].as_array().unwrap();
+        values
+            .iter()
+            .any(|v| v["key"] == key && v["source"] == "project" && v["from"].as_str().is_some_and(|f| f.len() == 64))
+    };
+    for key in ["profiles.build.model", "profiles.review.model", "profiles.build.checks", "checks.rust.reads"] {
+        assert!(from_policy(key), "{key}: {doc}");
+    }
+    // The answer shows the proposal's table by its path.
+    ok(&fx.run(&["propose", &chat(&fx, "review-2.json", table_edit(&fx, Some("profiles"), "review", None))]));
+    fs::write(fx.domain.join("xel/fermento.md"), fermento("\n")).unwrap();
+    let answer = fx.root.parent().unwrap().join("answer.json");
+    let doc = json!({"agent": serde_json::from_str::<Value>(AGENT).unwrap(), "ideas": []});
+    fs::write(&answer, serde_json::to_vec(&doc).unwrap()).unwrap();
+    ok(&fx.run(&["sweep", "xel", "--answer", answer.to_str().unwrap()]));
+    let zone = fs::read_to_string(fx.domain.join("xel/fermento.md")).unwrap();
+    assert!(zone.contains("La declaración de profiles.review se quita del archivo del proyecto."), "{zone}");
+    // A table outside the three, a header that is not the unit's table, and a table on a skill are refused.
+    let mut other = table_edit(&fx, Some("profiles"), "build", Some(BUILD));
+    other["units"][0]["table"] = json!("tools");
+    let mut mismatched = table_edit(&fx, Some("checks"), "build", Some(BUILD));
+    mismatched["units"][0]["table"] = json!("checks");
+    let mut skill = skill_edit(&fx, "house-style", Some(&[("SKILL.md", SKILL)]));
+    skill["units"][0]["table"] = json!("profiles");
+    for (n, edit) in [other, mismatched, skill].into_iter().enumerate() {
+        let ran = fx.run(&["propose", &chat(&fx, &format!("bad-{n}.json"), edit), "--json"]);
+        assert_ne!(ran.status, 0, "{n}: {ran:?}");
+    }
 }

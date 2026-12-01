@@ -123,6 +123,7 @@ fn proposed(fx: &Fx, widen: Value) -> (String, String) {
 // ---- Points 1 to 3: the maestro's moves, carried by an agent and signed with a confirmation -------------------------
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn formula_1d_1_3_each_move_carried_by_an_agent_is_recorded_once_confirmed_and_refused_otherwise() {
     let fx = fixture("d1-carried", "published");
     let key = fx.keys.join("xel");

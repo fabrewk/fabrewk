@@ -235,6 +235,7 @@ impl Drop for Keys {
 // ---- REQ-SEC-1: the cells, probed from inside -----------------------------------------------------------------------
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: the network")]
 fn an_agents_cell_sees_and_writes_only_what_it_lists_and_reaches_nothing_of_the_host() {
     let fx = fixture("agent");
     let (writable, unwritable) = writes();
@@ -263,6 +264,7 @@ fn an_agents_cell_sees_and_writes_only_what_it_lists_and_reaches_nothing_of_the_
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: the network")]
 fn p9a_2_p9a_3_a_network_that_does_not_come_up_refuses_ends_the_cell_and_keeps_both_outputs() {
     let fx = fixture("no-network");
     let fake = fx.repo.parent().unwrap().join("pasta");
@@ -291,6 +293,7 @@ fn p9a_2_p9a_3_a_network_that_does_not_come_up_refuses_ends_the_cell_and_keeps_b
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: the network")]
 fn a_checks_cell_has_no_network_and_cannot_nest() {
     let fx = fixture("check");
     let (writable, unwritable) = writes();
@@ -318,6 +321,7 @@ fn a_checks_cell_has_no_network_and_cannot_nest() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn an_extensions_cell_reads_the_repository_and_writes_only_its_own_area() {
     let fx = fixture("extension");
     let at = |p: PathBuf| p.display().to_string();
@@ -351,6 +355,7 @@ fn helper(test: &str, mode: &str, planted: &str) -> std::process::Child {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn nothing_of_fabrewks_own_environment_or_arguments_reaches_a_cell() {
     let planted = unique("planted-value");
     if std::env::var(HELPER).as_deref() == Ok("environment") {
@@ -377,6 +382,7 @@ fn nothing_of_fabrewks_own_environment_or_arguments_reaches_a_cell() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn p9a_4_the_cells_environment_reaches_its_command_and_no_process_of_the_host() {
     let fx = fixture("loader");
     // A library the host's loader would try, and fail, to load; inside the cell its path does not exist.
@@ -436,6 +442,7 @@ fn stubborn(marker: &str) -> String {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_process_that_ignores_signals_in_its_own_session_is_gone_after_the_time_limit() {
     let fx = fixture("limit");
     for network in [Network::Outbound, Network::None] {
@@ -456,6 +463,7 @@ fn a_process_that_ignores_signals_in_its_own_session_is_gone_after_the_time_limi
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: the network")]
 fn a_cell_dies_with_fabrewk_and_its_idle_pasta_is_ended_by_the_next_write_command() {
     if let Ok(marker) = std::env::var(HELPER).as_deref().map(str::to_owned)
         && marker.starts_with("killed-")
@@ -524,6 +532,7 @@ fn a_cell_dies_with_fabrewk_and_its_idle_pasta_is_ended_by_the_next_write_comman
 /// P9I-1: what names the helper is written as soon as it exists, so that a Fabrewk killed while the helper brings the
 /// network up leaves it to the next write command. The fake `pasta` never brings it up and keeps its name.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: the network")]
 fn p9i_1_a_helper_killed_while_the_network_comes_up_is_named_and_ended() {
     if let Ok(marker) = std::env::var(HELPER).as_deref().map(str::to_owned)
         && marker.starts_with("bringing-")
@@ -577,6 +586,7 @@ fn p9i_1_a_helper_killed_while_the_network_comes_up_is_named_and_ended() {
 
 /// P9I-8: a helper whose name cannot be written is ended at once, and the cell fails with its command never released.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn p9i_8_a_helper_that_cannot_be_named_is_ended_and_the_cell_fails() {
     let fx = fixture("unnamed");
     let name = unique("unnamed");
@@ -658,6 +668,7 @@ fn mode(path: &Path) -> u32 {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_28_fake_tools_that_fail_succeed_and_time_out_leave_their_output_as_evidence() {
     let fx = fixture("evidence");
     let cases = [
@@ -694,6 +705,7 @@ fn pd_28_fake_tools_that_fail_succeed_and_time_out_leave_their_output_as_evidenc
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_channel_past_its_bytes_ends_the_cell_and_keeps_only_the_bytes() {
     let fx = fixture("capped");
     let small = Limits { time: Duration::from_secs(30), bytes: 1000 };
@@ -716,6 +728,7 @@ fn detection(verified: Option<&str>, absent: &[&str]) -> Detection {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn the_backends_probe_passes_here_and_is_kept_as_verified_by_use() {
     let fx = fixture("probe");
     let mut d = detection(None, &[]);

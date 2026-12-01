@@ -392,6 +392,7 @@ fn formula_1a_3_refusal_formula_bridge_invalid_for_a_formula_that_is_not_a_regul
 // ---- Point 4: a formula changed since its approval stops every run -----------------------------------------------------
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn formula_1a_4_an_unapproved_formula_stops_run_and_accept_and_check_reports_it() {
     let fx = Fx::builder("formula-run", "published", &format!("{WRITES}{SUCCESS}"));
     // No formula and nothing approved: nothing stops.
@@ -439,6 +440,7 @@ fn verified_task_after_approval(fx: &Fx) -> String {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn formula_1a_4_a_halt_of_req_run_2_comes_before_formula_unapproved() {
     // A stage of two dispatches: its first task's builder and reviewer spend them, so its second halts at REQ-RUN-2,
     // which the table lists before FORMULA_UNAPPROVED, even with the formula changed since its approval.

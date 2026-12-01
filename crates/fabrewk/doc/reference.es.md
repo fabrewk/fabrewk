@@ -379,6 +379,7 @@ El archivo de una edición pedida en el chat, en cambio: un objeto con estos cam
         provenance: texto
         version: texto
         effects: texto
+      table (opcional): texto
       text: texto, o null
     keys: una lista, cada elemento un objeto con estos campos
       point: texto
@@ -700,6 +701,7 @@ El archivo de la respuesta: un objeto con estos campos
           provenance: texto
           version: texto
           effects: texto
+        table (opcional): texto
         text: texto, o null
       keys: una lista, cada elemento un objeto con estos campos
         point: texto

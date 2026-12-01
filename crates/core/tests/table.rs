@@ -62,6 +62,7 @@ fn guards(cell: &str) -> Vec<String> {
 // ---- REQ-TASK-1 and REQ-SEC-5 --------------------------------------------------------------------------------------
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
 fn req_task_1_the_table_is_section_4() {
     let spec = spec();
     let section = &spec[spec.find("## 4. States and transitions").unwrap()..spec.find("## 5. Commands").unwrap()];
@@ -121,6 +122,7 @@ fn req_task_1_the_table_is_section_4() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
 fn req_sec_5_every_guard_is_a_code_or_a_requirement_and_has_a_label() {
     let spec = spec();
     let codes = &spec[spec.find("All codes, in one list:").unwrap()..];
@@ -1208,6 +1210,7 @@ fn req_sec_3_links_are_matched_by_name_and_never_followed() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: this repository's domain")]
 fn req_sec_3_this_repository_passes_the_scan() {
     let domain = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.brewstillery"));
     let found = scan::domain(domain, &|_| true);

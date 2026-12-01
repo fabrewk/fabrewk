@@ -85,6 +85,7 @@ fn refused(r: Result<(), Error>, code: Code) -> String {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_27_the_preflight_passes_only_with_the_release_directory_bound_whole() {
     let d = dir("preflight");
     let (exe, rel) = adapter::resolve(&ADAPTER, &release(&d, FAKE), &[]).unwrap();
@@ -104,6 +105,7 @@ fn pd_27_the_preflight_passes_only_with_the_release_directory_bound_whole() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn pd_27_a_sandbox_that_cannot_start_or_lets_a_reviewer_write_fails_the_preflight() {
     // Its sandbox needs a place the cell does not show.
     let d = dir("nosandbox");
@@ -196,6 +198,7 @@ fn time(secs: u64) -> String {
 /// D-081: a login Codex would renew within the attempt's minutes (its `last_refresh` and about eight days), or one
 /// whose renewal cannot be read, is refused before any process starts; only `last_refresh` is read.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn d_081_a_login_codex_would_renew_within_the_attempt_is_refused_before_any_process() {
     let d = dir("renewal");
     let home = d.join("home");
@@ -241,6 +244,7 @@ fn d_081_a_login_codex_would_renew_within_the_attempt_is_refused_before_any_proc
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_sec_6_a_dispatch_leaves_the_fixture_home_byte_identical_and_cannot_rewrite_the_credential() {
     let d = dir("dispatch");
     let home = d.join("home");
@@ -299,6 +303,7 @@ fn req_sec_6_a_dispatch_leaves_the_fixture_home_byte_identical_and_cannot_rewrit
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn a_launch_is_refused_in_a_directory_that_holds_another_repository() {
     let d = dir("machine");
     let home = d.join("home");

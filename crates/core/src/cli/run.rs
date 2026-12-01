@@ -433,7 +433,7 @@ fn prepare(
     if same && differ == "require" && !widened {
         halts.push(provider(format!("the reviewer's provider, {}, is the builder's", build.adapter.provider)));
     }
-    let checks = gate::required(&eff, p, &stage[0].value["payload"])?;
+    let checks = gate::required(&eff, p, &stage[0].value["payload"], &cx.domain)?;
     let since = match (fresh, in_force(record, stream)) {
         (Some(_), _) => events.len(),
         (None, found) => found.map_or(0, |(_, since)| since),

@@ -16,6 +16,8 @@ publish = false
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+# A confined check builds the suite with `--cfg fabrewk_cell`, which ignores the host tests (formula 1h point 1).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fabrewk_cell)"] }
 
 [profile.release]
 strip = "symbols"

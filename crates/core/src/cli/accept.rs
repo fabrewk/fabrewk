@@ -148,7 +148,7 @@ impl Merge {
     /// (`EVIDENCE_STALE` otherwise, a check whose identity cannot be recomputed included); gives its payload.
     fn evidence(&self) -> Result<Value, Error> {
         let stale = |why: String| refuse(Code::EvidenceStale, None, why);
-        let checks = gate::required(&self.eff, &self.task, &self.stage).map_err(|e| stale(e.detail()))?;
+        let checks = gate::required(&self.eff, &self.task, &self.stage, &self.domain).map_err(|e| stale(e.detail()))?;
         let product = sha256_hex(&product_tree(&self.product, &self.candidate)?);
         let now: BTreeMap<String, String> = checks
             .iter()
