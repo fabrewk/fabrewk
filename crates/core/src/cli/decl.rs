@@ -119,7 +119,7 @@ pub const COMMANDS: &[Command] = &[
             PrivateFolderPermissions,
             KeyUnknown,
         ],
-        schemas: &["fabrewk.config/4", "fabrewk.value/1"],
+        schemas: &["fabrewk.config/5", "fabrewk.value/1"],
     },
     Command {
         name: "check",

@@ -186,6 +186,9 @@ pub(super) fn run(cx: &Cx, key: Option<&str>) -> Result<Out, Failed> {
     }
     let cannot: Vec<Value> = cannot.iter().map(|(n, t, w)| json!({"name": n, "tool": t, "why": w})).collect();
     let loads = json!({"files": files.keys().collect::<Vec<_>>(), "cannot": cannot});
+    // The machine's skills beside its other extensions, as check and status show them (F1G-78).
+    let skills = crate::fermento::installed(&cx.modules, &cx.domain);
+    text += &format!("\n{}", crate::fermento::skills_text(cx.lang, &skills));
     let machine = crate::globals::installed(cx.record.as_ref().ok(), cx.adapters, &cx.root);
     text += &format!("\n{}", crate::globals::machine_text(cx.lang, &machine));
     text += &format!("\n{}\n", cx.t("config.controls", &[]));
@@ -221,9 +224,9 @@ pub(super) fn run(cx: &Cx, key: Option<&str>) -> Result<Out, Failed> {
         text += &format!("  {}\n", cx.t("config.no-backend", &[]));
     }
     let doc = json!({
-        "schema": "fabrewk.config/4", "policy": policy.digest, "person": cx.person, "values": values,
+        "schema": "fabrewk.config/5", "policy": policy.digest, "person": cx.person, "values": values,
         "pending": changes, "keys": keys, "machine": present, "tools": tools, "extensions": extensions, "controls": controls,
-        "backend": backend.map(|b| b.0), "residual": residual, "loads": loads, "own": machine,
+        "backend": backend.map(|b| b.0), "residual": residual, "loads": loads, "own": machine, "skills": skills,
     });
     Ok(Out::new(doc, text))
 }

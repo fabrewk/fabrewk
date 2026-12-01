@@ -167,6 +167,34 @@ pub fn toml_at(text: &str, path: &[&str]) -> (Vec<String>, Option<String>) {
     }
 }
 
+/// A file's frontmatter: the lines between a first line `---` and the next line that is `---` alone, a byte order mark
+/// and the line ends aside, a lone CR being one (F1G-62, F1G-72); none when no line closes it (F1G-71).
+pub fn frontmatter(bytes: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(bytes).replace("\r\n", "\n").replace('\r', "\n");
+    let mut lines = text.strip_prefix('\u{feff}').unwrap_or(&text).split('\n');
+    (lines.next()? == "---").then_some(())?;
+    let mut body = Vec::new();
+    for line in lines {
+        if line == "---" {
+            return Some(body.join("\n"));
+        }
+        body.push(line);
+    }
+    None
+}
+
+/// A value without a comment that follows a space or a tab.
+pub fn comment_off(s: &str) -> String {
+    s.split([' ', '\t']).take_while(|w| !w.starts_with('#')).collect::<Vec<_>>().join(" ")
+}
+
+/// The name a subagent's frontmatter declares on a top-level line `name:`, quotes and a comment aside (F1G-63, F1G-77).
+pub fn declared_name(bytes: &[u8]) -> Option<String> {
+    let front = frontmatter(bytes)?;
+    let name = front.lines().find_map(|l| l.strip_prefix("name:"))?;
+    Some(comment_off(name).trim().trim_matches(['"', '\'']).to_owned()).filter(|n| !n.is_empty())
+}
+
 /// The bytes of `root/rel` when it is a regular file reached through no link, never opening anything else.
 pub fn regular(root: &Path, rel: &str) -> Option<Vec<u8>> {
     let plain =

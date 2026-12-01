@@ -43,7 +43,7 @@ pub const LAYOUTS: &[(&str, &[Line])] = &[
         ],
     ),
     (
-        "fabrewk.config/4",
+        "fabrewk.config/5",
         &[
             ("config", "", &["policy", "person", "backend", "tools/*"]),
             ("value", "values/*", &["key", "source", "from", "value"]),

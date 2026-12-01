@@ -1487,3 +1487,151 @@ fn f1g_65_f1g_68_a_bad_sibling_hides_no_stale_copy_and_a_stale_one_is_named_so()
     let ran = fx.run(&["check", "--json"]);
     assert!(ran.status != 0 && ran.stdout.contains("TOOL_FILE_CHANGED"), "{ran:?}");
 }
+
+// Codex's eighth review pass of 1g, carried to 1h's first review pass.
+
+/// A frame that allows the model `sonnet` and the mode `default` alone, adopted.
+fn narrow_frame(fx: &Fx, allow: bool) {
+    let mut frame =
+        FRAME.replace("[\"sonnet\", \"haiku\"]", "[\"sonnet\"]").replace("[\"default\", \"plan\"]", "[\"default\"]");
+    if !allow {
+        frame = frame.replace("allow = [\"Read\", \"Grep\"]\n", "");
+    }
+    approved(fx, "frame.json", declaration_edit(fx, "subagents", Some(&frame)));
+}
+
+#[test]
+fn f1g_70_f1g_71_a_field_of_one_as_a_list_and_an_unclosed_frontmatter_stand_beyond() {
+    let fx = Fx::new_with("f1g-70", "published", TOOLS);
+    narrow_frame(&fx, true);
+    let agent = fx.root.join(".claude/agents/reader.md");
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    fs::write(&agent, AGENT_FILE.replace("model: sonnet", "model: sonnet\npermissionMode: default")).unwrap();
+    assert_eq!(c15(&fx), Vec::<String>::new(), "inside the frame as written");
+    for (from, to) in [
+        ("model: sonnet", "model: [sonnet]"),
+        ("model: sonnet", "model: sonnet\npermissionMode:\n  - default"),
+        ("model: sonnet", "model:\n- sonnet"),
+        // No line closes the frontmatter (F1G-71).
+        ("---\n\nRead", "\nRead"),
+    ] {
+        fs::write(&agent, AGENT_FILE.replace(from, to)).unwrap();
+        assert_eq!(c15(&fx).len(), 1, "{to:?}");
+    }
+}
+
+#[test]
+fn f1g_72_a_lone_cr_names_a_machine_s_subagent_and_puts_a_phase_s_beyond() {
+    let fx = Fx::new_with("f1g-72", "published", TOOLS);
+    approved(
+        &fx,
+        "skill.json",
+        skill_edit(&fx, "audit", Some(&[("SKILL.md", &SKILL.replace("house-style", "audit"))])),
+    );
+    let home = fx.home.join(".claude/agents");
+    fs::create_dir_all(&home).unwrap();
+    fs::write(home.join("old-name.md"), "---\rname: audit # local copy\rdescription: mine\r---\r").unwrap();
+    let own = fx.run(&["check", "--json"]).doc()["own"].to_string();
+    assert!(own.contains("\"name\":\"audit\",\"shadows\":true") && !own.contains("old-name"), "{own}");
+    narrow_frame(&fx, true);
+    let agent = fx.root.join(".claude/agents/reader.md");
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    fs::write(&agent, AGENT_FILE.replace('\n', "\r")).unwrap();
+    assert_eq!(c15(&fx).len(), 1);
+    fs::write(&agent, AGENT_FILE.replace('\n', "\r\n")).unwrap();
+    assert_eq!(c15(&fx), Vec::<String>::new(), "CRLF is read as written");
+}
+
+#[test]
+fn f1g_73_a_link_at_the_tool_s_user_folder_is_never_read_through() {
+    let fx = Fx::new_with("f1g-73", "published", TOOLS);
+    let elsewhere = fx.root.parent().unwrap().join("f1g-73-claude");
+    fs::create_dir_all(elsewhere.join("agents")).unwrap();
+    fs::write(elsewhere.join("agents/example.md"), "---\nname: through-the-link\n---\n").unwrap();
+    std::os::unix::fs::symlink(&elsewhere, fx.home.join(".claude")).unwrap();
+    let own = fx.run(&["check", "--json"]).doc()["own"].to_string();
+    assert!(own.contains("\"name\":\"example\"") && !own.contains("through-the-link"), "{own}");
+}
+
+#[test]
+fn f1g_74_a_folder_on_the_way_that_cannot_be_looked_at_opens_no_cut() {
+    let fx = Fx::new_with("f1g-74", "published", TOOLS);
+    let folder = fx.root.join(".claude/agents");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("reader.md"), AGENT_FILE).unwrap();
+    fs::write(
+        fx.domain.join("FORMULA.md"),
+        "# Formula\n\n## Phase 1: the first\n\n### 1a. The first cut\n\n1. Do it.\n",
+    )
+    .unwrap();
+    ok(&fx.run(&["approve", "formula", "--say", SAY]));
+    use std::os::unix::fs::PermissionsExt;
+    let parent = fx.root.join(".claude");
+    let mode = fs::metadata(&parent).unwrap().permissions().mode();
+    fs::set_permissions(&parent, fs::Permissions::from_mode(0o600)).unwrap();
+    let ran = fx.run(&["cut", "1a"]);
+    fs::set_permissions(&parent, fs::Permissions::from_mode(mode)).unwrap();
+    assert!(ran.status != 0 && ran.stderr.contains("SUBAGENT_OUTSIDE"), "{ran:?}");
+}
+
+#[test]
+fn f1g_75_a_bad_entry_beside_a_stale_copy_hides_neither() {
+    let fx = Fx::new_with("f1g-75", "published", TOOLS);
+    approved(
+        &fx,
+        "skill.json",
+        skill_edit(&fx, "audit", Some(&[("SKILL.md", &SKILL.replace("house-style", "audit"))])),
+    );
+    let copy = fx.root.join(".claude/skills/audit/SKILL.md");
+    let generated = fs::read(&copy).unwrap();
+    let path = fx.domain.join("settings.toml");
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, text.replace("\n[tools.claude]\nadapter = \"claude-code\"\nproviders = [\"anthropic\"]\n", ""))
+        .unwrap();
+    fx.commit("Claude Code leaves");
+    ok(&fx.run(&["adopt", "--say", SAY]));
+    // What a stopped command leaves: Fabrewk's copy of before, and a dangling link beside it.
+    fs::create_dir_all(copy.parent().unwrap()).unwrap();
+    fs::write(&copy, &generated).unwrap();
+    std::os::unix::fs::symlink(fx.root.join("nowhere"), fx.root.join(".claude/skills/dangling")).unwrap();
+    let ran = fx.run(&["check", "--json"]);
+    assert!(ran.stdout.contains("dangling") && ran.stdout.contains("the record no longer gives it"), "{ran:?}");
+}
+
+#[test]
+fn f1g_76_an_indented_mapping_stands_beyond() {
+    let fx = Fx::new_with("f1g-76", "published", TOOLS);
+    narrow_frame(&fx, false);
+    let agent = fx.root.join(".claude/agents/reader.md");
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    fs::write(&agent, "---\n  name: reader\n  description: d\n  model: opus\n  unfamiliar: value\n---\n").unwrap();
+    assert_eq!(c15(&fx).len(), 1);
+}
+
+#[test]
+fn f1g_77_a_machine_s_subagent_bearing_a_permanent_one_s_declared_name_is_warned_about() {
+    let fx = Fx::new_with("f1g-77", "published", TOOLS);
+    let text = AGENT_FILE.replace("name: reader", "name: release-audit");
+    let after: Files = [("AGENT.md".to_owned(), text.as_bytes().to_vec())].into();
+    let unit = json!({"kind": "agent", "name": "release-helper", "text": null, "assessment": assessment(), "files": [{"path": "AGENT.md", "text": text}]});
+    approved(
+        &fx,
+        "a.json",
+        json!({"target": "extensions", "base": digest(&Files::new()), "keys": [], "result": digest(&after), "units": [unit]}),
+    );
+    fs::create_dir_all(fx.home.join(".claude/agents")).unwrap();
+    fs::write(fx.home.join(".claude/agents/other.md"), "---\nname: release-audit\ndescription: mine\n---\n").unwrap();
+    let own = fx.run(&["check", "--json"]).doc()["own"].to_string();
+    assert!(own.contains("\"name\":\"release-audit\",\"shadows\":true"), "{own}");
+}
+
+#[test]
+fn f1g_78_config_shows_the_machine_s_skills() {
+    let fx = Fx::new_with("f1g-78", "published", TOOLS);
+    let skill = fx.home.join(".claude/skills/local-probe-skill");
+    fs::create_dir_all(&skill).unwrap();
+    fs::write(skill.join("SKILL.md"), "---\nname: local-probe-skill\ndescription: mine\n---\n").unwrap();
+    let ran = fx.run(&["config", "--json"]);
+    assert!(ran.doc()["skills"].to_string().contains("local-probe-skill"), "{ran:?}");
+    assert!(fx.run(&["config"]).stdout.contains("local-probe-skill"));
+}

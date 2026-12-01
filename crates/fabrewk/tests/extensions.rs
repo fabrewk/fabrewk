@@ -157,7 +157,7 @@ fn req_ext_1_a_permitted_present_extension_runs_and_nothing_else_does() {
     }
     // `config` shows each permitted extension with its path and digest as found, without running it.
     let doc = fx.run(&["config", "--json"]).doc();
-    assert_eq!(doc["schema"], "fabrewk.config/4");
+    assert_eq!(doc["schema"], "fabrewk.config/5");
     let found = bin(&fx).join("fabrewk-hello").canonicalize().unwrap();
     let listed = json!([
         {"name": "absent", "path": null, "digest": null},

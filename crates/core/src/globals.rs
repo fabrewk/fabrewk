@@ -71,38 +71,68 @@ pub fn on_disk(domain: &Path, name: &str) -> Result<Files, Error> {
 
 /// The files under `base/rel`, as [`on_disk`] reads a skill's, refused with `code`.
 fn files_in(base: &Path, rel: &str, code: Code) -> Result<Files, Error> {
+    let (files, mut errors) = scan(base, rel, code);
+    if errors.is_empty() { Ok(files) } else { Err(errors.swap_remove(0)) }
+}
+
+/// The files under `base/rel` that [`files_in`] would read, and each entry it would refuse: one bad entry hides no
+/// other file, so a check reports both it and what the others show (F1G-75).
+fn scan(base: &Path, rel: &str, code: Code) -> (Files, Vec<Error>) {
     let changed = |path: &Path, why: &str| refuse(code, Some(path), why.to_owned());
     let root = base.join(rel);
-    let mut out = Files::new();
+    let (mut out, mut errors) = (Files::new(), Vec::new());
     // A link on the way is refused before an absent folder is taken for none (F1G-7).
     if !crate::code::unlinked(base, rel) {
-        return Err(changed(&root, "reached through a link"));
+        return (out, vec![changed(&root, "reached through a link")]);
     }
     match std::fs::symlink_metadata(&root) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
-        Err(e) => return Err(io_at(&root)(e)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (out, errors),
+        Err(e) => return (out, vec![io_at(&root)(e)]),
         Ok(m) if !m.is_dir() || !crate::code::unlinked(base, rel) => {
-            return Err(changed(&root, "not a folder, or reached through a link"));
+            return (out, vec![changed(&root, "not a folder, or reached through a link")]);
         }
         Ok(_) => {}
     }
     let mut stack = vec![String::new()];
     while let Some(rel) = stack.pop() {
         let dir = root.join(&rel);
-        for entry in std::fs::read_dir(&dir).map_err(io_at(&dir))? {
-            let entry = entry.map_err(io_at(&dir))?;
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) => {
+                errors.push(io_at(&dir)(e));
+                continue;
+            }
+        };
+        for entry in entries {
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(e) => {
+                    errors.push(io_at(&dir)(e));
+                    continue;
+                }
+            };
             let name = entry.file_name().into_string().unwrap_or_default();
             let path = if rel.is_empty() { name } else { format!("{rel}/{name}") };
-            let (kind, at) = (entry.file_type().map_err(io_at(&entry.path()))?, entry.path());
+            let at = entry.path();
+            let kind = match entry.file_type() {
+                Ok(kind) => kind,
+                Err(e) => {
+                    errors.push(io_at(&at)(e));
+                    continue;
+                }
+            };
             match () {
-                _ if !plain(&path) => return Err(changed(&at, "a name a skill may not hold")),
+                _ if !plain(&path) => errors.push(changed(&at, "a name a skill may not hold")),
                 _ if kind.is_dir() => stack.push(path),
-                _ if kind.is_file() => _ = out.insert(path, std::fs::read(&at).map_err(io_at(&at))?),
-                _ => return Err(changed(&at, "neither a regular file nor a folder")),
+                _ if kind.is_file() => match std::fs::read(&at) {
+                    Ok(bytes) => _ = out.insert(path, bytes),
+                    Err(e) => errors.push(io_at(&at)(e)),
+                },
+                _ => errors.push(changed(&at, "neither a regular file nor a folder")),
             }
         }
     }
-    Ok(out)
+    (out, errors)
 }
 
 /// Skill `name`'s folder is the version that digests to `before`, and, with a `repo` (a mode that commits), each of its
@@ -482,16 +512,15 @@ pub fn check_loads((root, domain): (&Path, &str), record: &Replay, adapters: &[&
             .iter()
             .filter(|o| !files.contains_key(**o) && std::fs::symlink_metadata(root.join(o)).is_ok() && !mine(o));
         out.extend(owned.map(|o| bad(o, "not written by Fabrewk: the record gives no such file")));
-        match files_in(root, a.project_skills, Code::ToolFileChanged) {
-            Ok(found) => out.extend(
-                found
-                    .keys()
-                    .map(|p| format!("{}/{p}", a.project_skills))
-                    .filter(|p| !files.contains_key(p) && !mine(p))
-                    .map(|p| bad(&p, "not a file of an approved skill")),
-            ),
-            Err(e) => out.push(e),
-        }
+        // Its bad entries are reported by the loop below, which every adapter goes through.
+        let (found, _) = scan(root, a.project_skills, Code::ToolFileChanged);
+        out.extend(
+            found
+                .keys()
+                .map(|p| format!("{}/{p}", a.project_skills))
+                .filter(|p| !files.contains_key(p) && !mine(p))
+                .map(|p| bad(&p, "not a file of an approved skill")),
+        );
     }
     // A file Fabrewk wrote that the record no longer gives, whatever tool is adopted now: a retired permanent
     // subagent's copy, a tool's file or skill copy left by a stop (F1G-46, F1G-52, F1G-57); read only when regular
@@ -501,14 +530,10 @@ pub fn check_loads((root, domain): (&Path, &str), record: &Replay, adapters: &[&
             .project_agents
             .iter()
             .flat_map(|d| crate::adapter::stems(&root.join(d), "md").into_iter().map(move |n| format!("{d}/{n}.md")));
-        // A bad entry is reported, never taken for no skill at all (F1G-65).
-        let skills: Vec<String> = match files_in(root, a.project_skills, Code::ToolFileChanged) {
-            Ok(found) => found.into_keys().map(|p| format!("{}/{p}", a.project_skills)).collect(),
-            Err(e) => {
-                out.push(e);
-                Vec::new()
-            }
-        };
+        // A bad entry is reported, never taken for no skill at all (F1G-65), and hides none beside it (F1G-75).
+        let (found, errors) = scan(root, a.project_skills, Code::ToolFileChanged);
+        out.extend(errors);
+        let skills: Vec<String> = found.into_keys().map(|p| format!("{}/{p}", a.project_skills)).collect();
         for rel in agents.chain(skills).chain(a.owned.iter().map(|o| (*o).to_owned())) {
             let held = regular(&rel);
             if !files.contains_key(&rel) && held.is_some() && ours(&known, &rel, &held) {
@@ -621,14 +646,14 @@ pub fn machine(record: Option<&Replay>, adapters: &[&Adapter], home: Option<&Pat
     let policy = record.and_then(|r| settings::in_force(r).ok().flatten());
     let mut globals: BTreeSet<String> = policy.iter().flat_map(declared).map(|(g, _)| g.name).collect();
     globals.extend(record.map(approved_skills).unwrap_or_default().into_keys());
-    // And the permanent subagents' (F1G-54).
-    globals.extend(
-        record
-            .map(approved)
-            .unwrap_or_default()
-            .into_keys()
-            .filter_map(|k| Some(k.strip_prefix("agents/")?.to_owned())),
-    );
+    // And the permanent subagents', by the proposal's name (F1G-54) and by the one their file declares, which the
+    // tool goes by (F1G-77).
+    for (key, files) in record.map(approved).unwrap_or_default() {
+        let Some(name) = key.strip_prefix("agents/") else { continue };
+        globals.insert(name.to_owned());
+        let declared = files.values().filter_map(|b| crate::adapter::declared_name(b));
+        globals.extend(declared);
+    }
     let tools = adapters.iter().map(|a| {
         let found = home.and_then(|h| (a.own)(h, root));
         let each = |o: &crate::adapter::Own| {

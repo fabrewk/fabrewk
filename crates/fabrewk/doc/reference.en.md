@@ -47,18 +47,18 @@ Shows every effective setting with its source, the changes not adopted, the keys
 
 Moves it may cause: none.
 
-Documents with --json: `fabrewk.config/4`, `fabrewk.value/1`
+Documents with --json: `fabrewk.config/5`, `fabrewk.value/1`
 
 Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
-- `fabrewk.config/4` `config`: policy person backend tools/*
-- `fabrewk.config/4` `value`: key source from value
-- `fabrewk.config/4` `pending`: key effect place
-- `fabrewk.config/4` `key`: alias kind touch
-- `fabrewk.config/4` `machine`: space name present how version path
-- `fabrewk.config/4` `extension`: name path digest
-- `fabrewk.config/4` `control`: subject at guard control
-- `fabrewk.config/4` `residual`: from risk
+- `fabrewk.config/5` `config`: policy person backend tools/*
+- `fabrewk.config/5` `value`: key source from value
+- `fabrewk.config/5` `pending`: key effect place
+- `fabrewk.config/5` `key`: alias kind touch
+- `fabrewk.config/5` `machine`: space name present how version path
+- `fabrewk.config/5` `extension`: name path digest
+- `fabrewk.config/5` `control`: subject at guard control
+- `fabrewk.config/5` `residual`: from risk
 - `fabrewk.value/1` `value`: key source from value
 
 Refusals
