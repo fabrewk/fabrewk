@@ -3,10 +3,11 @@ name: verify-part
 description: Runs Fabrewk's verification of a part or a cut on the machine at hand - the suites, the crash suite, the clean clone, the musl release build, the size counter, clippy, rustfmt, cargo deny, and cargo mutants - inside the limits the machine declares, frees disk before and after, and reports the results as the record expects. Use when a part's code is ready for review or closing, after a review's corrections, when a mutation run is due, or at a cut's close.
 ---
 
-> **Fabrewk skill (part 7s, D-060; split by formula 1g point 6).** Its method only: this machine's figures (memory,
-> jobs, the scope that wraps a heavy run, the toolchain's environment, its paths, its cleanup routines) are in its
-> private folder, which no agent reads; `fabrewk config --json` shows them as the keys `host.*`, source `declared`.
-> `RULES.md` and the maestro's authorization come first. Everything here runs under `target/`; nothing is installed.
+> **Fabrewk skill (part 7s, D-060; split by formula 1g point 6; its keys by formula 1h point 3).** Its method only:
+> this machine's figures are what Fabrewk detects of it and what its private folder declares, which no agent reads;
+> `fabrewk config --json` shows both: `host.values` (detected, with how and when), `host.limits` (each heavy run's
+> limits) and the keys `host.*` (source `declared`). `RULES.md` and the maestro's authorization come first.
+> Everything here runs under `target/`; nothing is installed.
 
 # Verify a part
 
@@ -18,18 +19,25 @@ A part or a cut closes only with: tests green in a clean clone, the crash suite 
 Read them first, from `fabrewk config --json`, and keep to them in every command below:
 
 - `host.environment`: the variables every build and suite runs with (the toolchain's, in the order given; `$PATH`
-  stands for the `PATH` before).
-- `host.scope`: the command every heavy run is wrapped in; `host.jobs`, its build jobs (`-j`); `host.memoryMegabytes`,
-  the memory it may take.
-- `host.notes`: what else holds on this machine (how many heavy jobs at once, the toolchain, where temporary files
-  go, a mutation run's caps, a review's scope, what the launch tests need). A note never widens a permission.
+  stands for the `PATH` before). `cargo +<msrv>` needs a toolchain manager that takes `+<toolchain>` first on `PATH`;
+  this key says how this machine puts it there.
+- `host.scope`: the command every heavy run is wrapped in; `{memoryMegabytes}` in it stands for that run's memory.
+- `host.limits`: each kind of heavy run's limits (`suite`, `build`, `mutation`, `review`), derived from the memory and
+  cores detected and only lowered by what the private folder declares (`host.runs.<kind>.*`): `memoryMegabytes`, the
+  memory of its scope; `jobs`, its build jobs (`-j`); `parallel`, how many of its kind run at once; `minutes`,
+  `testSeconds` and `buildSeconds`, its time limits; `processMegabytes`, the virtual memory each of its processes may
+  map. A limit with no value is not set on this machine.
+- `host.values`: what Fabrewk detects (memory, cores, free space, whether the temporary folder is held in memory,
+  snapshots, btrfs space), each with how and when.
 - `host.cleanup.<name>`: the routines that free disk, each with who runs it.
 
-A machine that declares none of them runs the checks as written, one heavy job at a time.
+Heavy runs never overlap: one at a time, whatever its kind, unless its `parallel` lets more of the same kind run
+together. A limit never widens a permission. A machine that declares nothing runs with what is derived.
 
 ## The checks, in order
 
-From the repository's root, each in `host.scope` with `host.environment` and `-j host.jobs`:
+From the repository's root, each in `host.scope` with the memory and `-j` jobs of the `suite` limits (the release
+build, the `build` limits), and `host.environment`:
 
     cargo +<msrv> test --locked
     cargo +<msrv> test --locked -p fabrewk-core -p fabrewk --features fault-injection --test crash --test faults
@@ -40,10 +48,13 @@ From the repository's root, each in `host.scope` with `host.environment` and `-j
     cargo +<msrv> fmt --check
     cargo deny --offline check licenses advisories
 
-`<msrv>` is the MSRV of `tools/budget/src/budget.rs`. Also check that the release binary's `--version --json` lists
-no feature. Write down what `budget check` prints (counted lines of the core against its ceiling, direct runtime
-crates, crates in the release build, the binary's size): the record carries it, and a change of the ceiling is a
-maestro's decision (R10).
+`<msrv>` is the MSRV of `tools/budget/src/budget.rs`. The first suite runs every test, the host tests included: those
+that need what a check's cell withholds (nested confinement, with `bwrap`, `pasta`, `socat` and `python3`; the network;
+this repository's domain; the release toolchain). A confined check runs the same suite with them ignored and counted by
+reason (`tools/cell-tests.sh`). The release build needs the toolchain's `aarch64-unknown-linux-musl` target. Also check
+that the release binary's `--version --json` lists no feature. Write down what `budget check` prints (counted lines of
+the core against its ceiling, direct runtime crates, crates in the release build, the binary's size): the record carries
+it, and a change of the ceiling is a maestro's decision (R10).
 
 ## The clean clone
 
@@ -56,12 +67,14 @@ and run every check above there, the same way. Record the commit the clone was m
 
 ## Mutation
 
-A mutation run is the heaviest job: alone, in `host.scope`, with the caps and the temporary folder this machine gives
-for it. Before starting, look for what earlier runs left: `systemctl --user list-units --type=scope` lists the scopes
-of `systemd-run`; stop each one an earlier run or suite left, never one in use. Then `pgrep -a pasta`: a `pasta`
-whose `--netns` is `/proc/<pid>/ns/net` with no `/proc/<pid>` left is the idle helper of a cell that was killed (the
-backend's declared residual `network-helper`, part 9a); end it with `kill`, and report it. Any other `pasta` is not
-Fabrewk's and is left alone.
+A mutation run is the heaviest job: alone, in `host.scope` with the `mutation` limits. When `host.values` shows the
+temporary folder held in memory, it runs with `TMPDIR` on disk, in `target/mutants-tmp/`. Inside the scope, the shell's
+virtual memory limit (`-v`, in kibibytes) caps each process at the `mutation` limit `processMegabytes`. Before starting,
+look for what earlier runs left: `systemctl --user list-units --type=scope` lists the scopes of `systemd-run`; stop each
+one an earlier run or suite left, never one in use. Then `pgrep -a pasta`: a `pasta` whose `--netns` is
+`/proc/<pid>/ns/net` with no `/proc/<pid>` left is the idle helper of a cell that was killed (the backend's declared
+residual `network-helper`, part 9a); end it with `kill`, and report it. Any other `pasta` is not Fabrewk's and is left
+alone.
 
 Write the part's diff: `git diff <start>..HEAD > target/<part>.diff`.
 
@@ -79,11 +92,11 @@ time limit.
 
     cargo mutants --package <each package the diff mutates> --baseline skip \
       --in-diff target/<part>.diff --output target/mutants-<part> \
-      --timeout <seconds> --build-timeout <seconds> \
+      -j <parallel> --jobserver-tasks <jobs> --timeout <testSeconds> --build-timeout <buildSeconds> \
       --cargo-test-arg=--test --cargo-test-arg=<suite> ...
 
-With `--baseline skip` there is no measured time for cargo mutants to derive timeouts from, so both timeouts are
-given explicitly, from this machine's caps.
+The jobs and both timeouts come from the `mutation` limits. With `--baseline skip` there is no measured time for cargo
+mutants to derive timeouts from, so both are given explicitly.
 
 **Run the survivors against the full suite.** Run again in the same output folder with `--iterate --test-workspace
 true --features fabrewk-core/fault-injection`. `--iterate` skips the mutants already caught or unviable. Only a
@@ -95,15 +108,16 @@ touches `tools/budget/`, a second run for the counter, without the feature (it d
 and checked the same way: `cargo mutants --package budget --in-diff target/<part>.diff --output
 target/mutants-<part>-budget`.
 
-For each missed mutant: add the assertion or case that kills it, or simplify the code so it no longer exists, or
-declare it equivalent with the reason (why no input can tell the mutant from the original). Timeouts are loops caught
-by the timeout, not misses; a mutant that only lost the processor to another job is run again alone before it is
-counted. The record lists every declared equivalent.
+For each missed mutant: add the assertion or case that kills it, or simplify the code so it no longer exists, or declare
+it equivalent with the reason (why no input can tell the mutant from the original). Timeouts are loops caught by the
+timeout, not misses; a timeout of a run with `-j` above 1 is run again alone before it is counted. The record lists
+every declared equivalent.
 
 ## Disk, before and after
 
 Before a heavy run and after it, and at every cut's close, compare the free space with what the next runs need
-(`df -h /`). Then:
+(`host.values`: the free space where the repository and the temporary folder live, and btrfs's unallocated space and
+the space free inside its data and metadata). Then:
 
 - Remove what earlier parts left under `target/` once their cut is accepted: clean clones (`clean-*`), review
   directories (`review-*`), mutation outputs (`mutants-*`) and `target/mutants-tmp/`'s contents.
