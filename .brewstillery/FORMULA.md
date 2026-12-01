@@ -283,3 +283,43 @@ Fabrewk dispatches its own work under this formula (alambique 6.48, 6.53; `boots
 If the pilot passes: production declared by the maestro and its release; TickBrew adopted as the first outside
 project when its alambique, written by XEL, settles (`bootstrap/plan.md` row 13). If not: a diagnosis, corrections
 and a new attempt with its own budget (6.48).
+
+## Projected: Fabrewk on other platforms
+
+Alambique 6.2 and 6.46 ask for Fabrewk on Linux, macOS and Windows, validated progressively, tested platforms told
+apart from pending ones; Linux on ARM64 is the first. What follows is projected: this formula's approval authorizes none
+of it, and each item becomes a phase or a subphase only by an edit of this formula, approved again, which also places it
+before or after phases 2 and 3.
+
+1. **The order.** Linux on x86_64 first, prepared on this machine and validated on a second host (a MacBook Pro 11,1
+   running CachyOS), which also tests two hosts working on one project, each with its own private folder; then macOS,
+   on this machine's other partition; then Windows, in a virtual machine on the second host.
+2. **Linux on x86_64.** The cell's seccomp filter for x86_64, which also refuses the x32 and i386 interfaces; the musl
+   release for `x86_64-unknown-linux-musl`; the installer and the release's packaging; the tests that assume aarch64.
+   Validated on the second host: the cell, every suite, the machine's detection, and its private folder written for the
+   first time.
+3. **What each platform has, and an installer that receives any.** The repository keeps a manifest of each capability
+   (the record and signing, the machine's detection, the confinement cell, each adapter, the release's binary) on each
+   platform: validated (at which version), with code not yet validated, or not ported; a change of a dependency or of a
+   capability puts a validated one back to be validated again. The installer refuses no platform: it installs the
+   binary when there is one, offers to build from source when the code compiles, and in every case the agent reads the
+   manifest and tells the maestro what works there, what is missing and what porting it would take. The agent
+   diagnoses; the maestro decides whether and when a port is done. Without a cell, Fabrewk installs and serves what runs
+   no one else (`status`, `config`, the record, signing, reading the domain) and runs no agent and no check, naming the
+   port that is missing.
+4. **An inventory of what depends on Unix,** made during the x86_64 port: each place the core depends on it (today 31
+   uses in 14 files: file modes, symbolic links, a file's device, the SSH agent's socket, process groups and signals,
+   and the cell), with what macOS and Windows need for each.
+5. **macOS.** Its confinement decided first, a maestro's design decision (the system's sandbox or a virtual machine,
+   6.46), as a crate beside `confine-bwrap`; the code that depends on Unix gathered in a platform module shared with
+   Linux; the machine's detection from the system's own sources (memory from `sysctl hw.memsize`, the mounts and the
+   file system from `statfs`, snapshots from APFS's); the binary, the installer, the private folder's and the tools'
+   paths.
+6. **Windows.** Its confinement as another crate beside `confine-bwrap` (AppContainer or a virtual machine); the platform
+   module's Windows side (the SSH agent's named pipe, file permissions, processes); detection from
+   `GlobalMemoryStatusEx`, `GetDiskFreeSpaceEx` and the volume shadow copies.
+7. **Every design from now on** that depends on the platform says what is tied to which system and where that part
+   lives, kept apart from what is common. Before 1h's cut, the machine's detection (1h point 3) is adjusted to it:
+   Linux's readers kept apart, a value no reader of the system finds yet given as none with why, the file system that
+   holds the repository detected on any system, and btrfs's figures given only on btrfs. The independent review's prompt asks the same of each
+   change, through a proposal of `codex-review` approved by the maestro.
