@@ -235,9 +235,9 @@ review pass; 1g is accepted without them, each finding it corrected with a test 
 
 1. A confined check can build and test this workspace with no network, its dependencies available read-only. The
    tests that need what a check's cell withholds (nested confinement, the network, this repository's domain, the
-   release toolchain) are the workspace's host tests: inside the cell each is ignored with its reason, and the check
-   shows how many it ignored for each reason; outside the cell they run as every other test does, and `verify-part`
-   runs them. The check's cell is not widened for them.
+   release toolchain, a terminal) are the workspace's host tests: inside the cell each is ignored with its reason, and
+   the check shows how many it ignored for each reason; outside the cell they run as every other test does, and
+   `verify-part` runs them. The check's cell is not widened for them.
 2. The project file declares the build and review profiles the phases name; the maestro adopts it (a signed move).
 3. The machine's data, as alambique 6.51 has it. Fabrewk detects what it can of the machine itself: its memory (total
    and available), its cores, the free space where the repository and the temporary folder live, whether the
