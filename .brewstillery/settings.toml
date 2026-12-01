@@ -35,3 +35,8 @@ efforts = ["high"]
 provider = "openai"
 id = "gpt-6.2-sol"
 efforts = ["high"]
+
+[checks.rust]
+command = ["sh", "tools/cell-tests.sh"]
+tools = ["sh", "cargo"]
+reads = [".cargo/registry"]
