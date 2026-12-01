@@ -231,13 +231,31 @@ closed; F1G-70 to F1G-78), chiefly the Claude adapter's reading of a subagent's 
 permission hides, and the mutation of 1g's change beyond `globals.rs` and the Claude adapter, are carried to 1h's first
 review pass; 1g is accepted without them, each finding it corrected with a test that fails without its correction.
 
-### 1h. Checks that build Rust, and the profiles
+### 1h. Checks that build Rust, the profiles, and the machine's data
 
 1. A confined check can build and test this workspace with no network, its dependencies available read-only.
 2. The project file declares the build and review profiles the phases name; the maestro adopts it (a signed move).
+3. The machine's data, as alambique 6.51 has it. Fabrewk detects what it can of the machine itself: its memory (total
+   and available), its cores, the free space where the repository and the temporary folder live, whether the
+   temporary folder is held in memory, whether a snapshot configuration covers the subvolume that holds the
+   repository, and the filesystem's unallocated space and the space free inside its data and metadata. `config`,
+   `check` and `status` show each one as detected, with how and when it was detected. A heavy run's limits (its
+   memory, its jobs, how many run at once) are derived from what is detected, and a declared value can only lower
+   them. The private folder keeps only what detection cannot find: the toolchain's environment, the wrapper of a
+   heavy run, the cleanup routines with who runs each, and, for each kind of heavy run (suite, build, mutation,
+   review), its memory, jobs and timeouts; each is a key with its own form. `host.notes` is removed: each of today's
+   notes becomes one of those keys, a detected value, a tool the project's profiles require (point 2, through
+   `detect`), or a line of the method in `verify-part` or `codex-review`, and `check` reports a private folder that
+   still holds `host.notes`, saying what each note becomes. The maestro writes nothing in that folder: Fabrewk writes
+   it when the maestro confirms in the chat what the integrator proposes, with a signed move carried as 1d carries
+   one. The machine's lessons follow 6.51: the agent proposes each one with its evidence, and the maestro only
+   confirms it; while that memory is projected, the integrator reports each lesson in the cut's summary.
+   `verify-part` and `codex-review` name these keys instead of the notes, through a proposal approved before the cut.
 
 Criterion: `cargo test` of this workspace passes as a confined check on this machine; `fabrewk config` shows both
-profiles from the adopted policy.
+profiles from the adopted policy; in a fixture, each detected value shown as detected, and a declared limit above
+the detected one lowered to it; a private folder holding `host.notes` reported; this machine's folder converted, with
+no `host.notes`, its data confirmed by the maestro in the chat with a signed move, and neither skill naming a note.
 
 At 1h's cut, 0.3.0 is released and installed in this repository, as 0.2.0 was.
 
