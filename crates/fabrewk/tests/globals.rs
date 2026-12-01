@@ -178,7 +178,7 @@ fn formula_1g_2_the_answer_shows_an_extension_with_its_assessment() {
     ok(&fx.run(&["sweep", "xel", "--answer", answer.to_str().unwrap()]));
     let zone = fs::read_to_string(fx.domain.join("xel/fermento.md")).unwrap();
     for needed in [
-        "las extensiones globales del proyecto",
+        "las extensiones globales y las declaraciones del archivo del proyecto",
         "La declaración de globals.playwright, en el archivo del proyecto:",
         "La skill house-style, en .brewstillery/skills/house-style/, con estos archivos: SKILL.md.",
         "Permisos: Reads the repository; runs no command.",

@@ -78,7 +78,8 @@ fn render(cx: &Cx, c: &Change) -> String {
         text += &format!("  {}\n", cx.t("machine.same", &[]));
     }
     for (how, key, value) in &c.lines {
-        let about = super::config::about(cx, key);
+        // A retired key has no words of its own any more (formula 1h point 3).
+        let about = if *how == "retired" { cx.t("machine.retired-about", &[]) } else { super::config::about(cx, key) };
         text += &format!("  {}\n      {about}\n", cx.t(&format!("machine.{how}"), &[("key", key), ("value", value)]));
     }
     text

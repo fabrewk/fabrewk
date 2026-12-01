@@ -1057,7 +1057,7 @@ extensions = "Ya no se puede aprobar: la skill o la política vigente cambió de
 alambique = "el alambique"
 formula = "la fórmula"
 rules = "las reglas del proyecto"
-extensions = "las extensiones globales del proyecto"
+extensions = "las extensiones globales y las declaraciones del archivo del proyecto"
 
 [fermento.unit]
 opening = "La apertura, reemplazada completa:"
@@ -1451,5 +1451,6 @@ added = "{key} = {value} (nuevo)"
 changed = "{key}: {value}"
 removed = "{key} = {value} (se quita)"
 retired = "{key} = {value} (retirada, se descarta)"
+retired-about = "Una clave que ya no vale: check dice en qué se convierte, y no cuenta para nada."
 unwritten = "No se escribió nada: un maestro lo confirma con sus palabras."
 written = "Escrito en la carpeta privada, con la confirmación firmada por {alias}."

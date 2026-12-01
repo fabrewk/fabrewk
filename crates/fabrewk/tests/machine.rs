@@ -154,7 +154,8 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
     assert!(!fx.folder().join("machine.confirmation").exists());
     let text = fx.run(&["machine", file]).stdout;
     assert!(text.contains("host.notes = [\"One heavy job at a time.\"] (retirada, se descarta)"), "{text}");
-    assert!(text.contains("No se escribió nada"), "{text}");
+    assert!(text.contains("No se escribió nada") && text.contains("Una clave que ya no vale"), "{text}");
+    assert!(!text.contains(&fabrewk_core::cli::say("es", "internal.missing", &[])), "{text}");
     // A proposal that still holds a retired key is refused, with nothing written.
     let notes = fx.home.join("machine.notes.toml");
     fs::write(&notes, "[host]\nnotes = [\"x\"]\n").unwrap();
