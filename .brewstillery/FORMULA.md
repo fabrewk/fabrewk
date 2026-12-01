@@ -233,7 +233,11 @@ review pass; 1g is accepted without them, each finding it corrected with a test 
 
 ### 1h. Checks that build Rust, the profiles, and the machine's data
 
-1. A confined check can build and test this workspace with no network, its dependencies available read-only.
+1. A confined check can build and test this workspace with no network, its dependencies available read-only. The
+   tests that need what a check's cell withholds (nested confinement, the network, this repository's domain, the
+   release toolchain) are the workspace's host tests: inside the cell each is ignored with its reason, and the check
+   shows how many it ignored for each reason; outside the cell they run as every other test does, and `verify-part`
+   runs them. The check's cell is not widened for them.
 2. The project file declares the build and review profiles the phases name; the maestro adopts it (a signed move).
 3. The machine's data, as alambique 6.51 has it. Fabrewk detects what it can of the machine itself: its memory (total
    and available), its cores, the free space where the repository and the temporary folder live, whether the
@@ -252,10 +256,11 @@ review pass; 1g is accepted without them, each finding it corrected with a test 
    confirms it; while that memory is projected, the integrator reports each lesson in the cut's summary.
    `verify-part` and `codex-review` name these keys instead of the notes, through a proposal approved before the cut.
 
-Criterion: `cargo test` of this workspace passes as a confined check on this machine; `fabrewk config` shows both
-profiles from the adopted policy; in a fixture, each detected value shown as detected, and a declared limit above
-the detected one lowered to it; a private folder holding `host.notes` reported; this machine's folder converted, with
-no `host.notes`, its data confirmed by the maestro in the chat with a signed move, and neither skill naming a note.
+Criterion: `cargo test` of this workspace passes as a confined check on this machine, its host tests ignored in the cell
+and counted by their reason, and every test, host tests included, passing in `verify-part`; `fabrewk config` shows both
+profiles from the adopted policy; in a fixture, each detected value shown as detected, and a declared limit above the
+detected one lowered to it; a private folder holding `host.notes` reported; this machine's folder converted, with no
+`host.notes`, its data confirmed by the maestro in the chat with a signed move, and neither skill naming a note.
 
 At 1h's cut, 0.3.0 is released and installed in this repository, as 0.2.0 was.
 
