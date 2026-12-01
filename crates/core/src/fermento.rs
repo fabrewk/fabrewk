@@ -361,7 +361,8 @@ pub(crate) fn edit(e: &Value) -> Result<(), Error> {
 
 /// An extension's one unit (formula 1g point 2): its name, a plain name; its assessment; and either a skill's files,
 /// each at a plain path once, `SKILL.md` among them (`null` removes the skill), or a declaration's table, its header
-/// `[<table>.<name>]` its only one, `<table>` a global extension's (`globals`, when absent), a profile's or a check's
+/// `[<table>.<name>]` its only one, `<table>` a global extension's (`globals`, when absent), a model's, a profile's or a
+/// check's
 /// (formula 1h point 2; `null` removes it).
 fn extension(units: &[Value]) -> Result<(), Error> {
     let [u] = units else { return Err(invalid("units: an extension's edit has one unit")) };

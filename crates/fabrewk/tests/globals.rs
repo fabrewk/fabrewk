@@ -1645,19 +1645,22 @@ fn f1g_78_config_shows_the_machine_s_skills() {
     assert!(fx.run(&["config"]).stdout.contains("local-probe-skill"));
 }
 
-/// The catalogue a profile names: a tool, its provider and a model, without profiles.
-const CATALOGUE: &str = "\n[tools.claude]\nadapter = \"claude-code\"\nproviders = [\"anthropic\"]\n\n[providers.anthropic]\nallowed = true\n\n[models.opus]\nprovider = \"anthropic\"\nid = \"claude-opus-5-5\"\nefforts = [\"high\"]\n";
+/// The catalogue a profile names: a tool and its provider, without models or profiles.
+const CATALOGUE: &str = "\n[tools.claude]\nadapter = \"claude-code\"\nproviders = [\"anthropic\"]\n\n[providers.anthropic]\nallowed = true\n";
+const OPUS: &str = "[models.opus]\nprovider = \"anthropic\"\nid = \"claude-opus-5-5\"\nefforts = [\"high\"]\n";
 const BUILD: &str =
     "[profiles.build]\nkind = \"build\"\ntool = \"claude\"\nmodel = \"opus\"\neffort = \"high\"\nchecks = [\"rust\"]\n";
 const REVIEW: &str = "[profiles.review]\nkind = \"review\"\ntool = \"claude\"\nmodel = \"opus\"\neffort = \"high\"\n";
 const RUST: &str = "[checks.rust]\ncommand = [\"sh\", \"tools/cell-tests.sh\"]\nminutes = 60\ntools = [\"sh\"]\nreads = [\".cargo/registry\"]\n";
 
-/// Formula 1h point 2: the profiles and a check the phases name, each declared in the project file by a proposal from
+/// Formula 1h point 2: a model, the profiles and a check the phases name, each declared in the project file by a proposal from
 /// the chat that a maestro's signed approval writes and adopts, its widenings named; `config` shows them from the
-/// policy in force. A declaration's table is one of a global extension, a profile or a check, and its header is it.
+/// policy in force. A declaration's table is a global extension's, a model's, a profile's or a check's, and its header
+/// is it.
 #[test]
 fn formula_1h_2_profiles_and_checks_are_declared_by_a_signed_approval_and_config_shows_them() {
     let fx = Fx::new_with("profiles", "published", CATALOGUE);
+    approved(&fx, "opus.json", table_edit(&fx, Some("models"), "opus", Some(OPUS)));
     let rust = approved(&fx, "rust.json", table_edit(&fx, Some("checks"), "rust", Some(RUST)));
     approved(&fx, "build.json", table_edit(&fx, Some("profiles"), "build", Some(BUILD)));
     approved(&fx, "review.json", table_edit(&fx, Some("profiles"), "review", Some(REVIEW)));
@@ -1671,7 +1674,7 @@ fn formula_1h_2_profiles_and_checks_are_declared_by_a_signed_approval_and_config
     assert!(message.starts_with("extensions: proposal "), "{message}");
     assert_eq!(names, [".brewstillery/settings.toml"]);
     let text = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
-    assert!(text.contains(BUILD) && text.contains(REVIEW) && text.contains(RUST), "{text}");
+    assert!([OPUS, BUILD, REVIEW, RUST].iter().all(|t| text.contains(t)), "{text}");
     ok(&fx.run(&["check"]));
     // `config` shows both profiles and the check, from the policy in force.
     let doc = fx.run(&["config", "--json"]).doc();
@@ -1681,7 +1684,13 @@ fn formula_1h_2_profiles_and_checks_are_declared_by_a_signed_approval_and_config
             .iter()
             .any(|v| v["key"] == key && v["source"] == "project" && v["from"].as_str().is_some_and(|f| f.len() == 64))
     };
-    for key in ["profiles.build.model", "profiles.review.model", "profiles.build.checks", "checks.rust.reads"] {
+    for key in [
+        "models.opus.id",
+        "profiles.build.model",
+        "profiles.review.model",
+        "profiles.build.checks",
+        "checks.rust.reads",
+    ] {
         assert!(from_policy(key), "{key}: {doc}");
     }
     // The answer shows the proposal's table by its path.
@@ -1693,9 +1702,9 @@ fn formula_1h_2_profiles_and_checks_are_declared_by_a_signed_approval_and_config
     ok(&fx.run(&["sweep", "xel", "--answer", answer.to_str().unwrap()]));
     let zone = fs::read_to_string(fx.domain.join("xel/fermento.md")).unwrap();
     assert!(zone.contains("La declaración de profiles.review se quita del archivo del proyecto."), "{zone}");
-    // A table outside the three, a header that is not the unit's table, and a table on a skill are refused.
+    // A table outside the four, a header that is not the unit's table, and a table on a skill are refused.
     let mut other = table_edit(&fx, Some("profiles"), "build", Some(BUILD));
-    other["units"][0]["table"] = json!("tools");
+    other["units"][0]["table"] = json!("maintainers");
     let mut mismatched = table_edit(&fx, Some("checks"), "build", Some(BUILD));
     mismatched["units"][0]["table"] = json!("checks");
     let mut skill = skill_edit(&fx, "house-style", Some(&[("SKILL.md", SKILL)]));

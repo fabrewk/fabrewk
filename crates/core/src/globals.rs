@@ -744,8 +744,9 @@ pub fn check(record: &Replay, domain: &Path) -> Vec<Error> {
     out
 }
 
-/// The tables a declaration may hold (formula 1g point 2, 1h point 2): a global extension's, a profile's or a check's.
-pub const TABLES: [&str; 3] = ["globals", "profiles", "checks"];
+/// The tables a declaration may hold (formula 1g point 2, 1h point 2): a global extension's, a model's, a profile's or
+/// a check's.
+pub const TABLES: [&str; 4] = ["globals", "models", "profiles", "checks"];
 
 /// The table a declaration's unit names, `<table>.<name>`; its `table`, absent, is `globals`.
 pub fn table(u: &Value) -> String {
