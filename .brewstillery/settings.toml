@@ -30,3 +30,8 @@ allowed = true
 provider = "anthropic"
 id = "claude-opus-5-5"
 efforts = ["high"]
+
+[models.sol]
+provider = "openai"
+id = "gpt-6.2-sol"
+efforts = ["high"]
