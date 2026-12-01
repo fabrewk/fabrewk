@@ -3,11 +3,12 @@ name: codex-review
 description: Launches and records Codex's independent review of a part or a cut of Fabrewk - a disposable clone under target/, a copy of the Cargo registry, codex exec in the scope the machine declares with no network, a prompt scoped to correctness and coverage of the change, and each pass recorded with its confirmed blocking findings. Use when a part's or a cut's code or documents are ready for Codex's review, or for a re-check after corrections.
 ---
 
-> **Fabrewk skill (part 7s, D-060; split by formula 1g point 6).** Its method only: this machine's figures (the
-> review's scope and memory, the toolchain's environment, the Cargo registry's path) are in its private folder, which
-> no agent reads; `fabrewk config --json` shows them as the keys `host.*`, source `declared`. `RULES.md` and the
-> maestro's authorization come first: the formula names the reviewer, model and effort. Everything here runs under
-> `target/`; nothing is installed.
+> **Fabrewk skill (part 7s, D-060; split by formula 1g point 6; its keys by formula 1h point 3).** Its method only:
+> this machine's figures (the review's scope and limits, the toolchain's environment, where the Cargo registry is)
+> are what Fabrewk detects of it and what its private folder declares, which no agent reads; `fabrewk config --json`
+> shows both: `host.values`, `host.limits` and the keys `host.*` (source `declared`). `RULES.md` and the maestro's
+> authorization come first: the formula names the reviewer, model and effort. Everything here runs under `target/`;
+> nothing is installed.
 
 # Codex's review of a part
 
@@ -15,8 +16,8 @@ description: Launches and records Codex's independent review of a part or a cut 
 
 - Commit the part. Codex reviews a commit, never a working tree with uncommitted edits.
 - Run `verify-part`'s checks first: a review spent on a failing suite is wasted.
-- Read this machine's limits (`host.*` in `fabrewk config --json`): a review is a heavy job, alone, in the scope and
-  memory `host.notes` gives for a review, or `host.scope` when it gives none.
+- Read this machine's limits (`host.limits` and `host.*` in `fabrewk config --json`): a review is a heavy job,
+  alone, in `host.scope` with the memory of the `review` limits.
 - Use the integrator's own review first when it helps (`differential-review`, `sharp-edges`): a finding fixed before
   the pass saves a pass.
 
@@ -27,10 +28,10 @@ description: Launches and records Codex's independent review of a part or a cut 
     git clone -q . $d/repo
     cp -r <registry> $d/cargo-home/
 
-where `<registry>` is the Cargo registry of `host.environment`'s `CARGO_HOME` (`$CARGO_HOME/registry`, as
-`host.notes` names it), so that `$d/cargo-home/registry` holds the crates the lock file needs and Codex builds offline.
-A new pass on corrections updates `$d/repo` with `git -C $d/repo pull -q` (or a fresh clone) and keeps the earlier
-reports.
+where `<registry>` is the path `host.reads` gives for the folder `.cargo/registry` (`.cargo/registry=<path>`), or, when
+it gives none, `$CARGO_HOME/registry` of `host.environment`'s `CARGO_HOME`, so that `$d/cargo-home/registry` holds the
+crates the lock file needs and Codex builds offline. A new pass on corrections updates `$d/repo` with `git -C $d/repo
+pull -q` (or a fresh clone) and keeps the earlier reports.
 
 ## The prompt
 
@@ -62,10 +63,10 @@ closed and to look for new ones in the corrections' scope.
 ## The launch
 
 From `$d`, inside this repository (alambique 6.38: Codex is launched inside a repository, never in a folder that holds
-several), wrapped as `host.notes` gives for a review:
+several), wrapped in `host.scope` with the `review` memory:
 
     cd $d
-    <the review's scope> codex exec --json -m <model> -c model_reasoning_effort='"<effort>"' -s workspace-write \
+    <host.scope> codex exec --json -m <model> -c model_reasoning_effort='"<effort>"' -s workspace-write \
       -C "$PWD" "$(cat prompt-<n>.md)" < /dev/null > pass-<n>.jsonl 2> pass-<n>.err
 
 with the model and effort the formula names. Standard input is closed; `workspace-write` keeps Codex's writes inside
@@ -88,4 +89,4 @@ or sandbox failure: a pass cut short is run again, never counted as an accept.
 ## Cleaning up
 
 When the part is accepted, remove `$d` (a review directory with its clone and registry copy is several GB after the
-builds), and anything Codex left in the temporary folder `host.notes` names, which may be memory.
+builds), and anything Codex left in the temporary folder (`host.values` shows whether it is held in memory).
