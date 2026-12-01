@@ -40,3 +40,10 @@ efforts = ["high"]
 command = ["sh", "tools/cell-tests.sh"]
 tools = ["sh", "cargo"]
 reads = [".cargo/registry"]
+
+[profiles.build]
+kind = "build"
+tool = "claude"
+model = "opus"
+effort = "high"
+checks = ["rust"]
