@@ -50,11 +50,11 @@ build, the `build` limits), and `host.environment`:
 
 `<msrv>` is the MSRV of `tools/budget/src/budget.rs`. The first suite runs every test, the host tests included: those
 that need what a check's cell withholds (nested confinement, with `bwrap`, `pasta`, `socat` and `python3`; the network;
-this repository's domain; the release toolchain). A confined check runs the same suite with them ignored and counted by
-reason (`tools/cell-tests.sh`). The release build needs the toolchain's `aarch64-unknown-linux-musl` target. Also check
-that the release binary's `--version --json` lists no feature. Write down what `budget check` prints (counted lines of
-the core against its ceiling, direct runtime crates, crates in the release build, the binary's size): the record carries
-it, and a change of the ceiling is a maestro's decision (R10).
+this repository's domain; the release toolchain; a terminal). A confined check runs the same suite with them ignored and
+counted by reason (`tools/cell-tests.sh`). The release build needs the toolchain's `aarch64-unknown-linux-musl` target.
+Also check that the release binary's `--version --json` lists no feature. Write down what `budget check` prints (counted
+lines of the core against its ceiling, direct runtime crates, crates in the release build, the binary's size): the
+record carries it, and a change of the ceiling is a maestro's decision (R10).
 
 ## The clean clone
 
