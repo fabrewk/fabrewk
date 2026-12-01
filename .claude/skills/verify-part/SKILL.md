@@ -56,25 +56,44 @@ and run every check above there, the same way. Record the commit the clone was m
 
 ## Mutation
 
-A mutation run is the heaviest job: alone, in `host.scope`, with the caps and the temporary folder `host.notes`
-gives. Before starting, look for what earlier runs left: `systemctl --user list-units --type=scope` lists the scopes
+A mutation run is the heaviest job: alone, in `host.scope`, with the caps and the temporary folder this machine gives
+for it. Before starting, look for what earlier runs left: `systemctl --user list-units --type=scope` lists the scopes
 of `systemd-run`; stop each one an earlier run or suite left, never one in use. Then `pgrep -a pasta`: a `pasta`
 whose `--netns` is `/proc/<pid>/ns/net` with no `/proc/<pid>` left is the idle helper of a cell that was killed (the
 backend's declared residual `network-helper`, part 9a); end it with `kill`, and report it. Any other `pasta` is not
 Fabrewk's and is left alone.
 
-    cargo mutants --package fabrewk-core --package fabrewk --test-workspace true --features fabrewk-core/fault-injection \
-      --in-diff target/<part>.diff --output target/mutants-<part>
+Write the part's diff: `git diff <start>..HEAD > target/<part>.diff`.
 
-with the jobs, timeouts and caps of `host.notes`, and `target/<part>.diff` written by `git diff <start>..HEAD >
-target/<part>.diff`. When the part touches `tools/budget/`, a second run for the counter, without the feature (it
-does not depend on the core): `cargo mutants --package budget --in-diff target/<part>.diff --output
+**Choose the suites.** For each file the diff touches, name the suites that exercise it: its crate's unit tests and
+the integration tests that call it (`--test <name>`). Add the crash suite (`--features fabrewk-core/fault-injection
+--test crash --test faults`) only when the diff touches code it injects faults into. Write down the choice and why
+each suite is in it.
+
+**Check them green by hand.** Run exactly those suites on the unmutated tree, in the same scope, and record that they
+pass. This check replaces cargo mutants' baseline. Since 27.1 the baseline runs only the mutated packages' tests, so
+it does not show that the chosen suites pass. A baseline of the whole workspace with the crash suite does not fit the
+time limit.
+
+**Test each mutant against those suites only:**
+
+    cargo mutants --package <each package the diff mutates> --baseline skip \
+      --in-diff target/<part>.diff --output target/mutants-<part> \
+      --timeout <seconds> --build-timeout <seconds> \
+      --cargo-test-arg=--test --cargo-test-arg=<suite> ...
+
+With `--baseline skip` there is no measured time for cargo mutants to derive timeouts from, so both timeouts are
+given explicitly, from this machine's caps.
+
+**Run the survivors against the full suite.** Run again in the same output folder with `--iterate --test-workspace
+true --features fabrewk-core/fault-injection`. `--iterate` skips the mutants already caught or unviable. Only a
+mutant the full suite also misses counts as missed.
+
+`--in-diff` limits a run to the part; a full run drops it. When the code changed since the last run, write the part's
+diff again first, against the working tree, so that `--in-diff` finds the lines where they now are. When the part
+touches `tools/budget/`, a second run for the counter, without the feature (it does not depend on the core), chosen
+and checked the same way: `cargo mutants --package budget --in-diff target/<part>.diff --output
 target/mutants-<part>-budget`.
-
-`--features fabrewk-core/fault-injection` makes the crash suite judge every mutant too, and builds the binary's fault
-test `faults`. `--test-workspace true` runs every package's tests on each mutant. `--in-diff` limits a run to the
-part; a full run drops it. `--iterate` skips the mutants caught before; when the code changed since the last run,
-write the part's diff again first, against the working tree, so that `--in-diff` finds the lines where they now are.
 
 For each missed mutant: add the assertion or case that kills it, or simplify the code so it no longer exists, or
 declare it equivalent with the reason (why no input can tell the mutant from the original). Timeouts are loops caught
