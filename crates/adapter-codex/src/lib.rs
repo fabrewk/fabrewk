@@ -258,3 +258,44 @@ fn preflight(exe: &Path) -> Vec<Vec<OsString>> {
 fn read(out: &[u8]) -> Report {
     stream::read(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hook(event: &str) -> Global {
+        Global {
+            name: format!("on-{event}"),
+            kind: "hook".into(),
+            command: vec!["cargo".into(), "fmt".into()],
+            url: None,
+            event: Some(event.into()),
+            matcher: None,
+        }
+    }
+
+    #[test]
+    fn a_hook_is_written_only_for_an_event_codex_has() {
+        let out = loads(&[hook("Stop"), hook("AfterEverything")]);
+        assert_eq!(out.cannot, [("on-AfterEverything".to_owned(), "event")]);
+        let (path, bytes) = out.files.first().unwrap();
+        assert_eq!(path, ".codex/hooks.json");
+        let doc: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+        let hook = serde_json::json!({"type": "command", "command": "cargo fmt"});
+        assert_eq!(doc, serde_json::json!({"hooks": {"Stop": [{"matcher": "", "hooks": [hook]}]}}));
+    }
+
+    #[test]
+    fn only_no_approval_with_no_sandbox_contradicts_the_rules() {
+        let home = std::env::temp_dir().join(format!("fabrewk-codex-own-{}", std::process::id()));
+        std::fs::create_dir_all(home.join(".codex")).unwrap();
+        let bypass = |config: &str| {
+            std::fs::write(home.join(".codex/config.toml"), config).unwrap();
+            own(&home, &home).unwrap().iter().any(|o| o.contradicts == Some("bypass"))
+        };
+        assert!(bypass("approval_policy = \"never\"\nsandbox_mode = \"danger-full-access\"\n"));
+        assert!(!bypass("approval_policy = \"never\"\nsandbox_mode = \"workspace-write\"\n"));
+        assert!(!bypass("approval_policy = \"on-request\"\nsandbox_mode = \"danger-full-access\"\n"));
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+}

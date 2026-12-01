@@ -269,6 +269,9 @@ fn check_reports(fx: &Fx, path: &str) {
 #[test]
 fn formula_1g_3_the_tools_files_are_written_from_the_record_committed_and_checked() {
     let fx = Fx::new_with("globals-loads", "published", TOOLS);
+    // With nothing to load, config has no heading for it; with something, the heading and each file under it.
+    let heading = fabrewk_core::cli::say("es", "config.loads", &[]);
+    assert!(!fx.run(&["config"]).stdout.contains(&heading));
     let files = [("SKILL.md", SKILL), ("references/terms.md", "Terms.\n")];
     approved(&fx, "skill.json", skill_edit(&fx, "house-style", Some(&files)));
     approved(&fx, "mcp.json", declaration_edit(&fx, "playwright", Some(MCP)));
@@ -289,6 +292,7 @@ fn formula_1g_3_the_tools_files_are_written_from_the_record_committed_and_checke
     assert_eq!(settings, hook);
     // The hook is Claude Code's alone.
     assert!(!fx.root.join(".codex/hooks.json").exists());
+    assert!(fx.run(&["config"]).stdout.contains(&format!("\n{heading}\n  .agents/skills/house-style/SKILL.md\n")));
     // Committed with the record: the tree is clean, and a clone holds them with nothing set up.
     assert_eq!(fx.git(&["status", "--porcelain"]), "");
     let clone = fx.root.parent().unwrap().join("globals-loads-clone");
@@ -333,6 +337,12 @@ fn formula_1g_3_the_tools_files_are_written_from_the_record_committed_and_checke
         cannot.as_array().unwrap().contains(&json!({"name": "format", "tool": "claude", "why": "event"})),
         "{cannot}"
     );
+    // In words, under its heading, after the files.
+    let text = fx.run(&["config"]).stdout;
+    let words = fabrewk_core::cli::say("es", "loads.event", &[]);
+    let after =
+        text.split_once(&format!("\n{heading}\n")).map(|(_, rest)| rest.split("\n\n").next().unwrap_or_default());
+    assert!(after.is_some_and(|block| block.ends_with(&format!("\n  format (claude): {words}"))), "{text}");
     // No hook left: its file leaves the tree and the commit, the rest as it was.
     assert!(!fx.root.join(".claude/settings.json").exists());
     assert_eq!(fx.git(&["ls-files", ".claude/settings.json"]), "");

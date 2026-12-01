@@ -549,6 +549,16 @@ mod tests {
     }
 
     #[test]
+    fn f1g_a_credential_or_a_machines_path_is_suspected_at_its_edges() {
+        assert!(suspect("https://u:p@host/x", 0));
+        assert!(!suspect("https://u@host/x", 0) && !suspect("https://host:8080/x", 0));
+        assert!(suspect("cd ~/x", 2) && !suspect("cd ~/x", 1) && !suspect("cd ~/x", 0));
+        assert!(suspect("/home/ana/x", 1) && !suspect("/home/ana/x", 0));
+        assert!(!portable("globals.x.source", &Val::Str("https://u:p@host/x".into())));
+        assert!(portable("globals.x.source", &Val::Str("https://host/x".into())));
+    }
+
+    #[test]
     fn formula_1h_3_a_heavy_run_is_one_of_its_kinds_and_a_retired_key_counts_for_nothing() {
         for run in crate::host::RUNS {
             ok(Level::Machine, &format!("[host.runs.{run}]\njobs = 2\n"));

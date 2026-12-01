@@ -11,18 +11,19 @@ use serde_json::{Value, json};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-const DETECTED: [&str; 10] = [
+const DETECTED: [&str; 8] = [
     "memory.totalMegabytes",
     "memory.availableMegabytes",
     "cores",
     "disk.repositoryFreeMegabytes",
     "disk.temporaryFreeMegabytes",
+    "disk.repositoryFileSystem",
     "temporary.inMemory",
     "snapshots.repository",
-    "btrfs.unallocatedMegabytes",
-    "btrfs.dataFreeMegabytes",
-    "btrfs.metadataFreeMegabytes",
 ];
+
+/// btrfs's figures, which detection gives only when the repository's file system is btrfs.
+const BTRFS: [&str; 3] = ["btrfs.unallocatedMegabytes", "btrfs.dataFreeMegabytes", "btrfs.metadataFreeMegabytes"];
 
 fn machine_file(fx: &Fx, text: &str) {
     fs::create_dir_all(fx.folder()).unwrap();
@@ -56,7 +57,11 @@ fn formula_1h_3_each_value_is_detected_with_how_and_when_and_a_declared_limit_on
     assert!(fabrewk_core::record::is_utc_timestamp(at), "{host}");
     let values = host["values"].as_array().unwrap();
     let names: Vec<&str> = values.iter().map(|v| v["name"].as_str().unwrap()).collect();
-    assert_eq!(names, DETECTED);
+    let fs = values.iter().find(|v| v["name"] == "disk.repositoryFileSystem").unwrap()["value"].clone();
+    // The file system is read on any Linux; btrfs's figures follow only on btrfs.
+    assert!(fs.as_str().is_some_and(|f| !f.is_empty()), "{host}");
+    let btrfs: &[&str] = if fs == "btrfs" { &BTRFS } else { &[] };
+    assert_eq!(names, [&DETECTED[..], btrfs].concat());
     for v in values {
         // Each one detected, or none with why; with how and when, never made up.
         assert!(v["how"].as_str().is_some_and(|h| !h.is_empty()) && v["at"] == at, "{v}");
@@ -89,11 +94,18 @@ fn formula_1h_3_each_value_is_detected_with_how_and_when_and_a_declared_limit_on
     for (args, schema) in [(["check", "--json"], "fabrewk.check/4"), (["status", "--json"], "fabrewk.status/7")] {
         let doc = fx.run(&args).doc();
         assert_eq!(doc["schema"], schema);
-        assert_eq!(doc["host"]["values"].as_array().unwrap().len(), DETECTED.len(), "{doc}");
+        let shown: Vec<&Value> = doc["host"]["values"].as_array().unwrap().iter().map(|v| &v["name"]).collect();
+        assert_eq!(shown, values.iter().map(|v| &v["name"]).collect::<Vec<_>>(), "{doc}");
         assert_eq!(limit(&doc["host"], "suite", "jobs")["source"], "lowered");
     }
     let text = fx.run(&["config"]).stdout;
     assert!(text.contains("Lo que Fabrewk detecta de este equipo") && text.contains("(/proc/meminfo)"), "{text}");
+    // A count of megabytes says so, another count does not; each run's line holds its own limits only.
+    assert!(text.contains(&format!("  memoria total: {total} MB (/proc/meminfo)\n")), "{text}");
+    assert!(text.contains(&format!("  núcleos: {cores} (")), "{text}");
+    let line = |run: &str| text.lines().find(|l| l.starts_with(&format!("  {run}: "))).unwrap().to_owned();
+    assert!(line("mutación").contains("400 s por prueba") && !line("suite").contains("s por prueba"), "{text}");
+    assert!(!line("revisión").contains("minutos"), "{text}");
     assert!(text.contains("declarado 100000, bajado a lo detectado"), "{text}");
     assert!(fx.run(&["check"]).stdout.contains("memoria total"));
     // A kind of run Fabrewk does not know is refused, as an unknown key is.
@@ -186,6 +198,17 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
     assert!(codes(&fx).is_empty(), "{:?}", codes(&fx));
     let config = fx.run(&["config", "--json"]).doc();
     assert_eq!(limit(&config["host"], "suite", "jobs")["value"], json!(2));
+    // A key changed, one removed and one kept, as the next proposal shows them.
+    let next = fx.home.join("machine.next.toml");
+    fs::write(&next, "[host.runs.suite]\nmemoryMegabytes = 2048\njobs = 3\n").unwrap();
+    let doc = fx.run(&["machine", next.to_str().unwrap(), "--json"]).doc();
+    assert_eq!(
+        doc["changes"],
+        json!([
+            {"change": "changed", "key": "host.runs.suite.jobs", "value": "2 → 3"},
+            {"change": "removed", "key": "host.reads", "value": "[\".cargo/registry=/srv/registry\"]"}
+        ])
+    );
     // A file changed by hand, or a confirmation signed by a key that is no maestro's, is reported.
     fs::write(fx.folder().join("machine.toml"), format!("{new}\n[host.runs.build]\njobs = 1\n")).unwrap();
     assert!(codes(&fx).iter().any(|(c, d)| c == "MACHINE_UNCONFIRMED" && d.contains("changed since")));

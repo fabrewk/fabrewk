@@ -191,3 +191,23 @@ fn a_backslash_and_a_newline_join_two_lines_only_outside_single_quotes() {
     // Nor does a backslash escape anything there: the quote closes, and the separator after it splits.
     assert_eq!(adapter::segments("echo 'a\\' ; ls"), ["echo 'a\\'", "ls"]);
 }
+
+#[test]
+fn a_users_file_that_is_absent_is_empty_and_one_that_cannot_be_read_is_unknown() {
+    let home = std::env::temp_dir().join(format!("fabrewk-user-file-{}", std::process::id()));
+    std::fs::create_dir_all(home.join(".tool/config")).unwrap();
+    std::fs::write(home.join("settings"), "a = 1\n").unwrap();
+    assert_eq!(adapter::user_file(&home, "settings").as_deref(), Some("a = 1\n"));
+    assert_eq!(adapter::user_file(&home, "absent").as_deref(), Some(""));
+    // A folder where the file should be cannot be read as one: what the tool loads from it is unknown, not empty.
+    assert_eq!(adapter::user_file(&home, ".tool/config"), None);
+    std::fs::remove_dir_all(&home).unwrap();
+}
+
+#[test]
+fn a_hooks_command_is_one_shell_line_each_word_quoted_unless_plain() {
+    let line = |words: &[&str]| adapter::shell_line(&words.iter().map(|w| w.to_string()).collect::<Vec<_>>());
+    assert_eq!(line(&["cargo", "fmt", "--all"]), "cargo fmt --all");
+    // An empty word is still a word, and an apostrophe is closed, escaped and reopened.
+    assert_eq!(line(&["printf", "", "it's a b"]), "printf '' 'it'\\''s a b'");
+}

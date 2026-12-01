@@ -1,18 +1,46 @@
 //! What Fabrewk detects of the machine itself, and the limits of a heavy run derived from it (formula 1h point 3;
 //! alambique 6.51). Each value is read where the system keeps it, at the command's start, in memory: the memory (total
 //! and available), the cores this process may use, the free space where the repository and the temporary folder
-//! live, whether the temporary folder is held in memory, whether a snapshot configuration covers the subvolume that
-//! holds the repository, and the btrfs file system's unallocated space and the space free inside its data and
-//! metadata. A value that cannot be read is none, with why; nothing is guessed. The private folder keeps only what
-//! detection cannot find, and a limit it declares can only lower the one derived here.
+//! live, the file system that holds the repository, whether the temporary folder is held in memory, whether a snapshot
+//! configuration covers the subvolume that holds the repository, and, on btrfs, its unallocated space and the space
+//! free inside its data and metadata. A value that cannot be read is none, with why; nothing is guessed. The private
+//! folder keeps only what detection cannot find, and a limit it declares can only lower the one derived here.
+//!
+//! What is read the same on every system is here; what each system keeps in its own place is read by that system's
+//! module (alambique 6.46; the formula's projected platforms, point 7). Linux's is the only one yet: on another
+//! system each value it would read is none, saying so.
 
 use crate::settings::{Effective, Val};
 use serde_json::{Value, json};
 use std::ffi::OsStr;
-use std::os::unix::fs::MetadataExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as system;
+
+/// The readers of a system Fabrewk has none for yet: each value they read is none, with why.
+#[cfg(not(target_os = "linux"))]
+mod system {
+    use super::{Detected, Machine};
+    use std::{ffi::OsStr, path::Path};
+
+    const UNREAD: &str = "not yet detected on this system";
+    pub const MEMORY: &str = "no reader on this system";
+    pub const CORES: &str = "available_parallelism";
+
+    pub fn memory() -> [Result<u64, String>; 2] {
+        [Err(UNREAD.into()), Err(UNREAD.into())]
+    }
+
+    pub fn read(m: &mut Machine, _: &Path, _: &Path, _: Option<&OsStr>) {
+        for name in ["disk.repositoryFileSystem", "temporary.inMemory", "snapshots.repository"] {
+            m.values.push(Detected { name, value: Err(UNREAD.into()), how: MEMORY });
+        }
+    }
+}
 /// The kinds of heavy run, each with its limits in the private folder (`host.runs.<kind>.*`).
 pub const RUNS: [&str; 4] = ["suite", "build", "mutation", "review"];
 
@@ -36,8 +64,6 @@ pub struct Machine {
     pub values: Vec<Detected>,
 }
 
-const MB: u64 = 1024 * 1024;
-
 impl Machine {
     /// A detected count, if it was detected.
     pub fn count(&self, name: &str) -> Option<u64> {
@@ -60,16 +86,14 @@ impl Machine {
 
 /// What can be read cheaply, which every limit needs: the memory and the cores.
 pub fn detect_core() -> Machine {
-    let meminfo = std::fs::read_to_string("/proc/meminfo").map_err(|e| format!("/proc/meminfo: {}", e.kind()));
-    let memory = |field| meminfo.clone().and_then(|t| kilobytes(&t, field).ok_or(format!("no {field} in it")));
-    let mb = |r: Result<u64, String>| r.map(|kb| json!(kb / 1024));
+    let [total, available] = system::memory().map(|r| r.map(|mb| json!(mb)));
     let cores = std::thread::available_parallelism().map(|n| json!(n.get())).map_err(|e| e.to_string());
     Machine {
         at: crate::record::now_utc(),
         values: vec![
-            Detected { name: "memory.totalMegabytes", value: mb(memory("MemTotal")), how: "/proc/meminfo" },
-            Detected { name: "memory.availableMegabytes", value: mb(memory("MemAvailable")), how: "/proc/meminfo" },
-            Detected { name: "cores", value: cores, how: "sched_getaffinity" },
+            Detected { name: "memory.totalMegabytes", value: total, how: system::MEMORY },
+            Detected { name: "memory.availableMegabytes", value: available, how: system::MEMORY },
+            Detected { name: "cores", value: cores, how: system::CORES },
         ],
     }
 }
@@ -95,137 +119,8 @@ pub fn detect(root: &Path, tmp: &Path, df: Option<&Path>, path: Option<&OsStr>) 
     };
     m.values.push(Detected { name: "disk.repositoryFreeMegabytes", value: free(root), how: "df -Pk" });
     m.values.push(Detected { name: "disk.temporaryFreeMegabytes", value: free(tmp), how: "df -Pk" });
-    let mounts = std::fs::read_to_string("/proc/self/mounts").map_err(|e| format!("/proc/self/mounts: {}", e.kind()));
-    let of = |p: &Path| -> Result<Mount, String> {
-        let at = p.canonicalize().map_err(|e| format!("{}: {}", p.display(), e.kind()))?;
-        mount_of(mounts.as_deref().map_err(Clone::clone)?, &at)
-            .ok_or_else(|| format!("no mount holds {}", at.display()))
-    };
-    let memory = of(tmp).map(|m| json!(matches!(m.fstype.as_str(), "tmpfs" | "ramfs")));
-    m.values.push(Detected { name: "temporary.inMemory", value: memory, how: "/proc/self/mounts" });
-    let snapper = crate::detect::search(path, "snapper");
-    let covered = subvolume(root).and_then(|sub| {
-        let snapper = snapper.as_deref().ok_or("snapper is not in PATH")?;
-        let out = Command::new(snapper)
-            .args(["--jsonout", "list-configs"])
-            .env_clear()
-            .env("LC_ALL", "C")
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .map_err(|e| format!("snapper: {}", e.kind()))?;
-        let text = String::from_utf8_lossy(&out.stdout);
-        let configs = out.status.success().then(|| configs(&text)).flatten();
-        let configs = configs.ok_or("snapper could not list its configurations")?;
-        let covering = configs.into_iter().find(|(_, s)| Path::new(s).canonicalize().is_ok_and(|s| s == sub));
-        Ok(covering.map_or(json!(false), |(name, _)| json!(name)))
-    });
-    m.values.push(Detected { name: "snapshots.repository", value: covered, how: "snapper --jsonout list-configs" });
-    let btrfs = of(root).and_then(|mount| {
-        if mount.fstype != "btrfs" {
-            return Err(format!("the repository's file system is {}, not btrfs", mount.fstype));
-        }
-        let device = Path::new(&mount.source).canonicalize().map_err(|e| format!("{}: {}", mount.source, e.kind()))?;
-        let name = device.file_name().and_then(OsStr::to_str).ok_or("its device has no name")?.to_owned();
-        let fs = std::fs::read_dir("/sys/fs/btrfs").map_err(|e| format!("/sys/fs/btrfs: {}", e.kind()))?;
-        let fs = fs.flatten().map(|e| e.path()).find(|p| p.join("devices").join(&name).exists());
-        space(&fs.ok_or("no file system of /sys/fs/btrfs holds its device")?)
-    });
-    let how = "/sys/fs/btrfs";
-    for (i, name) in
-        ["btrfs.unallocatedMegabytes", "btrfs.dataFreeMegabytes", "btrfs.metadataFreeMegabytes"].into_iter().enumerate()
-    {
-        m.values.push(Detected { name, value: btrfs.clone().map(|s| json!(s[i] / MB)), how });
-    }
+    system::read(&mut m, root, tmp, path);
     m
-}
-
-/// A `/proc/meminfo` field's kibibytes.
-pub fn kilobytes(meminfo: &str, field: &str) -> Option<u64> {
-    let line = meminfo.lines().find(|l| l.split(':').next() == Some(field))?;
-    let mut words = line.split(':').nth(1)?.split_whitespace();
-    let n = words.next()?.parse().ok()?;
-    matches!(words.next(), Some("kB") | None).then_some(n)
-}
-
-/// A mount, as `/proc/self/mounts` lists it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Mount {
-    pub source: String,
-    pub point: PathBuf,
-    pub fstype: String,
-}
-
-/// The mount that holds `path` (canonical): the last listed whose point is its longest prefix, as the kernel stacks
-/// them. The points' escapes (`\040` for a space) are undone.
-pub fn mount_of(mounts: &str, path: &Path) -> Option<Mount> {
-    let unescape = |s: &str| {
-        let mut out = Vec::new();
-        let b = s.as_bytes();
-        let mut i = 0;
-        while i < b.len() {
-            let octal = b.get(i + 1..i + 4).filter(|d| b[i] == b'\\' && d.iter().all(|c| (b'0'..=b'7').contains(c)));
-            match octal.and_then(|d| u8::from_str_radix(std::str::from_utf8(d).ok()?, 8).ok()) {
-                Some(c) => {
-                    out.push(c);
-                    i += 4;
-                }
-                None => {
-                    out.push(b[i]);
-                    i += 1;
-                }
-            }
-        }
-        PathBuf::from(<std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(out))
-    };
-    let mut best: Option<Mount> = None;
-    for line in mounts.lines() {
-        let f: Vec<&str> = line.split(' ').collect();
-        if f.len() < 3 {
-            continue;
-        }
-        let point = unescape(f[1]);
-        let longer = best.as_ref().is_none_or(|b| point.as_os_str().len() >= b.point.as_os_str().len());
-        if path.starts_with(&point) && longer {
-            best = Some(Mount { source: f[0].to_owned(), point, fstype: f[2].to_owned() });
-        }
-    }
-    best
-}
-
-/// The root of the subvolume, or file system, that holds `path`: its topmost ancestor on the same device.
-fn subvolume(path: &Path) -> Result<PathBuf, String> {
-    let at = path.canonicalize().map_err(|e| format!("{}: {}", path.display(), e.kind()))?;
-    let dev = std::fs::metadata(&at).map_err(|e| format!("{}: {}", at.display(), e.kind()))?.dev();
-    let same = |p: &Path| std::fs::metadata(p).is_ok_and(|m| m.dev() == dev);
-    Ok(at.ancestors().take_while(|p| same(p)).last().unwrap_or(&at).to_path_buf())
-}
-
-/// Each configuration `snapper --jsonout list-configs` prints, by name, with the subvolume it covers.
-pub fn configs(json: &str) -> Option<Vec<(String, String)>> {
-    let doc: Value = serde_json::from_str(json).ok()?;
-    let list = doc["configs"].as_array()?;
-    list.iter().map(|c| Some((c["config"].as_str()?.to_owned(), c["subvolume"].as_str()?.to_owned()))).collect()
-}
-
-/// A btrfs file system's bytes from its folder in `/sys/fs/btrfs`: unallocated (its devices' size less what its
-/// chunks take on them), free inside its data, and free inside its metadata.
-pub fn space(fs: &Path) -> Result<[u64; 3], String> {
-    let read = |p: PathBuf| -> Result<u64, String> {
-        let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {}", p.display(), e.kind()))?;
-        text.trim().parse().map_err(|_| format!("{}: not a count", p.display()))
-    };
-    let devices = std::fs::read_dir(fs.join("devices")).map_err(|e| format!("{}: {}", fs.display(), e.kind()))?;
-    let mut size = 0u64;
-    for d in devices.flatten() {
-        size += read(d.path().join("size"))? * 512;
-    }
-    let alloc = |kind: &str, field: &str| read(fs.join("allocation").join(kind).join(field));
-    let taken = ["data", "metadata", "system"]
-        .iter()
-        .try_fold(0u64, |sum, k| Ok::<_, String>(sum + alloc(k, "disk_total")?))?;
-    let free = |kind| Ok::<_, String>(alloc(kind, "total_bytes")?.saturating_sub(alloc(kind, "bytes_used")?));
-    Ok([size.saturating_sub(taken), free("data")?, free("metadata")?])
 }
 
 /// One limit of a heavy run: its value, where it comes from (`detected`, `declared`, `lowered` when a declared value
@@ -286,49 +181,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn meminfo_and_mounts_read_as_the_kernel_writes_them() {
-        let meminfo = "MemTotal:        7676544 kB\nMemFree:          300000 kB\nMemAvailable:    1042560 kB\n";
-        assert_eq!(kilobytes(meminfo, "MemTotal"), Some(7676544));
-        assert_eq!(kilobytes(meminfo, "MemAvailable"), Some(1042560));
-        assert_eq!(kilobytes(meminfo, "Mem"), None);
-        let mounts = "/dev/sda1 / btrfs rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n/dev/sda1 /home btrfs rw 0 0\n\
-                      /dev/sdb /home/a\\040b ext4 rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n";
-        let at = |p: &str| mount_of(mounts, Path::new(p)).map(|m| (m.point, m.fstype));
-        assert_eq!(at("/tmp/x"), Some(("/tmp".into(), "tmpfs".into())));
-        assert_eq!(at("/home/xel"), Some(("/home".into(), "btrfs".into())));
-        assert_eq!(at("/home/a b/c"), Some(("/home/a b".into(), "ext4".into())));
-        assert_eq!(at("/tmpx"), Some(("/".into(), "btrfs".into())));
-        assert_eq!(at("/usr"), Some(("/".into(), "btrfs".into())));
-    }
-
-    #[test]
-    fn snapper_configs_and_btrfs_space_read() {
-        let json = r#"{"configs": [{"config": "root", "subvolume": "/"}, {"config": "home", "subvolume": "/home"}]}"#;
-        assert_eq!(configs(json), Some(vec![("root".into(), "/".into()), ("home".into(), "/home".into())]));
-        assert_eq!(configs("{}"), None);
-        let fs = std::env::temp_dir().join(format!("fabrewk-btrfs-{}", std::process::id()));
-        let put = |p: &str, v: &str| {
-            let p = fs.join(p);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, v).unwrap();
-        };
-        put("devices/nvme0n1p6/size", "187516928\n");
-        for (k, total, disk, used) in [
-            ("data", "83642810368", "83642810368", "52387684352"),
-            ("metadata", "3489660928", "6979321856", "1247035392"),
-            ("system", "8388608", "16777216", "16384"),
-        ] {
-            put(&format!("allocation/{k}/total_bytes"), total);
-            put(&format!("allocation/{k}/disk_total"), disk);
-            put(&format!("allocation/{k}/bytes_used"), used);
-        }
-        // The figures `btrfs filesystem usage -b` gives for the same file system.
-        assert_eq!(space(&fs), Ok([5369757696, 83642810368 - 52387684352, 3489660928 - 1247035392]));
-        std::fs::remove_dir_all(&fs).unwrap();
-        assert!(space(&fs).is_err());
-    }
-
-    #[test]
     fn a_declared_limit_only_lowers_the_derived_one() {
         let m = Machine {
             at: "2026-12-01T00:00:00Z".into(),
@@ -345,6 +197,7 @@ mod tests {
         set("suite.jobs", 64);
         set("mutation.processMegabytes", 9000);
         set("mutation.testSeconds", 400);
+        set("review.jobs", 8);
         let all = limits(&m, &eff);
         let get = |run, name| all.iter().find(|l| l.run == run && l.name == name).map(|l| (l.value, l.source));
         assert_eq!(get("suite", "memoryMegabytes"), Some((Some(2000), "declared")));
@@ -355,6 +208,11 @@ mod tests {
         assert_eq!(get("mutation", "processMegabytes"), Some((Some(4000), "lowered")));
         assert_eq!(get("mutation", "testSeconds"), Some((Some(400), "declared")));
         assert_eq!(get("review", "minutes"), Some((None, "none")));
+        // A declared limit equal to the derived one is the declared one.
+        assert_eq!(get("review", "jobs"), Some((Some(8), "declared")));
+        assert_eq!((limit(&all, "suite", "jobs"), limit(&all, "build", "jobs")), (Some(8), Some(8)));
+        assert_eq!((limit(&all, "mutation", "testSeconds"), limit(&all, "review", "minutes")), (Some(400), None));
+        assert_eq!(limit(&all, "suite", "nothing"), None);
         let blind = Machine { at: m.at.clone(), values: vec![] };
         let all = limits(&blind, &eff);
         assert!(

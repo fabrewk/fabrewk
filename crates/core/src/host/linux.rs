@@ -1,0 +1,271 @@
+//! Linux's readers of the machine (formula 1h point 3): the memory from `/proc/meminfo`, the mounts from
+//! `/proc/self/mounts`, the snapshot configurations from `snapper`, and btrfs's space from `/sys/fs/btrfs`. Each
+//! parser takes the text as the kernel or the tool writes it, so that it is tested apart from the machine it runs on.
+
+use super::{Detected, Machine};
+use serde_json::{Value, json};
+use std::ffi::OsStr;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+const MB: u64 = 1024 * 1024;
+pub const MEMORY: &str = "/proc/meminfo";
+pub const CORES: &str = "sched_getaffinity";
+
+/// The total and the available memory, in megabytes.
+pub fn memory() -> [Result<u64, String>; 2] {
+    let meminfo = std::fs::read_to_string(MEMORY).map_err(|e| format!("{MEMORY}: {}", e.kind()));
+    let field =
+        |f: &str| meminfo.clone().and_then(|t| kilobytes(&t, f).map(|kb| kb / 1024).ok_or(format!("no {f} in it")));
+    [field("MemTotal"), field("MemAvailable")]
+}
+
+/// What Linux keeps of the repository's and the temporary folder's mounts: the repository's file system, whether the
+/// temporary folder is held in memory, the snapshot configuration that covers the repository (`snapper` looked for in
+/// `path`), and btrfs's space when the repository is on btrfs.
+pub fn read(m: &mut Machine, root: &Path, tmp: &Path, path: Option<&OsStr>) {
+    let mounts = std::fs::read_to_string("/proc/self/mounts").map_err(|e| format!("/proc/self/mounts: {}", e.kind()));
+    let of = |p: &Path| -> Result<Mount, String> {
+        let at = p.canonicalize().map_err(|e| format!("{}: {}", p.display(), e.kind()))?;
+        mount_of(mounts.as_deref().map_err(Clone::clone)?, &at)
+            .ok_or_else(|| format!("no mount holds {}", at.display()))
+    };
+    let repository = of(root);
+    let fstype = repository.clone().map(|m| json!(m.fstype));
+    m.values.push(Detected { name: "disk.repositoryFileSystem", value: fstype, how: "/proc/self/mounts" });
+    let memory = of(tmp).map(|m| json!(matches!(m.fstype.as_str(), "tmpfs" | "ramfs")));
+    m.values.push(Detected { name: "temporary.inMemory", value: memory, how: "/proc/self/mounts" });
+    let snapper = crate::detect::search(path, "snapper");
+    let covered = subvolume(root).and_then(|sub| {
+        let snapper = snapper.as_deref().ok_or("snapper is not in PATH")?;
+        let out = Command::new(snapper)
+            .args(["--jsonout", "list-configs"])
+            .env_clear()
+            .env("LC_ALL", "C")
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .map_err(|e| format!("snapper: {}", e.kind()))?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        let configs = out.status.success().then(|| configs(&text)).flatten();
+        let configs = configs.ok_or("snapper could not list its configurations")?;
+        Ok(covering(configs, &sub))
+    });
+    m.values.push(Detected { name: "snapshots.repository", value: covered, how: "snapper --jsonout list-configs" });
+    m.values.extend(figures(&repository, Path::new("/sys/fs/btrfs")));
+}
+
+/// The configuration, by name, whose subvolume is `sub`, or `false` when none covers it.
+pub fn covering(configs: Vec<(String, String)>, sub: &Path) -> Value {
+    let found = configs.into_iter().find(|(_, s)| Path::new(s).canonicalize().is_ok_and(|s| s == sub));
+    found.map_or(json!(false), |(name, _)| json!(name))
+}
+
+/// btrfs's figures for the repository's mount, read under `sys` (`/sys/fs/btrfs`): none at all when its file system is
+/// another one, or when the mount could not be read, since then they say nothing of it.
+pub fn figures(repository: &Result<Mount, String>, sys: &Path) -> Vec<Detected> {
+    let Some(mount) = repository.as_ref().ok().filter(|m| m.fstype == "btrfs") else { return vec![] };
+    let space = btrfs(mount, sys);
+    let names = ["btrfs.unallocatedMegabytes", "btrfs.dataFreeMegabytes", "btrfs.metadataFreeMegabytes"];
+    let at = |i: usize| space.clone().map(|s| json!(s[i]));
+    names.into_iter().enumerate().map(|(i, name)| Detected { name, value: at(i), how: "/sys/fs/btrfs" }).collect()
+}
+
+/// The space of the btrfs file system on `mount`, from its folder under `sys` (`/sys/fs/btrfs`): the one that lists
+/// the mount's device.
+pub fn btrfs(mount: &Mount, sys: &Path) -> Result<[u64; 3], String> {
+    let device = Path::new(&mount.source).canonicalize().map_err(|e| format!("{}: {}", mount.source, e.kind()))?;
+    let name = device.file_name().and_then(OsStr::to_str).ok_or("its device has no name")?.to_owned();
+    let fs = std::fs::read_dir(sys).map_err(|e| format!("{}: {}", sys.display(), e.kind()))?;
+    let fs = fs.flatten().map(|e| e.path()).find(|p| p.join("devices").join(&name).exists());
+    space(&fs.ok_or_else(|| format!("no file system of {} holds its device", sys.display()))?)
+}
+
+/// A `/proc/meminfo` field's kibibytes.
+pub fn kilobytes(meminfo: &str, field: &str) -> Option<u64> {
+    let line = meminfo.lines().find(|l| l.split(':').next() == Some(field))?;
+    let mut words = line.split(':').nth(1)?.split_whitespace();
+    let n = words.next()?.parse().ok()?;
+    matches!(words.next(), Some("kB") | None).then_some(n)
+}
+
+/// A mount, as `/proc/self/mounts` lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mount {
+    pub source: String,
+    pub point: PathBuf,
+    pub fstype: String,
+}
+
+/// The mount that holds `path` (canonical): the last listed whose point is its longest prefix, as the kernel stacks
+/// them. The points' escapes (`\040` for a space) are undone.
+pub fn mount_of(mounts: &str, path: &Path) -> Option<Mount> {
+    let unescape = |s: &str| {
+        let mut out = Vec::new();
+        let b = s.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            let octal = b.get(i + 1..i + 4).filter(|d| b[i] == b'\\' && d.iter().all(|c| (b'0'..=b'7').contains(c)));
+            match octal.and_then(|d| u8::from_str_radix(std::str::from_utf8(d).ok()?, 8).ok()) {
+                Some(c) => {
+                    out.push(c);
+                    i += 4;
+                }
+                None => {
+                    out.push(b[i]);
+                    i += 1;
+                }
+            }
+        }
+        PathBuf::from(<std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(out))
+    };
+    let mut best: Option<Mount> = None;
+    for line in mounts.lines() {
+        let f: Vec<&str> = line.split(' ').collect();
+        if f.len() < 3 {
+            continue;
+        }
+        let point = unescape(f[1]);
+        let longer = best.as_ref().is_none_or(|b| point.as_os_str().len() >= b.point.as_os_str().len());
+        if path.starts_with(&point) && longer {
+            best = Some(Mount { source: f[0].to_owned(), point, fstype: f[2].to_owned() });
+        }
+    }
+    best
+}
+
+/// The root of the subvolume, or file system, that holds `path`: its topmost ancestor on the same device.
+pub fn subvolume(path: &Path) -> Result<PathBuf, String> {
+    let at = path.canonicalize().map_err(|e| format!("{}: {}", path.display(), e.kind()))?;
+    let dev = std::fs::metadata(&at).map_err(|e| format!("{}: {}", at.display(), e.kind()))?.dev();
+    let same = |p: &Path| std::fs::metadata(p).is_ok_and(|m| m.dev() == dev);
+    Ok(at.ancestors().take_while(|p| same(p)).last().unwrap_or(&at).to_path_buf())
+}
+
+/// Each configuration `snapper --jsonout list-configs` prints, by name, with the subvolume it covers.
+pub fn configs(json: &str) -> Option<Vec<(String, String)>> {
+    let doc: Value = serde_json::from_str(json).ok()?;
+    let list = doc["configs"].as_array()?;
+    list.iter().map(|c| Some((c["config"].as_str()?.to_owned(), c["subvolume"].as_str()?.to_owned()))).collect()
+}
+
+/// A btrfs file system's megabytes from its folder in `/sys/fs/btrfs`: unallocated (its devices' size less what its
+/// chunks take on them), free inside its data, and free inside its metadata.
+pub fn space(fs: &Path) -> Result<[u64; 3], String> {
+    let read = |p: PathBuf| -> Result<u64, String> {
+        let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {}", p.display(), e.kind()))?;
+        text.trim().parse().map_err(|_| format!("{}: not a count", p.display()))
+    };
+    let devices = std::fs::read_dir(fs.join("devices")).map_err(|e| format!("{}: {}", fs.display(), e.kind()))?;
+    let mut size = 0u64;
+    for d in devices.flatten() {
+        size += read(d.path().join("size"))? * 512;
+    }
+    let alloc = |kind: &str, field: &str| read(fs.join("allocation").join(kind).join(field));
+    let taken = ["data", "metadata", "system"]
+        .iter()
+        .try_fold(0u64, |sum, k| Ok::<_, String>(sum + alloc(k, "disk_total")?))?;
+    let free = |kind| Ok::<_, String>(alloc(kind, "total_bytes")?.saturating_sub(alloc(kind, "bytes_used")?));
+    Ok([size.saturating_sub(taken), free("data")?, free("metadata")?].map(|b| b / MB))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn meminfo_and_mounts_read_as_the_kernel_writes_them() {
+        let meminfo = "MemTotal:        7676544 kB\nMemFree:          300000 kB\nMemAvailable:    1042560 kB\n";
+        assert_eq!(kilobytes(meminfo, "MemTotal"), Some(7676544));
+        assert_eq!(kilobytes(meminfo, "MemAvailable"), Some(1042560));
+        assert_eq!(kilobytes(meminfo, "Mem"), None);
+        let mounts = "/dev/sda1 / btrfs rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n/dev/sda1 /home btrfs rw 0 0\n\
+                      /dev/sdb /home/a\\040b ext4 rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n";
+        let at = |p: &str| mount_of(mounts, Path::new(p)).map(|m| (m.point, m.fstype));
+        assert_eq!(at("/tmp/x"), Some(("/tmp".into(), "tmpfs".into())));
+        assert_eq!(at("/home/xel"), Some(("/home".into(), "btrfs".into())));
+        assert_eq!(at("/home/a b/c"), Some(("/home/a b".into(), "ext4".into())));
+        assert_eq!(at("/tmpx"), Some(("/".into(), "btrfs".into())));
+        assert_eq!(at("/usr"), Some(("/".into(), "btrfs".into())));
+        // A line with fewer than three fields is skipped; one with three is read; digits are an escape only after `\`.
+        let mounts = "tmpfs /x tmpfs\nbroken /y\n/dev/sdc /data/v123x ext4 rw 0 0\n";
+        assert_eq!(mount_of(mounts, Path::new("/x/a")).map(|m| m.fstype), Some("tmpfs".into()));
+        assert_eq!(mount_of(mounts, Path::new("/y/a")), None);
+        assert_eq!(mount_of(mounts, Path::new("/data/v123x/a")).map(|m| m.point), Some("/data/v123x".into()));
+    }
+
+    #[test]
+    fn a_subvolume_is_the_topmost_ancestor_on_its_device_and_a_configuration_covers_it_by_its_path() {
+        let dir = std::env::temp_dir().join(format!("fabrewk-sub-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("a/b")).unwrap();
+        let dev = |p: &Path| std::fs::metadata(p).unwrap().dev();
+        let sub = subvolume(&dir.join("a/b")).unwrap();
+        assert!(dir.canonicalize().unwrap().starts_with(&sub), "{}", sub.display());
+        assert_eq!(dev(&sub), dev(&dir));
+        assert!(sub.parent().is_none_or(|p| dev(p) != dev(&sub)), "{}", sub.display());
+        assert!(subvolume(&dir.join("none")).is_err());
+        let a = dir.join("a").canonicalize().unwrap();
+        let configs = vec![("root".to_owned(), "/".to_owned()), ("a".to_owned(), a.display().to_string())];
+        assert_eq!(covering(configs.clone(), &a), json!("a"));
+        assert_eq!(covering(configs, &dir.join("a/b").canonicalize().unwrap()), json!(false));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn snapper_configs_and_btrfs_space_read() {
+        let json = r#"{"configs": [{"config": "root", "subvolume": "/"}, {"config": "home", "subvolume": "/home"}]}"#;
+        assert_eq!(configs(json), Some(vec![("root".into(), "/".into()), ("home".into(), "/home".into())]));
+        assert_eq!(configs("{}"), None);
+        let fs = std::env::temp_dir().join(format!("fabrewk-btrfs-{}", std::process::id()));
+        let put = |p: &str, v: &str| {
+            let p = fs.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, v).unwrap();
+        };
+        put("devices/nvme0n1p6/size", "187516928\n");
+        for (k, total, disk, used) in [
+            ("data", "83642810368", "83642810368", "52387684352"),
+            ("metadata", "3489660928", "6979321856", "1247035392"),
+            ("system", "8388608", "16777216", "16384"),
+        ] {
+            put(&format!("allocation/{k}/total_bytes"), total);
+            put(&format!("allocation/{k}/disk_total"), disk);
+            put(&format!("allocation/{k}/bytes_used"), used);
+        }
+        // The figures `btrfs filesystem usage -b` gives for the same file system, in megabytes.
+        assert_eq!(space(&fs), Ok([5121, 29807, 2138]));
+        // The file system whose folder lists the mount's device; none for another file system or device.
+        let device = fs.join("nvme0n1p6");
+        std::fs::write(&device, "").unwrap();
+        let sys = std::env::temp_dir().join(format!("fabrewk-sys-{}", std::process::id()));
+        std::fs::create_dir_all(&sys).unwrap();
+        std::os::unix::fs::symlink(&fs, sys.join("d981e36c")).unwrap();
+        let mount = |fstype: &str, source: &Path| Mount {
+            source: source.display().to_string(),
+            point: "/".into(),
+            fstype: fstype.into(),
+        };
+        assert_eq!(btrfs(&mount("btrfs", &device), &sys), Ok([5121, 29807, 2138]));
+        // btrfs's figures for a repository on btrfs; none for one on another file system, or whose mount is unknown.
+        let shown = |r: Result<Mount, String>| -> Vec<(&str, Result<Value, String>)> {
+            figures(&r, &sys).into_iter().map(|d| (d.name, d.value)).collect()
+        };
+        assert_eq!(
+            shown(Ok(mount("btrfs", &device))),
+            [
+                ("btrfs.unallocatedMegabytes", Ok(json!(5121))),
+                ("btrfs.dataFreeMegabytes", Ok(json!(29807))),
+                ("btrfs.metadataFreeMegabytes", Ok(json!(2138)))
+            ]
+        );
+        assert!(shown(Ok(mount("ext4", &device))).is_empty() && shown(Err("no mount".into())).is_empty());
+        let unread = shown(Ok(mount("btrfs", &fs.join("none"))));
+        assert!(unread.len() == 3 && unread.iter().all(|(_, v)| v.is_err()), "{unread:?}");
+        std::fs::write(fs.join("sda1"), "").unwrap();
+        assert!(btrfs(&mount("btrfs", &fs.join("sda1")), &sys).is_err_and(|e| e.contains("holds its device")));
+        std::fs::remove_dir_all(&sys).unwrap();
+        std::fs::remove_dir_all(&fs).unwrap();
+        assert!(space(&fs).is_err());
+    }
+}

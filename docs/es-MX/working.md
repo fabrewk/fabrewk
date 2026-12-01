@@ -73,9 +73,10 @@ rutina que libera disco como `[host.cleanup.<nombre>]`, con su `command` y quié
 `maestro`); y los límites de cada clase de corrida pesada como `[host.runs.<clase>]` (`suite`, `build`, `mutation` o
 `review`): `memoryMegabytes`, `jobs`, `parallel` (cuántas de su clase corren a la vez), `minutes`, `testSeconds`,
 `buildSeconds` y `processMegabytes`. Fabrewk detecta lo demás (la memoria, total y disponible; los núcleos; el espacio
-libre donde están el repositorio y la carpeta temporal; si la carpeta temporal está en memoria; si una configuración de
-snapshots cubre el subvolumen del repositorio; el espacio sin asignar de btrfs y el libre dentro de sus datos y sus
-metadatos) y de eso deriva los límites de cada corrida pesada: la mitad de la memoria, los núcleos, y tantas a la vez
+libre donde están el repositorio y la carpeta temporal; el sistema de archivos que tiene el repositorio; si la carpeta
+temporal está en memoria; si una configuración de snapshots cubre el subvolumen del repositorio; y, en btrfs, su
+espacio sin asignar y el libre dentro de sus datos y sus metadatos; en un sistema para el que Fabrewk aún no tiene
+lector, cada uno de estos que no puede leer queda vacío, diciéndolo) y de eso deriva los límites de cada corrida pesada: la mitad de la memoria, los núcleos, y tantas a la vez
 como caben en esa mitad; un límite declarado solo los baja. Nada de eso concede algo. Nadie escribe esa carpeta a mano:
 el integrador propone los datos del equipo, un maestro los confirma en el chat, y `fabrewk machine` los escribe con su
 confirmación firmada; `check` reporta un archivo que ningún maestro confirmó tal como está, y uno que aún tiene las

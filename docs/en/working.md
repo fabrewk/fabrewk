@@ -68,9 +68,10 @@ build runs with (no variable names a token, a secret, a password, a key or a cre
 (`by`: `agent`, or `maestro` alone); and each kind of heavy run's limits as `[host.runs.<kind>]` (`suite`, `build`,
 `mutation` or `review`): `memoryMegabytes`, `jobs`, `parallel` (how many of its kind run at once), `minutes`,
 `testSeconds`, `buildSeconds` and `processMegabytes`. Fabrewk detects the rest (the memory, total and available; the
-cores; the free space where the repository and the temporary folder live; whether the temporary folder is held in
-memory; whether a snapshot configuration covers the repository's subvolume; btrfs's unallocated space and the space free
-inside its data and metadata) and derives each heavy run's limits from it: half the memory, the cores, and as many at
+cores; the free space where the repository and the temporary folder live; the file system that holds the repository;
+whether the temporary folder is held in memory; whether a snapshot configuration covers the repository's subvolume;
+and, on btrfs, its unallocated space and the space free inside its data and metadata; on a system Fabrewk has no reader
+for yet, each of these it cannot read is none, saying so) and derives each heavy run's limits from it: half the memory, the cores, and as many at
 once as that half holds; a declared limit only lowers them. None of it grants anything. No one writes that folder by
 hand: the integrator proposes the machine's data, a maestro confirms it in the chat, and `fabrewk machine` writes it
 with their signed confirmation; `check` reports a file no maestro confirmed as it stands, and one that still holds the

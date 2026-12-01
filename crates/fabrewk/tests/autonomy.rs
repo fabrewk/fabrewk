@@ -371,6 +371,31 @@ fn formula_1b_5_the_persons_moves_that_remain_are_refused_inside_an_agent() {
     );
 }
 
+/// Formula 1h point 3: the maestro's confirmation of this machine's data, given on a terminal without its words, first
+/// shows what Fabrewk would write, then asks for them.
+#[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
+fn formula_1h_3_the_machines_data_is_shown_before_the_words_are_asked() {
+    let fx = fixture("f1h-machine", "published");
+    let file = fx.home.join("machine.proposed.toml");
+    fs::write(&file, "[host.runs.suite]\njobs = 2\n").unwrap();
+    let mut c = std::process::Command::new("python3");
+    isolate(&mut c, &fx.home, fx.path.as_deref());
+    c.current_dir(&fx.root).args(["-I", "-c", DRIVE, env!("CARGO_BIN_EXE_fabrewk"), "machine", file.to_str().unwrap()]);
+    let mut child = c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().unwrap();
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), b"Confirmo los datos.\n").unwrap();
+    let out = child.wait_with_output().unwrap();
+    let shown = String::from_utf8_lossy(&out.stdout).replace("\r\n", "\n");
+    assert_eq!(out.status.code(), Some(0), "{shown}");
+    let asked = fabrewk_core::cli::say("es", "words.ask", &[("kind", &format!("machine {}", file.display()))]);
+    let preview = shown.find("host.runs.suite.jobs = 2 (nuevo)");
+    assert!(preview.is_some_and(|at| shown.find(&asked).is_some_and(|ask| at < ask)), "{shown}");
+    assert_eq!(fs::read_to_string(fx.folder().join("machine.toml")).unwrap(), "[host.runs.suite]\njobs = 2\n");
+    let confirmation: Value =
+        serde_json::from_slice(&fs::read(fx.folder().join("machine.confirmation")).unwrap()).unwrap();
+    assert_eq!(confirmation["say"]["text"], "Confirmo los datos.");
+}
+
 /// Point 5: a person's move given without its words, on a terminal, asks for them; an authorization without
 /// `--seen` first shows what it binds, which the move then binds. With no terminal it stays `WORDS_MISSING`.
 #[test]
