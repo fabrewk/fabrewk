@@ -543,9 +543,22 @@ mod tests {
         );
     }
 
-    /// The concrete path of a declared key, `*` read as `ana`.
+    /// The concrete path of a declared key, `*` read as `ana`, or as `suite` for a kind of heavy run.
     fn concrete(key: &Key) -> String {
-        key.path.replace('*', "ana")
+        key.path.replace("host.runs.*", "host.runs.suite").replace('*', "ana")
+    }
+
+    #[test]
+    fn formula_1h_3_a_heavy_run_is_one_of_its_kinds_and_a_retired_key_counts_for_nothing() {
+        for run in crate::host::RUNS {
+            ok(Level::Machine, &format!("[host.runs.{run}]\njobs = 2\n"));
+        }
+        refused(Level::Machine, "[host.runs.ana]\njobs = 2\n", Code::SettingsInvalid, "host.runs.ana (line 1)");
+        let s = ok(Level::Machine, "[host]\nnotes = [\"x\"]\njobs = 2\n");
+        assert!(s.values.is_empty());
+        assert_eq!(s.retired.keys().collect::<Vec<_>>(), ["host.jobs", "host.notes"]);
+        // Only the machine's file reads them as retired: elsewhere they are unknown keys.
+        refused(Level::Project, "[host]\nnotes = [\"x\"]\n", Code::SettingsInvalid, "host.notes (line 2)");
     }
 
     #[test]

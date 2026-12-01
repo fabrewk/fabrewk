@@ -1143,6 +1143,59 @@ fn formula_1h_1_a_check_reads_its_folders_read_only() {
     }
 }
 
+/// Formula 1h point 1's criterion: this workspace's `cargo test` passes as a confined check that Fabrewk runs, its
+/// cell given no network, the Cargo registry read-only and the suite's jobs of this machine, and its host tests ignored
+/// and counted by their reason. The workspace is copied into a fixture whose builder adds a file; its check is the
+/// project's `rust`, as this repository's project file declares it.
+#[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
+fn formula_1h_1_this_workspace_passes_as_a_confined_check() {
+    let rust = "\n[checks.rust]\ncommand = [\"sh\", \"tools/cell-tests.sh\"]\ntools = [\"sh\", \"cargo\"]\nreads = [\".cargo/registry\"]\n";
+    let fx = Fx::builder_with("workspace", "published", &format!("{WRITES}{SUCCESS}"), rust);
+    // The workspace as Git holds it, without the domain and the tools' own files, which no build reads.
+    let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let listed = std::process::Command::new("git").arg("-C").arg(&workspace).args(["ls-files", "-z"]).output().unwrap();
+    let skipped = [".brewstillery/", ".claude/", ".agents/", "CLAUDE.md", "AGENTS.md"];
+    for path in String::from_utf8(listed.stdout).unwrap().split('\0').filter(|p| !p.is_empty()) {
+        if skipped.iter().any(|s| path.starts_with(s)) {
+            continue;
+        }
+        let to = fx.root.join(path);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::copy(workspace.join(path), &to).unwrap();
+    }
+    fx.commit("the workspace");
+    // Where this machine keeps the registry the lock file needs, and the jobs a suite may use on it.
+    let cargo = std::env::var_os("CARGO_HOME").map_or_else(fx_home_cargo, PathBuf::from);
+    let registry = cargo.join("registry").canonicalize().unwrap();
+    fs::create_dir_all(fx.folder()).unwrap();
+    fs::set_permissions(fx.folder(), fs::Permissions::from_mode(0o700)).unwrap();
+    let machine =
+        format!("[host]\nreads = [\".cargo/registry={}\"]\n\n[host.runs.suite]\njobs = 2\n", registry.display());
+    fs::write(fx.folder().join("machine.toml"), machine).unwrap();
+    let id = authorized(&fx, json!({"checks": ["rust"]}));
+    let new = verifies(&fx, &id);
+    let e = new.iter().find(|e| e["kind"] == "check-recorded").unwrap();
+    let dir = fx.domain.join(format!("local/evidence/check-{id}-{}", e["seq"]));
+    let out = fs::read_to_string(dir.join("stdout")).unwrap();
+    assert_eq!(e["payload"]["outcome"], "passed", "{e}\n{out}");
+    // Built with the suite's jobs, every test passed, and each host test counted by its reason.
+    assert!(out.starts_with("Build jobs: 2\n"), "{out}");
+    assert!(!out.contains("test result: FAILED") && out.contains("test result: ok."), "{out}");
+    let counted = out.split("Host tests ignored in the cell, by reason:\n").nth(1).unwrap_or_else(|| panic!("{out}"));
+    let reasons =
+        ["nested confinement", "the network", "the release toolchain", "this repository's domain", "a terminal"];
+    for reason in reasons {
+        let n = counted.lines().find_map(|l| l.trim().strip_suffix(reason)?.trim().parse::<u32>().ok());
+        assert!(n.is_some_and(|n| n > 0), "{reason}: {counted}");
+    }
+}
+
+/// The Cargo home of a person who sets none.
+fn fx_home_cargo() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cargo")
+}
+
 #[test]
 #[cfg_attr(fabrewk_cell, ignore = "host: nested confinement")]
 fn req_gate_6_a_check_that_does_not_pass_ends_the_round_without_a_reviewer() {

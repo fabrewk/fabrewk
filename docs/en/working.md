@@ -60,12 +60,22 @@ tool, a model and an effort for building and for reviewing), then adopts the fil
 `fabrewk config` also shows what this machine has: the tools found, the confinement and every control, each marked
 as effective or cooperative.
 
-A machine's own limits go in `machine.toml`, in its private folder, under `[host]`: the memory a heavy run may take
-(`memoryMegabytes`), its build `jobs`, the `scope` command that wraps it, the `environment` a build runs with, and
-`notes` for anything else an agent must know (no variable of `environment` names a token, a secret, a password, a key
-or a credential: `config` shows them); and each routine that frees disk as `[host.cleanup.<name>]`, its
-`command` and who runs it (`by`: `agent`, or `maestro` alone). They grant nothing. No agent reads that folder:
-`fabrewk config` shows them, source `declared`, and the project's skills name the keys, never the figures.
+A machine's own data goes in `machine.toml`, in its private folder, and only what Fabrewk cannot detect: under `[host]`,
+the `scope` command that wraps a heavy run (`{memoryMegabytes}` in it stands for that run's memory), the `environment` a
+build runs with (no variable names a token, a secret, a password, a key or a credential: `config` shows them), and
+`reads`, where a folder a check reads lies on this machine (`<folder>=<path>`, for a folder the project file's
+`checks.<name>.reads` names); each routine that frees disk as `[host.cleanup.<name>]`, its `command` and who runs it
+(`by`: `agent`, or `maestro` alone); and each kind of heavy run's limits as `[host.runs.<kind>]` (`suite`, `build`,
+`mutation` or `review`): `memoryMegabytes`, `jobs`, `parallel` (how many of its kind run at once), `minutes`,
+`testSeconds`, `buildSeconds` and `processMegabytes`. Fabrewk detects the rest (the memory, total and available; the
+cores; the free space where the repository and the temporary folder live; whether the temporary folder is held in
+memory; whether a snapshot configuration covers the repository's subvolume; btrfs's unallocated space and the space free
+inside its data and metadata) and derives each heavy run's limits from it: half the memory, the cores, and as many at
+once as that half holds; a declared limit only lowers them. None of it grants anything. No one writes that folder by
+hand: the integrator proposes the machine's data, a maestro confirms it in the chat, and `fabrewk machine` writes it
+with their signed confirmation; `check` reports a file no maestro confirmed as it stands, and one that still holds the
+retired `notes`. No agent reads that folder: `config`, `check` and `status` show what is detected, with how and when,
+and each heavy run's limits, and the project's skills name the keys, never the figures.
 
 ## The cycle of the alambique
 

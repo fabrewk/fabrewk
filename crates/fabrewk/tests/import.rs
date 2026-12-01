@@ -355,6 +355,7 @@ fn req_ins_9_a_repository_with_a_record_or_no_bootstrap_does_not_import() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn req_ins_4_onboard_reaches_the_import_by_its_yes_without_asking_the_tools() {
     use std::io::Write;
     let (fx, _) = importable("onboard", false);

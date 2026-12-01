@@ -51,6 +51,7 @@ fn digest(fx: &Fx, options: &[&str]) -> String {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn req_ins_4_onboard_applies_the_plan_after_the_yes_and_the_words_in_spanish_and_english() {
     let cases = [
         ("es-MX", "unpublished", "sí", "Lo aplico yo.", "Un proyecto de prueba"),
@@ -99,6 +100,7 @@ fn req_ins_4_onboard_applies_the_plan_after_the_yes_and_the_words_in_spanish_and
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn req_ins_4_onboard_reaches_the_digest_assess_gives_with_the_same_answers() {
     let fx = product("onboard-digest");
     let k = key(&fx);
@@ -111,6 +113,7 @@ fn req_ins_4_onboard_reaches_the_digest_assess_gives_with_the_same_answers() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn req_ins_4_no_yes_no_words_or_the_end_of_input_applies_nothing() {
     let fx = product("onboard-no");
     let k = key(&fx);
@@ -166,6 +169,7 @@ fn req_ins_4_no_yes_no_words_or_the_end_of_input_applies_nothing() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn req_ins_4_a_plan_that_cannot_be_applied_is_shown_and_no_yes_is_asked() {
     let fx = product("onboard-review");
     // Git does not sign with the key: its commands are shown at the key's question, and none is run.
@@ -191,6 +195,7 @@ fn req_ins_4_a_plan_that_cannot_be_applied_is_shown_and_no_yes_is_asked() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn req_ins_8_an_alambique_present_is_kept_and_its_questions_are_not_asked() {
     let fx = product("onboard-alambique");
     std::fs::create_dir_all(&fx.domain).unwrap();
@@ -207,6 +212,7 @@ fn req_ins_8_an_alambique_present_is_kept_and_its_questions_are_not_asked() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn onboard_s_refusals_are_assess_s_in_the_language_chosen_and_come_before_the_next_question() {
     let fx = product("onboard-refused");
     let k = key(&fx);
@@ -232,6 +238,7 @@ fn onboard_s_refusals_are_assess_s_in_the_language_chosen_and_come_before_the_ne
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn terminal_required_without_a_controlling_terminal_and_the_guide_inside_an_agent() {
     let fx = product("onboard-tty");
     let before = fx.snapshot();
@@ -263,6 +270,7 @@ fn terminal_required_without_a_controlling_terminal_and_the_guide_inside_an_agen
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn p10c_1_to_3_answers_are_kept_as_given_and_choices_are_taken_in_any_case() {
     let fx = product("onboard-given");
     let k = key(&fx);
@@ -300,6 +308,7 @@ fn p10c_1_to_3_answers_are_kept_as_given_and_choices_are_taken_in_any_case() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn p10c_5_to_8_a_line_s_characters_tools_trimmed_a_shell_s_tilde_and_no_json_before_onboard() {
     let fx = product("onboard-literal");
     let k = key(&fx);
@@ -365,6 +374,7 @@ print(json.dumps({"digests": digests, "after": tree(), "status": os.waitstatus_t
 "#;
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn p10c_11_nothing_is_written_while_the_yes_and_the_words_are_awaited() {
     let fx = product("onboard-staged");
     let k = key(&fx);
@@ -387,6 +397,7 @@ fn p10c_11_nothing_is_written_while_the_yes_and_the_words_are_awaited() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn p10c_9_10_input_ended_inside_an_answer_applies_nothing_and_help_takes_no_json_before_it() {
     let fx = product("onboard-partial");
     let k = key(&fx);
@@ -404,6 +415,7 @@ fn p10c_9_10_input_ended_inside_an_answer_applies_nothing_and_help_takes_no_json
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn p10c_12_a_home_that_is_not_utf_8_is_not_read_for_another() {
     use std::os::unix::ffi::OsStringExt;
     let fx = product("onboard-home");
@@ -432,6 +444,7 @@ fn p10c_12_a_home_that_is_not_utf_8_is_not_read_for_another() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn p10c_13_the_plan_shown_holds_every_character_the_alambique_will() {
     let fx = product("onboard-preview");
     let k = key(&fx);
@@ -442,6 +455,7 @@ fn p10c_13_the_plan_shown_holds_every_character_the_alambique_will() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn a_language_without_a_catalogue_or_no_tag_and_a_line_that_is_not_utf_8_ask_nothing_more() {
     let fx = product("onboard-language");
     let before = fx.snapshot();
@@ -479,6 +493,7 @@ fn git_words(shell: &str, command: &str) -> Vec<String> {
 /// as they are, in fish and in a POSIX shell, and give Git the path typed; at a path holding a tab, none is printed and
 /// it says why; and, while Git does not sign with the key, the plan is not offered to apply.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn formula_1f_1_the_interview_s_git_commands_paste_as_they_are() {
     let fx = product("onboard-git-commands");
     let before = fx.snapshot();

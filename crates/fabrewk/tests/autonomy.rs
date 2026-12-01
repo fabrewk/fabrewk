@@ -374,6 +374,7 @@ fn formula_1b_5_the_persons_moves_that_remain_are_refused_inside_an_agent() {
 /// Point 5: a person's move given without its words, on a terminal, asks for them; an authorization without
 /// `--seen` first shows what it binds, which the move then binds. With no terminal it stays `WORDS_MISSING`.
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn formula_1b_5_a_persons_move_asks_for_the_words_on_a_terminal() {
     let fx = fixture("f1b-asked", "published");
     fs::write(fx.domain.join("FORMULA.md"), formula(BOUNDS)).unwrap();

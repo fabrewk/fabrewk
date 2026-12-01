@@ -60,7 +60,7 @@ impl Machine {
 
 /// What can be read cheaply, which every limit needs: the memory and the cores.
 pub fn detect_core() -> Machine {
-    let meminfo = std::fs::read_to_string("/proc/meminfo").map_err(|e| format!("/proc/meminfo: {e}"));
+    let meminfo = std::fs::read_to_string("/proc/meminfo").map_err(|e| format!("/proc/meminfo: {}", e.kind()));
     let memory = |field| meminfo.clone().and_then(|t| kilobytes(&t, field).ok_or(format!("no {field} in it")));
     let mb = |r: Result<u64, String>| r.map(|kb| json!(kb / 1024));
     let cores = std::thread::available_parallelism().map(|n| json!(n.get())).map_err(|e| e.to_string());
@@ -89,15 +89,15 @@ pub fn detect(root: &Path, tmp: &Path, df: Option<&Path>, path: Option<&OsStr>) 
             .stdin(Stdio::null())
             .stderr(Stdio::null())
             .output()
-            .map_err(|e| format!("df: {e}"))?;
+            .map_err(|e| format!("df: {}", e.kind()))?;
         let kb = crate::candidate::available(&out.stdout).filter(|_| out.status.success());
         kb.map(|kb| json!(kb / 1024)).ok_or_else(|| "df could not say how much space is free".to_owned())
     };
     m.values.push(Detected { name: "disk.repositoryFreeMegabytes", value: free(root), how: "df -Pk" });
     m.values.push(Detected { name: "disk.temporaryFreeMegabytes", value: free(tmp), how: "df -Pk" });
-    let mounts = std::fs::read_to_string("/proc/self/mounts").map_err(|e| format!("/proc/self/mounts: {e}"));
+    let mounts = std::fs::read_to_string("/proc/self/mounts").map_err(|e| format!("/proc/self/mounts: {}", e.kind()));
     let of = |p: &Path| -> Result<Mount, String> {
-        let at = p.canonicalize().map_err(|e| format!("{}: {e}", p.display()))?;
+        let at = p.canonicalize().map_err(|e| format!("{}: {}", p.display(), e.kind()))?;
         mount_of(mounts.as_deref().map_err(Clone::clone)?, &at)
             .ok_or_else(|| format!("no mount holds {}", at.display()))
     };
@@ -113,7 +113,7 @@ pub fn detect(root: &Path, tmp: &Path, df: Option<&Path>, path: Option<&OsStr>) 
             .stdin(Stdio::null())
             .stderr(Stdio::null())
             .output()
-            .map_err(|e| format!("snapper: {e}"))?;
+            .map_err(|e| format!("snapper: {}", e.kind()))?;
         let text = String::from_utf8_lossy(&out.stdout);
         let configs = out.status.success().then(|| configs(&text)).flatten();
         let configs = configs.ok_or("snapper could not list its configurations")?;
@@ -125,9 +125,9 @@ pub fn detect(root: &Path, tmp: &Path, df: Option<&Path>, path: Option<&OsStr>) 
         if mount.fstype != "btrfs" {
             return Err(format!("the repository's file system is {}, not btrfs", mount.fstype));
         }
-        let device = Path::new(&mount.source).canonicalize().map_err(|e| format!("{}: {e}", mount.source))?;
+        let device = Path::new(&mount.source).canonicalize().map_err(|e| format!("{}: {}", mount.source, e.kind()))?;
         let name = device.file_name().and_then(OsStr::to_str).ok_or("its device has no name")?.to_owned();
-        let fs = std::fs::read_dir("/sys/fs/btrfs").map_err(|e| format!("/sys/fs/btrfs: {e}"))?;
+        let fs = std::fs::read_dir("/sys/fs/btrfs").map_err(|e| format!("/sys/fs/btrfs: {}", e.kind()))?;
         let fs = fs.flatten().map(|e| e.path()).find(|p| p.join("devices").join(&name).exists());
         space(&fs.ok_or("no file system of /sys/fs/btrfs holds its device")?)
     });
@@ -195,8 +195,8 @@ pub fn mount_of(mounts: &str, path: &Path) -> Option<Mount> {
 
 /// The root of the subvolume, or file system, that holds `path`: its topmost ancestor on the same device.
 fn subvolume(path: &Path) -> Result<PathBuf, String> {
-    let at = path.canonicalize().map_err(|e| format!("{}: {e}", path.display()))?;
-    let dev = std::fs::metadata(&at).map_err(|e| format!("{}: {e}", at.display()))?.dev();
+    let at = path.canonicalize().map_err(|e| format!("{}: {}", path.display(), e.kind()))?;
+    let dev = std::fs::metadata(&at).map_err(|e| format!("{}: {}", at.display(), e.kind()))?.dev();
     let same = |p: &Path| std::fs::metadata(p).is_ok_and(|m| m.dev() == dev);
     Ok(at.ancestors().take_while(|p| same(p)).last().unwrap_or(&at).to_path_buf())
 }
@@ -212,10 +212,10 @@ pub fn configs(json: &str) -> Option<Vec<(String, String)>> {
 /// chunks take on them), free inside its data, and free inside its metadata.
 pub fn space(fs: &Path) -> Result<[u64; 3], String> {
     let read = |p: PathBuf| -> Result<u64, String> {
-        let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {}", p.display(), e.kind()))?;
         text.trim().parse().map_err(|_| format!("{}: not a count", p.display()))
     };
-    let devices = std::fs::read_dir(fs.join("devices")).map_err(|e| format!("{}: {e}", fs.display()))?;
+    let devices = std::fs::read_dir(fs.join("devices")).map_err(|e| format!("{}: {}", fs.display(), e.kind()))?;
     let mut size = 0u64;
     for d in devices.flatten() {
         size += read(d.path().join("size"))? * 512;

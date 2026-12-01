@@ -64,13 +64,23 @@ el archivo:
 `fabrewk config` también muestra lo que tiene este equipo: las herramientas encontradas, el aislamiento y cada
 control, marcado como efectivo o cooperativo.
 
-Los límites propios de un equipo van en `machine.toml`, en su carpeta privada, bajo `[host]`: la memoria que puede
-tomar una corrida pesada (`memoryMegabytes`), sus `jobs` de compilación, el comando `scope` que la envuelve, el
-`environment` con que corre una compilación (ninguna variable nombra un token, un secreto, una contraseña, una llave o una
-credencial: `config` las muestra), y `notes` para lo demás que un agente debe saber; y cada rutina que libera
-disco como `[host.cleanup.<nombre>]`, con su `command` y quién la corre (`by`: `agent`, o solo `maestro`). No conceden
-nada. Ningún agente lee esa carpeta: `fabrewk config` los muestra, con origen `declared`, y las skills del proyecto
-nombran las claves, nunca las cifras.
+Los datos propios de un equipo van en `machine.toml`, en su carpeta privada, y solo lo que Fabrewk no puede detectar:
+bajo `[host]`, el comando `scope` que envuelve una corrida pesada (`{memoryMegabytes}` en él es la memoria de esa
+corrida), el `environment` con que corre una compilación (ninguna variable nombra un token, un secreto, una contraseña,
+una llave o una credencial: `config` las muestra), y `reads`, dónde está en este equipo una carpeta que lee una
+comprobación (`<carpeta>=<ruta>`, para una carpeta que nombra `checks.<nombre>.reads` en el archivo del proyecto); cada
+rutina que libera disco como `[host.cleanup.<nombre>]`, con su `command` y quién la corre (`by`: `agent`, o solo
+`maestro`); y los límites de cada clase de corrida pesada como `[host.runs.<clase>]` (`suite`, `build`, `mutation` o
+`review`): `memoryMegabytes`, `jobs`, `parallel` (cuántas de su clase corren a la vez), `minutes`, `testSeconds`,
+`buildSeconds` y `processMegabytes`. Fabrewk detecta lo demás (la memoria, total y disponible; los núcleos; el espacio
+libre donde están el repositorio y la carpeta temporal; si la carpeta temporal está en memoria; si una configuración de
+snapshots cubre el subvolumen del repositorio; el espacio sin asignar de btrfs y el libre dentro de sus datos y sus
+metadatos) y de eso deriva los límites de cada corrida pesada: la mitad de la memoria, los núcleos, y tantas a la vez
+como caben en esa mitad; un límite declarado solo los baja. Nada de eso concede algo. Nadie escribe esa carpeta a mano:
+el integrador propone los datos del equipo, un maestro los confirma en el chat, y `fabrewk machine` los escribe con su
+confirmación firmada; `check` reporta un archivo que ningún maestro confirmó tal como está, y uno que aún tiene las
+`notes` retiradas. Ningún agente lee esa carpeta: `config`, `check` y `status` muestran lo detectado, con cómo y cuándo,
+y los límites de cada corrida pesada, y las skills del proyecto nombran las claves, nunca las cifras.
 
 ## El ciclo del alambique
 

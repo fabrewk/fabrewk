@@ -61,6 +61,8 @@ fn formula_1h_3_each_value_is_detected_with_how_and_when_and_a_declared_limit_on
         // Each one detected, or none with why; with how and when, never made up.
         assert!(v["how"].as_str().is_some_and(|h| !h.is_empty()) && v["at"] == at, "{v}");
         assert!(v["value"].is_null() != v["why"].is_null(), "{v}");
+        // Why one is none is said in words, never as the system's raw error.
+        assert!(!v["why"].as_str().unwrap_or_default().contains("os error"), "{v}");
     }
     let value = |name: &str| values.iter().find(|v| v["name"] == name).unwrap()["value"].clone();
     // This machine's memory and cores are read where Linux keeps them.

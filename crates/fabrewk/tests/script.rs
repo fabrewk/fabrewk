@@ -443,6 +443,7 @@ fn markers() -> Vec<&'static str> {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn req_ins_6_onboard_is_offered_inside_a_repository_with_a_terminal_and_never_inside_an_agent() {
     let s = fixture("onboard");
     run_quiet(Command::new("git").args(["init", "-q"]).arg(&s.work));
@@ -609,6 +610,7 @@ fn req_ins_6_a_signal_or_a_closed_output_leaves_nothing_behind() {
 }
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn req_ins_6_onboard_runs_at_the_exact_top_of_a_repository_whose_name_ends_in_a_line_end() {
     let s = fixture("line-end");
     let (odd, sibling) = (s.work.join("project\n"), s.work.join("project"));
@@ -684,6 +686,7 @@ sys.exit(os.waitstatus_to_exitcode(status))
 "#;
 
 #[test]
+#[cfg_attr(fabrewk_cell, ignore = "host: a terminal")]
 fn req_ins_6_the_offer_is_answered_on_the_terminal_never_on_standard_input() {
     let s = fixture("apart");
     run_quiet(Command::new("git").args(["init", "-q"]).arg(&s.work));
