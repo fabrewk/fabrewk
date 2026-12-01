@@ -25,3 +25,8 @@ allowed = true
 
 [providers.openai]
 allowed = true
+
+[models.opus]
+provider = "anthropic"
+id = "claude-opus-5-5"
+efforts = ["high"]
