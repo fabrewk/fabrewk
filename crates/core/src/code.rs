@@ -45,6 +45,8 @@ pub enum Code {
     LimitUnobservable,
     LockHeld,
     MaintainerUnlisted,
+    MachineKeyRetired,
+    MachineUnconfirmed,
     NeedMissing,
     MarkInvalid,
     MergeInProgress,

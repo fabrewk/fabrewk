@@ -2,11 +2,11 @@
 _fabrewk() {
     eval '_fabrewk_command=${COMP_WORDS[1]}'
     if [ "$COMP_CWORD" -eq 1 ]; then
-        _fabrewk_words='status config check assess apply onboard adopt propose authorize accept reject run sweep import cut audit discard approve close --help --version'
+        _fabrewk_words='status config check assess apply onboard adopt propose authorize accept reject run sweep import cut audit machine discard approve close --help --version'
     else
         case $_fabrewk_command in
         status) _fabrewk_words='--json --compact --help' ;;
-        config) _fabrewk_words='--json --compact --help project.name languages.canonicalDocumentationLanguage languages.documentationLanguages languages.codeLanguage languages.evidenceLanguage languages.delegationLanguage languages.agentInteraction languages.interfaceLanguage maintainer.alias environment.shell host.memoryMegabytes host.jobs host.scope host.environment host.reads host.notes limits.rounds limits.dispatches limits.minutes limits.freeDiskMegabytes review.differentProvider gate.protectedPaths gate.protectedNames git.signOff' ;;
+        config) _fabrewk_words='--json --compact --help project.name languages.canonicalDocumentationLanguage languages.documentationLanguages languages.codeLanguage languages.evidenceLanguage languages.delegationLanguage languages.agentInteraction languages.interfaceLanguage maintainer.alias environment.shell host.scope host.environment host.reads limits.rounds limits.dispatches limits.minutes limits.freeDiskMegabytes review.differentProvider gate.protectedPaths gate.protectedNames git.signOff' ;;
         check) _fabrewk_words='--json --compact --help' ;;
         assess) _fabrewk_words='--mode --publication --alias --key --tool --lang --purpose --audience --excluded --json --compact --help' ;;
         apply) _fabrewk_words='--mode --publication --alias --key --tool --lang --purpose --audience --excluded --say --say-lang --json --help' ;;
@@ -21,6 +21,7 @@ _fabrewk() {
         import) _fabrewk_words='--json --help' ;;
         cut) _fabrewk_words='--report --json --help' ;;
         audit) _fabrewk_words='--verdict --say --say-lang --json --help' ;;
+        machine) _fabrewk_words='--say --say-lang --json --help' ;;
         discard) _fabrewk_words='--say --say-lang --json --help' ;;
         approve) _fabrewk_words='--say --say-lang --json --help' ;;
         close) _fabrewk_words='--say --say-lang --json --help' ;;

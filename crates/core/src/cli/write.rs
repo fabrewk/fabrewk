@@ -93,6 +93,32 @@ pub(super) fn no_extension(cx: &Cx) -> Result<(), Error> {
 /// An extension makes none (`AGENT_ENVIRONMENT`); an agent carries it with the person's words (formula 1d point 1): the
 /// actor names it as the carrier, and only the SSH agent signs, with the person's confirmation (point 2).
 pub(super) fn person(cx: &Cx, policy: &Policy, kind: &str) -> Result<(String, serde_json::Value, GitSigner), Error> {
+    let (alias, signer, carrier) = signer(cx, policy)?;
+    let mut actor = identity::actor(&policy.settings, &alias, &signer, kind)?;
+    if let Some(a) = carrier {
+        actor["carrier"] = json!({"tool": a.program.adapter.unwrap_or(a.program.executable), "provider": a.provider});
+    }
+    Ok((alias, actor, signer))
+}
+
+/// The maestro who confirms what is no move of the record, this machine's data (formula 1h point 3), as [`person`]
+/// finds them: `ROLE_FORBIDDEN` unless the key Git signs with is a maestro's.
+pub(super) fn maestro(cx: &Cx, policy: &Policy) -> Result<(String, serde_json::Value, GitSigner), Error> {
+    let (alias, signer, carrier) = signer(cx, policy)?;
+    let role = identity::maintainers(&policy.settings).into_iter().find(|m| m.alias == alias).map(|m| m.role);
+    if role.as_deref() != Some("maestro") {
+        let why = format!("a {} may not confirm this machine's data", role.unwrap_or_default());
+        return Err(refuse(Code::RoleForbidden, Some(&policy.settings.path), why));
+    }
+    let mut actor = json!({"kind": "person", "alias": alias, "role": "maestro"});
+    if let Some(a) = carrier {
+        actor["carrier"] = json!({"tool": a.program.adapter.unwrap_or(a.program.executable), "provider": a.provider});
+    }
+    Ok((alias, actor, signer))
+}
+
+/// The maintainer whose key Git signs with, their signer, and the agent that carries their move, if one does.
+fn signer(cx: &Cx, policy: &Policy) -> Result<(String, GitSigner, Option<&'static crate::adapter::Adapter>), Error> {
     no_extension(cx)?;
     let forbidden = |why: &str| refuse(Code::RoleForbidden, None, why.to_owned());
     // A Git that cannot say which key it signs with is its failure, never a key unset (D-083); read once (P9G-15).
@@ -105,12 +131,7 @@ pub(super) fn person(cx: &Cx, policy: &Policy, kind: &str) -> Result<(String, se
     })?;
     let carrier = cx.adapters.iter().find(|a| a.markers.iter().any(|m| std::env::var_os(m).is_some()));
     let tmp = cx.domain.join("local/tmp/signing-key.pub");
-    let signer = GitSigner { key, tmp, agent: carrier.is_some() };
-    let mut actor = identity::actor(&policy.settings, &alias, &signer, kind)?;
-    if let Some(a) = carrier {
-        actor["carrier"] = json!({"tool": a.program.adapter.unwrap_or(a.program.executable), "provider": a.provider});
-    }
-    Ok((alias, actor, signer))
+    Ok((alias, GitSigner { key, tmp, agent: carrier.is_some() }, carrier.copied()))
 }
 
 /// Who makes a move the approved formula delegates (formula 1b point 2): the person, signed, with their words; or the

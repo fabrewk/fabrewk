@@ -103,7 +103,7 @@ pub const COMMANDS: &[Command] = &[
         flags: READING,
         moves: &[],
         refusals: &[],
-        schemas: &["fabrewk.status/6", "fabrewk.subject/4"],
+        schemas: &["fabrewk.status/7", "fabrewk.subject/4"],
     },
     Command {
         name: "config",
@@ -119,7 +119,7 @@ pub const COMMANDS: &[Command] = &[
             PrivateFolderPermissions,
             KeyUnknown,
         ],
-        schemas: &["fabrewk.config/5", "fabrewk.value/1"],
+        schemas: &["fabrewk.config/6", "fabrewk.value/1"],
     },
     Command {
         name: "check",
@@ -128,7 +128,7 @@ pub const COMMANDS: &[Command] = &[
         flags: READING,
         moves: &[],
         refusals: &[],
-        schemas: &["fabrewk.check/3"],
+        schemas: &["fabrewk.check/4"],
     },
     Command {
         name: "assess",
@@ -422,6 +422,28 @@ pub const COMMANDS: &[Command] = &[
             SignatureUnconfirmed,
         ],
         schemas: &["fabrewk.audited/1"],
+    },
+    // This machine's data, which the maestro confirms and Fabrewk writes in the private folder (formula 1h point 3):
+    // no move of the record.
+    Command {
+        name: "machine",
+        arg: Some("file"),
+        required: true,
+        flags: &["say", "say-lang", "json", "help"],
+        moves: &[],
+        refusals: &[
+            AgentEnvironment,
+            PolicyAbsent,
+            SettingsInvalid,
+            PrivateFolderPermissions,
+            RoleForbidden,
+            WordsMissing,
+            WordsCopied,
+            SignatureUnconfirmed,
+            ToolFailed,
+            ToolMissing,
+        ],
+        schemas: &["fabrewk.machine/1"],
     },
     Command {
         name: "discard",

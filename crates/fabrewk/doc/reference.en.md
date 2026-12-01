@@ -13,21 +13,23 @@ Shows the record's health, the policy in force and the state of each stage and t
 
 Moves it may cause: none.
 
-Documents with --json: `fabrewk.status/6`, `fabrewk.subject/4`
+Documents with --json: `fabrewk.status/7`, `fabrewk.subject/4`
 
 Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
-- `fabrewk.status/6` `record`: record mode
-- `fabrewk.status/6` `problem`: code path detail run
-- `fabrewk.status/6` `policy`: digest pending
-- `fabrewk.status/6` `formula`: approved unapproved
-- `fabrewk.status/6` `cut`: id reported at audit/verdict
-- `fabrewk.status/6` `stage`: id state tasks/*/id
-- `fabrewk.status/6` `task`: id state
-- `fabrewk.status/6` `waiting`: who what id since
-- `fabrewk.status/6` `local`: evidence tmp
-- `fabrewk.status/6` `skills`: tool listed names/* shadows/*
-- `fabrewk.status/6` `next`: .
+- `fabrewk.status/7` `record`: record mode
+- `fabrewk.status/7` `problem`: code path detail run
+- `fabrewk.status/7` `policy`: digest pending
+- `fabrewk.status/7` `formula`: approved unapproved
+- `fabrewk.status/7` `cut`: id reported at audit/verdict
+- `fabrewk.status/7` `stage`: id state tasks/*/id
+- `fabrewk.status/7` `task`: id state
+- `fabrewk.status/7` `waiting`: who what id since
+- `fabrewk.status/7` `local`: evidence tmp
+- `fabrewk.status/7` `skills`: tool listed names/* shadows/*
+- `fabrewk.status/7` `detected`: name value how at why
+- `fabrewk.status/7` `limit`: run name value source detected declared
+- `fabrewk.status/7` `next`: .
 - `fabrewk.subject/4` `subject`: id subject state stage lang allowed/*
 - `fabrewk.subject/4` `goal`: goal
 - `fabrewk.subject/4` `event`: seq kind actor at
@@ -47,18 +49,20 @@ Shows every effective setting with its source, the changes not adopted, the keys
 
 Moves it may cause: none.
 
-Documents with --json: `fabrewk.config/5`, `fabrewk.value/1`
+Documents with --json: `fabrewk.config/6`, `fabrewk.value/1`
 
 Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
-- `fabrewk.config/5` `config`: policy person backend tools/*
-- `fabrewk.config/5` `value`: key source from value
-- `fabrewk.config/5` `pending`: key effect place
-- `fabrewk.config/5` `key`: alias kind touch
-- `fabrewk.config/5` `machine`: space name present how version path
-- `fabrewk.config/5` `extension`: name path digest
-- `fabrewk.config/5` `control`: subject at guard control
-- `fabrewk.config/5` `residual`: from risk
+- `fabrewk.config/6` `config`: policy person backend tools/*
+- `fabrewk.config/6` `value`: key source from value
+- `fabrewk.config/6` `pending`: key effect place
+- `fabrewk.config/6` `key`: alias kind touch
+- `fabrewk.config/6` `machine`: space name present how version path
+- `fabrewk.config/6` `extension`: name path digest
+- `fabrewk.config/6` `control`: subject at guard control
+- `fabrewk.config/6` `residual`: from risk
+- `fabrewk.config/6` `detected`: name value how at why
+- `fabrewk.config/6` `limit`: run name value source detected declared
 - `fabrewk.value/1` `value`: key source from value
 
 Refusals
@@ -80,13 +84,15 @@ Verifies the settings, the policy, the record, the domain, the credentials and t
 
 Moves it may cause: none.
 
-Documents with --json: `fabrewk.check/3`
+Documents with --json: `fabrewk.check/4`
 
 Compact form (--compact), each line's tag and fields; a field written as a dot is the entry itself, and a field through * a list:
 
-- `fabrewk.check/3` `check`: errors warnings
-- `fabrewk.check/3` `finding`: check severity code path detail run
-- `fabrewk.check/3` `skills`: tool listed names/* shadows/*
+- `fabrewk.check/4` `check`: errors warnings
+- `fabrewk.check/4` `finding`: check severity code path detail run
+- `fabrewk.check/4` `skills`: tool listed names/* shadows/*
+- `fabrewk.check/4` `detected`: name value how at why
+- `fabrewk.check/4` `limit`: run name value source detected declared
 
 | | Verifies | Codes | Control |
 | --- | --- | --- | --- |
@@ -105,6 +111,7 @@ Compact form (--compact), each line's tag and fields; a field written as a dot i
 | C13 | After the import, bootstrap/ contains exactly the imported files, byte for byte, with no links or empty directories. | `BOOTSTRAP_CHANGED` | effective |
 | C14 | What the global extensions need on this machine is there, by name: an environment variable set, or a program in PATH; no value is read out or shown. | `NEED_MISSING` | cooperative |
 | C15 | Each phase subagent stands inside its frame: no field the adapter does not know, no extension or mode beyond it, its tools, model and mode among those the frame allows. | `SUBAGENT_OUTSIDE` | effective |
+| C16 | The machine's file holds no retired key, and it is the one a maestro last confirmed, as Fabrewk wrote it. | `MACHINE_KEY_RETIRED`, `MACHINE_UNCONFIRMED` | cooperative |
 
 ## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json] [--compact]`
 
@@ -886,6 +893,35 @@ Refusals
 - `LOCK_HELD`: Another Fabrewk command holds the lock of this repository's record, or another task is running: one writer and one run at a time.
 - `RECORD_HEAD_MOVED`: Something wrote in the record without its lock while this command ran; this command wrote nothing.
 - `RECORD_COMMIT_RACE`: The branch moved while Fabrewk committed the record; its events are written but not committed.
+- `TOOL_FAILED`: An external tool failed; what it printed is kept as evidence, never shown here.
+- `TOOL_MISSING`: A tool this needs is not on this machine.
+
+## `fabrewk machine <file> --say <words> [--say-lang <tag>] [--json]`
+
+Shows what Fabrewk would write in this machine's private folder from the file given; with a maestro's words, writes it with their signed confirmation.
+
+- `<file>`: The machine's file the integrator proposes, outside the repository.
+- `--say <words>`: Your own words for this decision, kept verbatim and signed. Words copied from an example, such as “I agree.”, are refused. Left out on a terminal, they are asked. An agent gives them only to carry a person's move: the words that person said in the chat or the fermento, as given; the SSH agent then signs it, once the person confirms the use of their key.
+- `--say-lang <tag>`: The language tag of your words; by default, your languages.agentInteraction.
+- `--json`: Gives the output as one JSON document with a schema field.
+- `--help`: Shows this help.
+
+Your words: They say that you confirm this machine's data as shown. The private folder keeps them verbatim, signed with your key, beside the file; nothing goes to the project's record.
+
+Moves it may cause: none.
+
+Documents with --json: `fabrewk.machine/1`
+
+Refusals
+
+- `AGENT_ENVIRONMENT`: This runs inside an extension, which never carries a person's move, or inside an agent for an installation, which the person makes in their own terminal; their markers are in the environment. The check is cooperative: a process can clear its environment.
+- `POLICY_ABSENT`: No policy is adopted, so there is no effective configuration and no maintainer.
+- `SETTINGS_INVALID`: A settings file does not read or validate.
+- `PRIVATE_FOLDER_PERMISSIONS`: The private folder gives access to someone other than its owner, so Fabrewk does not read it.
+- `ROLE_FORBIDDEN`: The key signing this move, or the maintainer a proposal from the chat names, holds no role in the policy that may make it.
+- `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
+- `WORDS_COPIED`: The words given are the example that help prints, not your own.
+- `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
 - `TOOL_FAILED`: An external tool failed; what it printed is kept as evidence, never shown here.
 - `TOOL_MISSING`: A tool this needs is not on this machine.
 

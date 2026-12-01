@@ -15,7 +15,7 @@ pub type Line = (&'static str, &'static str, &'static [&'static str]);
 /// The layout of every document a reading command gives, and of the refusals and usage errors any command gives.
 pub const LAYOUTS: &[(&str, &[Line])] = &[
     (
-        "fabrewk.status/6",
+        "fabrewk.status/7",
         &[
             ("record", "", &["record", "mode"]),
             ("problem", "problems/*", &["code", "path", "detail", "run"]),
@@ -27,6 +27,8 @@ pub const LAYOUTS: &[(&str, &[Line])] = &[
             ("waiting", "waiting/*", &["who", "what", "id", "since"]),
             ("local", "local", &["evidence", "tmp"]),
             ("skills", "skills/*", &["tool", "listed", "names/*", "shadows/*"]),
+            ("detected", "host/values/*", &["name", "value", "how", "at", "why"]),
+            ("limit", "host/limits/*", &["run", "name", "value", "source", "detected", "declared"]),
             ("next", "next/*", &["."]),
         ],
     ),
@@ -43,7 +45,7 @@ pub const LAYOUTS: &[(&str, &[Line])] = &[
         ],
     ),
     (
-        "fabrewk.config/5",
+        "fabrewk.config/6",
         &[
             ("config", "", &["policy", "person", "backend", "tools/*"]),
             ("value", "values/*", &["key", "source", "from", "value"]),
@@ -53,6 +55,8 @@ pub const LAYOUTS: &[(&str, &[Line])] = &[
             ("extension", "extensions/*", &["name", "path", "digest"]),
             ("control", "controls/*", &["subject", "at", "guard", "control"]),
             ("residual", "residual/*", &["from", "risk"]),
+            ("detected", "host/values/*", &["name", "value", "how", "at", "why"]),
+            ("limit", "host/limits/*", &["run", "name", "value", "source", "detected", "declared"]),
         ],
     ),
     (
@@ -69,11 +73,13 @@ pub const LAYOUTS: &[(&str, &[Line])] = &[
     ),
     ("fabrewk.value/1", &[("value", "", &["key", "source", "from", "value"])]),
     (
-        "fabrewk.check/3",
+        "fabrewk.check/4",
         &[
             ("check", "", &["errors", "warnings"]),
             ("finding", "findings/*", &["check", "severity", "code", "path", "detail", "run"]),
             ("skills", "skills/*", &["tool", "listed", "names/*", "shadows/*"]),
+            ("detected", "host/values/*", &["name", "value", "how", "at", "why"]),
+            ("limit", "host/limits/*", &["run", "name", "value", "source", "detected", "declared"]),
         ],
     ),
     ("fabrewk.refused/1", &[("refused", "refusals/*", &["code", "path", "detail", "run"])]),

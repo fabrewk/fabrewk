@@ -57,14 +57,20 @@ pub const KEYS: &[Key] = &[
     k("tools.*.providers", Strs, P, Required, Widens, "Providers the tool may use"),
     k("tools.*.path", Path, M, Absent, Neutral, "Where the tool is, when detection cannot find it"),
     // This machine's limits, which a skill's method reads through `config` (formula 1g point 6): data, granting nothing.
-    k("host.memoryMegabytes", Int, M, Absent, Neutral, "Memory a heavy run may take"),
-    k("host.jobs", Int, M, Absent, Neutral, "Build jobs a heavy run may use"),
-    k("host.scope", Command, M, Absent, Neutral, "What every heavy run is wrapped in"),
+    // What detection cannot find of this machine (formula 1h point 3): each a key with its own form. A heavy run's
+    // limits are derived from what is detected (crate::host); one declared here can only lower them.
+    k("host.scope", Command, M, Absent, Neutral, "What every heavy run is wrapped in; {memoryMegabytes} is its memory"),
     k("host.environment", Strs, M, Absent, Neutral, "Variables a build runs with"),
     k("host.reads", Strs, M, Absent, Neutral, "Where a folder a check reads is, as <folder>=<path>"),
-    k("host.notes", Strs, M, Absent, Neutral, "What else an agent must know of this machine"),
     k("host.cleanup.*.command", Command, M, Required, Neutral, "A routine that frees disk on this machine"),
     k("host.cleanup.*.by", Enum(&["agent", "maestro"]), M, Required, Neutral, "Who runs it"),
+    k("host.runs.*.memoryMegabytes", Int, M, Absent, Narrows, "Memory a heavy run of this kind may take"),
+    k("host.runs.*.jobs", Int, M, Absent, Narrows, "Build jobs it may use"),
+    k("host.runs.*.parallel", Int, M, Absent, Narrows, "How many of its kind run at once"),
+    k("host.runs.*.minutes", Int, M, Absent, Narrows, "Its time limit"),
+    k("host.runs.*.testSeconds", Int, M, Absent, Narrows, "The time limit of each test it runs"),
+    k("host.runs.*.buildSeconds", Int, M, Absent, Narrows, "The time limit of each build it makes"),
+    k("host.runs.*.processMegabytes", Int, M, Absent, Narrows, "Memory each of its processes may map"),
     k("providers.*.allowed", Bool, P, Lit("false"), Widens, "Whether code may be sent to it"),
     k("models.*.provider", Str, P, Required, Widens, "The model's provider"),
     k("models.*.id", Str, P, Required, Widens, "The provider's name for the model"),
@@ -142,3 +148,7 @@ pub const KEYS: &[Key] = &[
     k("extensions.*.network", Bool, P, Lit("false"), Widens, "Whether the extension has network"),
     k("extensions.*.minutes", Int, P, Lit("30"), Widens, "The extension's time limit"),
 ];
+
+/// Keys of the machine's file that no longer hold (formula 1h point 3): read as nothing, and reported by `check` with
+/// what each becomes, until Fabrewk writes the file again.
+pub const RETIRED: &[&str] = &["host.notes", "host.memoryMegabytes", "host.jobs"];

@@ -21,6 +21,9 @@ pub struct Check {
     pub definition: Value,
     pub tools: Value,
     pub reads: Value,
+    /// The build jobs a suite may use on this machine (formula 1h point 3), given to the check as `FABREWK_JOBS`; a
+    /// machine's figure, never part of its identity.
+    pub jobs: Option<u64>,
 }
 
 fn texts(v: &Value) -> impl Iterator<Item = String> + '_ {
@@ -42,6 +45,7 @@ pub fn required(eff: &Effective, task: &Value, stage: &Value, domain: &Path) -> 
     }
     names.extend(stage["checks"].as_object().into_iter().flatten().map(|(k, _)| k.clone()));
     let path = CELL_ENV[0].1;
+    let jobs = crate::host::limit(&crate::host::limits(&crate::host::detect_core(), eff), "suite", "jobs");
     let one = |name: String| {
         let definition = stage["checks"].get(&name).cloned().or_else(|| crate::task::definition(eff, &name));
         let why = format!("checks.{name}: a required check that neither the policy nor the stage defines");
@@ -55,7 +59,7 @@ pub fn required(eff: &Effective, task: &Value, stage: &Value, domain: &Path) -> 
             tools.insert(t, json!({"path": at.to_string_lossy(), "version": version}));
         }
         let reads = reads(eff, &name, &definition, domain)?;
-        Ok(Check { name, definition, tools: tools.into(), reads })
+        Ok(Check { name, definition, tools: tools.into(), reads, jobs })
     };
     names.into_iter().map(one).collect()
 }
@@ -116,7 +120,8 @@ pub fn requirements(task: &Value) -> String {
 
 /// A check's cell (`confinement-design.md` 3.4): its fresh copy writable at `/work`, each folder it reads read-only at
 /// its place in the cell's home (formula 1h point 1), no network, no credential, no namespace of its own, and the
-/// cell's own variables; its command run without a shell.
+/// cell's own variables, with `FABREWK_JOBS`, the build jobs a suite may use on this machine (formula 1h point 3); its
+/// command run without a shell.
 pub fn cell(scratch: &Scratch, check: &Check) -> Cell {
     let mut mounts = vec![Mount { host: scratch.work.clone(), inside: "/work".into(), access: Access::ReadWrite }];
     for (rel, host) in check.reads.as_object().into_iter().flatten() {
@@ -129,7 +134,11 @@ pub fn cell(scratch: &Scratch, check: &Check) -> Cell {
         mounts,
         network: Network::None,
         nested: false,
-        env: CELL_ENV.iter().map(|(k, v)| (k.into(), v.into())).collect(),
+        env: CELL_ENV
+            .iter()
+            .map(|(k, v)| (k.into(), v.into()))
+            .chain(check.jobs.map(|j| ("FABREWK_JOBS".into(), j.to_string().into())))
+            .collect(),
         cwd: "/work".into(),
         argv: texts(&check.definition["command"]).map(Into::into).collect(),
     }

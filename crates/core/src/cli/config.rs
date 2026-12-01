@@ -1,13 +1,15 @@
 //! `fabrewk config [<key>]` (REQ-SET-7, REQ-ID-5, REQ-SEC-5; section 5; part 7d2): every effective value with its
 //! source, the project file's changes not adopted, each maintainer's key, what is present on this machine, every
 //! control with its label, the residual risks of the core and of the confinement backend (S-7, part 9a), and each
-//! extension the policy permits with its path and digest as found (D-094); with a key, that one value. It takes no lock and writes nothing (REQ-VIEW-4).
+//! extension the policy permits with its path and digest as found (D-094); what Fabrewk detects of the machine and
+//! each heavy run's limits (formula 1h point 3); with a key, that one value. It takes no lock and writes nothing
+//! (REQ-VIEW-4).
 
 use super::check::{CHECKS, control_of, label};
 use super::{Cx, Failed, Out};
 use crate::code::{Code, refuse};
 use crate::detect::{self, How};
-use crate::settings::{self, Effect, Source, Val};
+use crate::settings::{self, Effect, Effective, Source, Val};
 use crate::{confine, identity, machine, table};
 use serde_json::{Value, json};
 
@@ -44,7 +46,7 @@ fn source(s: &Source) -> (&'static str, Option<&str>) {
 }
 
 /// The catalogue's words for a key, found by its declared pattern.
-fn about(cx: &Cx, key: &str) -> String {
+pub(super) fn about(cx: &Cx, key: &str) -> String {
     let pattern = settings::declared(key).map_or(key, |k| k.path);
     cx.t(&format!("setting.{pattern}"), &[])
 }
@@ -60,6 +62,64 @@ fn entry(cx: &Cx, key: &str, v: &Val, s: &Source) -> (Value, String) {
 /// Why a tool cannot load an extension, in the catalogue's words.
 fn word_of(cx: &Cx, why: &str) -> String {
     cx.t(&format!("loads.{why}"), &[])
+}
+
+/// The effective values the machine's limits need, when the policy and the machine's file read: `None` otherwise.
+pub(super) fn machine_values(cx: &Cx) -> Option<Effective> {
+    let folder = cx.folder().ok()?;
+    let machine = machine::machine_file(&folder).ok()?;
+    settings::effective(cx.policy.as_ref()?, None, machine.as_ref(), &[], &[]).ok()
+}
+
+/// What Fabrewk detects of this machine, with how and when, and each heavy run's limits, derived from it and lowered
+/// by what the machine's file declares (formula 1h point 3): `config`, `check` and `status` show both alike.
+pub(super) fn host(cx: &Cx, eff: Option<&Effective>) -> (Value, String) {
+    let path = std::env::var_os("PATH");
+    let df = detect::search(path.as_deref(), "df");
+    let m = crate::host::detect(&cx.root, &std::env::temp_dir(), df.as_deref(), path.as_deref());
+    let none = Effective { values: Default::default(), widened: Vec::new() };
+    let limits = crate::host::limits(&m, eff.unwrap_or(&none));
+    let mut text = format!("\n{}\n", cx.t("host.heading", &[("at", &m.at)]));
+    for d in &m.values {
+        let name = cx.t(&format!("detected.{}", d.name), &[]);
+        text += &match &d.value {
+            Ok(v) => {
+                let shown = match v {
+                    Value::Bool(b) => cx.t(if *b { "host.yes" } else { "host.no" }, &[]),
+                    Value::Number(n) if d.name.ends_with("Megabytes") => {
+                        cx.t("host.megabytes", &[("n", &n.to_string())])
+                    }
+                    Value::String(s) => cx.t("host.config", &[("name", s)]),
+                    v => v.to_string(),
+                };
+                format!("  {}\n", cx.t("host.value", &[("name", &name), ("value", &shown), ("how", d.how)]))
+            }
+            Err(why) => format!("  {}\n", cx.t("host.absent", &[("name", &name), ("why", why), ("how", d.how)])),
+        };
+    }
+    text += &format!("{}\n", cx.t("host.limits", &[]));
+    for run in crate::host::RUNS {
+        let set: Vec<String> = limits
+            .iter()
+            .filter(|l| l.run == run && l.value.is_some())
+            .map(|l| {
+                let n = l.value.unwrap_or_default().to_string();
+                let declared = l.declared.map(|d| d.to_string()).unwrap_or_default();
+                let source = cx.t(&format!("limit-source.{}", l.source), &[("declared", &declared)]);
+                format!("{} ({source})", cx.t(&format!("host-limit.{}", l.name), &[("n", &n)]))
+            })
+            .collect();
+        let list = if set.is_empty() { cx.t("config.none", &[]) } else { set.join(", ") };
+        text += &format!(
+            "  {}\n",
+            cx.t("host.kind", &[("run", &cx.t(&format!("heavy-run.{run}"), &[])), ("limits", &list)])
+        );
+    }
+    let limits: Vec<Value> = limits
+        .iter()
+        .map(|l| json!({"run": l.run, "name": l.name, "value": l.value, "source": l.source, "detected": l.detected, "declared": l.declared}))
+        .collect();
+    (json!({"at": m.at, "values": m.doc(), "limits": limits}), text)
 }
 
 pub(super) fn run(cx: &Cx, key: Option<&str>) -> Result<Out, Failed> {
@@ -191,6 +251,8 @@ pub(super) fn run(cx: &Cx, key: Option<&str>) -> Result<Out, Failed> {
     text += &format!("\n{}", crate::fermento::skills_text(cx.lang, &skills));
     let machine = crate::globals::installed(cx.record.as_ref().ok(), cx.adapters, &cx.root);
     text += &format!("\n{}", crate::globals::machine_text(cx.lang, &machine));
+    let (host, words) = host(cx, Some(&eff));
+    text += &words;
     text += &format!("\n{}\n", cx.t("config.controls", &[]));
     let mut controls = Vec::new();
     let mode = cx.record.as_ref().ok().and_then(crate::domain::publication);
@@ -224,9 +286,9 @@ pub(super) fn run(cx: &Cx, key: Option<&str>) -> Result<Out, Failed> {
         text += &format!("  {}\n", cx.t("config.no-backend", &[]));
     }
     let doc = json!({
-        "schema": "fabrewk.config/5", "policy": policy.digest, "person": cx.person, "values": values,
+        "schema": "fabrewk.config/6", "policy": policy.digest, "person": cx.person, "values": values,
         "pending": changes, "keys": keys, "machine": present, "tools": tools, "extensions": extensions, "controls": controls,
-        "backend": backend.map(|b| b.0), "residual": residual, "loads": loads, "own": machine, "skills": skills,
+        "backend": backend.map(|b| b.0), "residual": residual, "loads": loads, "own": machine, "skills": skills, "host": host,
     });
     Ok(Out::new(doc, text))
 }

@@ -15,6 +15,7 @@ pub mod domain;
 pub mod fermento;
 pub mod gate;
 pub mod globals;
+pub mod host;
 pub mod identity;
 pub mod install;
 pub mod machine;

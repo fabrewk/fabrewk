@@ -14,6 +14,7 @@ fn check() -> Check {
         definition: json!({"command": ["sh", "-c", "true"], "network": false, "minutes": 30, "tools": ["python3"]}),
         tools: json!({"python3": {"path": "/usr/bin/python3.14", "version": "Python 3.14.0"}}),
         reads: json!({}),
+        jobs: None,
     }
 }
 

@@ -7,7 +7,7 @@ mod keys;
 mod lang;
 mod policy;
 
-pub use keys::KEYS;
+pub use keys::{KEYS, RETIRED};
 pub use lang::{fallbacks, is_tag};
 pub use policy::{
     Adoption, Change, Effect, Effective, Policy, Source, adopt, changes, effective, in_force, lookup, pending, require,
@@ -96,6 +96,8 @@ pub struct Settings {
     pub level: Level,
     pub values: BTreeMap<String, Entry>,
     pub tables: BTreeMap<String, usize>,
+    /// The machine's file's keys that no longer hold ([`RETIRED`]), with their values, which count for nothing.
+    pub retired: BTreeMap<String, Val>,
 }
 
 /// Names an alias may not take (REQ-DOM-3); the list lives in the code, never in a settings file.
@@ -172,7 +174,13 @@ pub fn parse(path: &Path, text: &str, level: Level) -> Result<Settings, Vec<Erro
     let mut cx = Cx {
         path,
         text,
-        out: Settings { path: path.to_path_buf(), level, values: BTreeMap::new(), tables: BTreeMap::new() },
+        out: Settings {
+            path: path.to_path_buf(),
+            level,
+            values: BTreeMap::new(),
+            tables: BTreeMap::new(),
+            retired: BTreeMap::new(),
+        },
         errors: Vec::new(),
         seen: Default::default(),
     };
@@ -271,11 +279,23 @@ impl Cx<'_> {
             let line = self.line(k.span().start);
             if let Some(key) = KEYS.iter().find(|d| matches(d.path, &segs)) {
                 self.leaf(key, &path, v.get_ref(), self.line(v.span().start));
+            } else if self.out.level == Level::Machine && RETIRED.contains(&path.as_str()) {
+                match convert(v.get_ref()) {
+                    Ok(value) => drop(self.out.retired.insert(path.clone(), value)),
+                    Err((code, why)) => self.err(code, &path, line, why),
+                }
             } else if let Some(named) = table_of(&segs) {
                 let name = segs[segs.len() - 1];
                 if let DeValue::Table(inner) = v.get_ref() {
                     if named && segs[0] == "maintainers" && !is_alias(name) {
                         self.err(Code::AliasInvalid, &path, line, "not a valid alias, or a reserved name");
+                    } else if named && segs.starts_with(&["host", "runs"]) && !crate::host::RUNS.contains(&name) {
+                        self.err(
+                            Code::SettingsInvalid,
+                            &path,
+                            line,
+                            "not a kind of heavy run (suite, build, mutation or review)",
+                        );
                     } else if named && !crate::record::is_name(name) {
                         self.err(Code::SettingsInvalid, &path, line, "not a valid name");
                     } else {

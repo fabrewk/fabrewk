@@ -13,21 +13,23 @@ Muestra la salud del registro, la política vigente y el estado de cada etapa y 
 
 Movimientos que puede causar: ninguno.
 
-Documentos con --json: `fabrewk.status/6`, `fabrewk.subject/4`
+Documentos con --json: `fabrewk.status/7`, `fabrewk.subject/4`
 
 Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
-- `fabrewk.status/6` `record`: record mode
-- `fabrewk.status/6` `problem`: code path detail run
-- `fabrewk.status/6` `policy`: digest pending
-- `fabrewk.status/6` `formula`: approved unapproved
-- `fabrewk.status/6` `cut`: id reported at audit/verdict
-- `fabrewk.status/6` `stage`: id state tasks/*/id
-- `fabrewk.status/6` `task`: id state
-- `fabrewk.status/6` `waiting`: who what id since
-- `fabrewk.status/6` `local`: evidence tmp
-- `fabrewk.status/6` `skills`: tool listed names/* shadows/*
-- `fabrewk.status/6` `next`: .
+- `fabrewk.status/7` `record`: record mode
+- `fabrewk.status/7` `problem`: code path detail run
+- `fabrewk.status/7` `policy`: digest pending
+- `fabrewk.status/7` `formula`: approved unapproved
+- `fabrewk.status/7` `cut`: id reported at audit/verdict
+- `fabrewk.status/7` `stage`: id state tasks/*/id
+- `fabrewk.status/7` `task`: id state
+- `fabrewk.status/7` `waiting`: who what id since
+- `fabrewk.status/7` `local`: evidence tmp
+- `fabrewk.status/7` `skills`: tool listed names/* shadows/*
+- `fabrewk.status/7` `detected`: name value how at why
+- `fabrewk.status/7` `limit`: run name value source detected declared
+- `fabrewk.status/7` `next`: .
 - `fabrewk.subject/4` `subject`: id subject state stage lang allowed/*
 - `fabrewk.subject/4` `goal`: goal
 - `fabrewk.subject/4` `event`: seq kind actor at
@@ -47,18 +49,20 @@ Muestra cada ajuste efectivo con su origen, los cambios no adoptados, las llaves
 
 Movimientos que puede causar: ninguno.
 
-Documentos con --json: `fabrewk.config/5`, `fabrewk.value/1`
+Documentos con --json: `fabrewk.config/6`, `fabrewk.value/1`
 
 Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
-- `fabrewk.config/5` `config`: policy person backend tools/*
-- `fabrewk.config/5` `value`: key source from value
-- `fabrewk.config/5` `pending`: key effect place
-- `fabrewk.config/5` `key`: alias kind touch
-- `fabrewk.config/5` `machine`: space name present how version path
-- `fabrewk.config/5` `extension`: name path digest
-- `fabrewk.config/5` `control`: subject at guard control
-- `fabrewk.config/5` `residual`: from risk
+- `fabrewk.config/6` `config`: policy person backend tools/*
+- `fabrewk.config/6` `value`: key source from value
+- `fabrewk.config/6` `pending`: key effect place
+- `fabrewk.config/6` `key`: alias kind touch
+- `fabrewk.config/6` `machine`: space name present how version path
+- `fabrewk.config/6` `extension`: name path digest
+- `fabrewk.config/6` `control`: subject at guard control
+- `fabrewk.config/6` `residual`: from risk
+- `fabrewk.config/6` `detected`: name value how at why
+- `fabrewk.config/6` `limit`: run name value source detected declared
 - `fabrewk.value/1` `value`: key source from value
 
 Rechazos
@@ -80,13 +84,15 @@ Verifica los ajustes, la política, el registro, el dominio, las credenciales y 
 
 Movimientos que puede causar: ninguno.
 
-Documentos con --json: `fabrewk.check/3`
+Documentos con --json: `fabrewk.check/4`
 
 Forma compacta (--compact), con la etiqueta y los campos de cada línea; un campo escrito como un punto es la entrada misma, y uno que pasa por * es una lista:
 
-- `fabrewk.check/3` `check`: errors warnings
-- `fabrewk.check/3` `finding`: check severity code path detail run
-- `fabrewk.check/3` `skills`: tool listed names/* shadows/*
+- `fabrewk.check/4` `check`: errors warnings
+- `fabrewk.check/4` `finding`: check severity code path detail run
+- `fabrewk.check/4` `skills`: tool listed names/* shadows/*
+- `fabrewk.check/4` `detected`: name value how at why
+- `fabrewk.check/4` `limit`: run name value source detected declared
 
 | | Verifica | Códigos | Control |
 | --- | --- | --- | --- |
@@ -105,6 +111,7 @@ Forma compacta (--compact), con la etiqueta y los campos de cada línea; un camp
 | C13 | Después de la importación, bootstrap/ contiene exactamente los archivos importados, byte por byte, sin enlaces ni directorios vacíos. | `BOOTSTRAP_CHANGED` | efectivo |
 | C14 | Lo que las extensiones globales necesitan en este equipo está, por su nombre: una variable de entorno definida, o un programa en PATH; ningún valor se lee ni se muestra. | `NEED_MISSING` | cooperativo |
 | C15 | Cada subagente de la fase queda dentro de su marco: ningún campo que el adaptador no conozca, ninguna extensión ni modo fuera de él, sus herramientas, modelo y modo entre los que el marco permite. | `SUBAGENT_OUTSIDE` | efectivo |
+| C16 | El archivo del equipo no tiene ninguna clave retirada, y es el que un maestro confirmó por última vez, como Fabrewk lo escribió. | `MACHINE_KEY_RETIRED`, `MACHINE_UNCONFIRMED` | cooperativo |
 
 ## `fabrewk assess [--mode <mode>] [--publication <mode>] [--alias <alias>] [--key <file>] [--tool <name>]… [--lang <tag>] [--purpose <text>] [--audience <text>] [--excluded <text>] [--json] [--compact]`
 
@@ -886,6 +893,35 @@ Rechazos
 - `LOCK_HELD`: Otro comando de Fabrewk tiene el candado del registro de este repositorio, u otra tarea está en ejecución: un escritor y una ejecución a la vez.
 - `RECORD_HEAD_MOVED`: Algo escribió en el registro sin su candado mientras corría este comando; este comando no escribió nada.
 - `RECORD_COMMIT_RACE`: La rama se movió mientras Fabrewk confirmaba el registro; sus eventos están escritos pero no confirmados.
+- `TOOL_FAILED`: Una herramienta externa falló; lo que imprimió se guarda como evidencia y nunca se muestra aquí.
+- `TOOL_MISSING`: Una herramienta que esto necesita no está en este equipo.
+
+## `fabrewk machine <file> --say <words> [--say-lang <tag>] [--json]`
+
+Muestra lo que Fabrewk escribiría en la carpeta privada de este equipo a partir del archivo dado; con las palabras de un maestro, lo escribe con su confirmación firmada.
+
+- `<file>`: El archivo del equipo que propone el integrador, fuera del repositorio.
+- `--say <words>`: Tus propias palabras para esta decisión, guardadas tal cual y firmadas. Se rechazan las copiadas de un ejemplo, como «Estoy de acuerdo.». Si faltan en una terminal, se piden. Un agente las da solo para llevar el movimiento de una persona: las que esa persona dijo en el chat o en el fermento, tal cual; el agente SSH lo firma entonces, una vez que la persona confirma el uso de su llave.
+- `--say-lang <tag>`: La etiqueta de idioma de tus palabras; por omisión, tu languages.agentInteraction.
+- `--json`: Da la salida como un solo documento JSON con un campo schema.
+- `--help`: Muestra esta ayuda.
+
+Tus palabras: Dicen que confirmas los datos de este equipo como se muestran. La carpeta privada las guarda tal cual, firmadas con tu llave, junto al archivo; nada va al registro del proyecto.
+
+Movimientos que puede causar: ninguno.
+
+Documentos con --json: `fabrewk.machine/1`
+
+Rechazos
+
+- `AGENT_ENVIRONMENT`: Esto corre dentro de una extensión, que nunca lleva el movimiento de una persona, o dentro de un agente para una instalación, que la persona hace en su propia terminal; sus marcadores están en el entorno. El control es cooperativo: un proceso puede limpiar su entorno.
+- `POLICY_ABSENT`: No hay una política adoptada, así que no hay configuración efectiva ni mantenedores.
+- `SETTINGS_INVALID`: Un archivo de ajustes no se lee o no valida.
+- `PRIVATE_FOLDER_PERMISSIONS`: La carpeta privada da acceso a alguien más que su dueño, así que Fabrewk no la lee.
+- `ROLE_FORBIDDEN`: La llave que firma este movimiento, o el mantenedor que nombra una propuesta desde el chat, no tiene en la política ningún rol que pueda hacerlo.
+- `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
+- `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
+- `SIGNATURE_UNCONFIRMED`: El movimiento que lleva un agente lo firma solo el agente SSH, y no dio ninguna firma: no se alcanza ningún agente SSH (SSH_AUTH_SOCK), no tiene la llave con que firma Git, o no se confirmó el uso de la llave.
 - `TOOL_FAILED`: Una herramienta externa falló; lo que imprimió se guarda como evidencia y nunca se muestra aquí.
 - `TOOL_MISSING`: Una herramienta que esto necesita no está en este equipo.
 

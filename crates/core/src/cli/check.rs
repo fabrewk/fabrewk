@@ -63,6 +63,9 @@ pub const CHECKS: &[Check] = &[
     Check { id: "C14", codes: &[NeedMissing], control: Cooperative },
     // A phase's subagents stand inside their frame (formula 1g point 8).
     Check { id: "C15", codes: &[SubagentOutside], control: Effective },
+    // The machine's file holds no retired key and is the one a maestro confirmed (formula 1h point 3); another
+    // process of the same user could write it.
+    Check { id: "C16", codes: &[MachineKeyRetired, MachineUnconfirmed], control: Cooperative },
 ];
 
 /// A control's name in the catalogue and in `--json`.
@@ -335,6 +338,29 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
             Err(e) => found.push(("C10", unknown(e))),
         }
     }
+    // C16: the machine's file, written by Fabrewk alone from what a maestro confirmed, with no retired key.
+    if let (Ok(f), Some(policy)) = (&folder, &cx.policy)
+        && let Ok(Some(machine)) = crate::machine::machine_file(f)
+    {
+        let file = f.join("machine.toml");
+        for (key, value) in &machine.retired {
+            let notes = match value {
+                settings::Val::List(l) => l.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join("; "),
+                settings::Val::Int(n) => n.to_string(),
+                other => format!("{other:?}"),
+            };
+            let why = format!("{key} no longer holds ({notes}); {}", retired_becomes(key));
+            found.push(("C16", refuse(MachineKeyRetired, Some(&file), why)));
+        }
+        let maestros: Vec<String> = identity::maintainers(&policy.settings)
+            .into_iter()
+            .filter(|m| m.role == "maestro")
+            .map(|m| m.key)
+            .collect();
+        if let Err(why) = crate::machine::confirmed(f, &maestros) {
+            found.push(("C16", refuse(MachineUnconfirmed, Some(&file), why)));
+        }
+    }
     // C11: the private folder.
     match folder {
         Ok(f) => match std::fs::symlink_metadata(&f) {
@@ -346,11 +372,32 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
     Ok(render(cx, found, mode))
 }
 
+/// What a retired key of the machine's file becomes (formula 1h point 3).
+fn retired_becomes(key: &str) -> &'static str {
+    match key {
+        "host.notes" => {
+            "each note becomes a key of its own (host.environment, host.scope, host.reads, host.cleanup.<name>, \
+             host.runs.<suite|build|mutation|review>.<memoryMegabytes|jobs|parallel|minutes|testSeconds|buildSeconds|\
+             processMegabytes>), a value Fabrewk detects (memory, cores, free space, a temporary folder in memory, \
+             snapshots, btrfs space), a tool the project's profiles require, or a line of the method of verify-part or \
+             codex-review; the integrator proposes which, and Fabrewk writes the file when a maestro confirms it"
+        }
+        _ => {
+            "it becomes host.runs.<suite|build|mutation|review> of the same name, which only lowers what is derived from \
+              the memory and cores detected; the integrator proposes it, and Fabrewk writes the file when a maestro \
+              confirms it"
+        }
+    }
+}
+
 fn render(cx: &Cx, found: Vec<(&str, Error)>, mode: Option<Publication>) -> Out {
     let mut entries = Vec::new();
     let mut text = String::new();
     for (id, e) in &found {
-        let warning = matches!(e.code(), Some(DomainUnknownEntry | PolicyPending | NeedMissing));
+        let warning = matches!(
+            e.code(),
+            Some(DomainUnknownEntry | PolicyPending | NeedMissing | MachineKeyRetired | MachineUnconfirmed)
+        );
         let check = CHECKS.iter().find(|c| c.id == *id).expect("a finding names a declared check");
         let control = control_of(check, mode);
         let mut v = cx.entry(e);
@@ -379,10 +426,13 @@ fn render(cx: &Cx, found: Vec<(&str, Error)>, mode: Option<Publication>) -> Out 
     // And every other kind of extension they load from it (formula 1g point 4).
     let machine = crate::globals::installed(cx.record.as_ref().ok(), cx.adapters, &cx.root);
     text += &crate::globals::machine_text(cx.lang, &machine);
+    // What Fabrewk detects of this machine, and each heavy run's limits (formula 1h point 3).
+    let (host, words) = super::config::host(cx, super::config::machine_values(cx).as_ref());
+    text += words.trim_start_matches('\n');
     text += &cx.t(if errors > 0 { "check.failed" } else { "check.passed" }, &[("errors", &e), ("warnings", &w)]);
     text.push('\n');
     let checks: Vec<Value> =
         CHECKS.iter().map(|c| json!({"check": c.id, "control": label(control_of(c, mode))})).collect();
-    let doc = json!({"schema": "fabrewk.check/3", "checks": checks, "findings": entries, "errors": errors, "warnings": warnings, "skills": skills, "own": machine});
+    let doc = json!({"schema": "fabrewk.check/4", "checks": checks, "findings": entries, "errors": errors, "warnings": warnings, "skills": skills, "own": machine, "host": host});
     Out { doc, text, error: false, exit: if errors > 0 { FOUND } else { super::DONE } }
 }

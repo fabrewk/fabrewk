@@ -122,6 +122,7 @@ fn req_cli_1_the_completions_run_in_their_shells() {
         "import",
         "cut",
         "audit",
+        "machine",
         "discard",
         "approve",
         "close",
@@ -380,6 +381,11 @@ fn rendered(lang: &str) -> Vec<(String, String)> {
         "output",
         "cached",
         "why",
+        "how",
+        "limits",
+        "declared",
+        "value",
+        "run",
     ]
     .iter()
     .map(|p| (*p, "x"))

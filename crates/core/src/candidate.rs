@@ -41,7 +41,7 @@ pub fn free_space(dir: &Path, megabytes: u64, df: Option<&Path>) -> Result<u64, 
 /// or not and of any length, or `-`) and a capacity digits with `%` or `-`, so that the real columns are always a
 /// reading and a name or a mount point that looks like them too makes the line one that cannot be read (P9B-3,
 /// P9B-10); so is a space available that is not a count of kibibytes.
-fn available(out: &[u8]) -> Option<u64> {
+pub(crate) fn available(out: &[u8]) -> Option<u64> {
     let mut lines = std::str::from_utf8(out).ok()?.lines().skip(1);
     let row: Vec<&str> = lines.next()?.split_whitespace().collect();
     if lines.next().is_some() {

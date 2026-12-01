@@ -25,8 +25,8 @@ fn text_of<'a>(e: &'a Event, field: &str) -> &'a str {
 
 fn overview(cx: &Cx) -> Result<Out, Failed> {
     let mut doc = json!({
-        "schema": "fabrewk.status/6", "record": "absent", "problems": [], "policy": null, "mode": null, "local": null,
-        "formula": null, "stages": [], "waiting": [], "next": [],
+        "schema": "fabrewk.status/7", "record": "absent", "problems": [], "policy": null, "mode": null, "local": null,
+        "formula": null, "stages": [], "waiting": [], "next": [], "host": null,
     });
     let mut text = String::new();
     let mut next: Vec<String> = vec![];
@@ -73,6 +73,12 @@ fn overview(cx: &Cx) -> Result<Out, Failed> {
     text += &fermento::skills_text(cx.lang, &doc["skills"]);
     doc["own"] = crate::globals::installed(cx.record.as_ref().ok(), cx.adapters, &cx.root);
     text += &crate::globals::machine_text(cx.lang, &doc["own"]);
+    // What Fabrewk detects of this machine, and each heavy run's limits (formula 1h point 3), where it is installed.
+    if cx.record.is_ok() {
+        let (host, words) = super::config::host(cx, super::config::machine_values(cx).as_ref());
+        doc["host"] = host;
+        text += words.trim_start_matches('\n');
+    }
     text += &cx.next(&next.iter().map(String::as_str).collect::<Vec<_>>());
     doc["next"] = json!(next);
     Ok(Out::new(doc, text))

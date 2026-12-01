@@ -15,6 +15,7 @@ mod config;
 mod decl;
 mod ext;
 mod formula;
+mod machine;
 mod propose;
 mod run;
 mod status;
@@ -354,6 +355,7 @@ pub fn main(args: Vec<OsString>, wired: Wired) -> i32 {
                         "cut" => formula::cut(&cx, arg.as_deref().unwrap_or_default(), &options),
                         "audit" => formula::audit(&cx, arg.as_deref().unwrap_or_default(), &options),
                         "close" => close::close(&cx, arg.as_deref().unwrap_or_default(), &options),
+                        "machine" => machine::run(&cx, arg.as_deref().unwrap_or_default(), &options),
                         _ => check::run(&cx),
                     },
                     Ok(Parsed::Version { .. }) => Ok(version()),
@@ -436,6 +438,7 @@ fn ask(cx: &Cx, command: &Command, arg: Option<&str>, options: &mut Options) {
         let shown = match command.name {
             "authorize" => table_bound(cx, record, &stream),
             "accept" => accept::acceptance(cx, record, &stream).ok().flatten().map(|b| (b.text, b.digest)),
+            "machine" => machine::preview(cx, id),
             _ => None,
         };
         // Taken as seen only once it was shown (F1B-10).

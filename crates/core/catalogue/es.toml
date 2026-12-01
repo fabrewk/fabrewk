@@ -280,6 +280,7 @@ failed = "La verificación encontró problemas; errores: {errors}, advertencias:
 C6 = "Cada fermento tiene su encabezado Maestro y después su encabezado Agente, cada uno una sola vez fuera de bloques de código; o, hasta su primer barrido, las líneas o el separador que Fabrewk escribía antes de ellos."
 C7 = "El alambique y la fórmula son los textos que un maestro aprobó por última vez, cada skill la versión que aprobó un maestro, y los archivos de las herramientas los que Fabrewk escribe con ellos."
 C12 = "Cada directorio de mantenedor está listado en la política, y su fermento, si tiene uno, es un archivo regular."
+C16 = "El archivo del equipo no tiene ninguna clave retirada, y es el que un maestro confirmó por última vez, como Fabrewk lo escribió."
 C15 = "Cada subagente de la fase queda dentro de su marco: ningún campo que el adaptador no conozca, ninguna extensión ni modo fuera de él, sus herramientas, modelo y modo entre los que el marco permite."
 C14 = "Lo que las extensiones globales necesitan en este equipo está, por su nombre: una variable de entorno definida, o un programa en PATH; ningún valor se lee ni se muestra."
 C13 = "Después de la importación, bootstrap/ contiene exactamente los archivos importados, byte por byte, sin enlaces ni directorios vacíos."
@@ -546,14 +547,18 @@ declared = "{path}, {version}; declarado en machine.toml; verificado por uso por
 "extensions.*.digest" = "El resumen de la extensión"
 "extensions.*.network" = "Si la extensión tiene red"
 "extensions.*.minutes" = "El límite de tiempo de la extensión"
-"host.memoryMegabytes" = "La memoria que una corrida pesada puede tomar en este equipo"
-"host.jobs" = "Los trabajos de compilación que una corrida pesada puede usar en este equipo"
-"host.scope" = "Lo que envuelve cada corrida pesada en este equipo"
+"host.scope" = "Lo que envuelve cada corrida pesada en este equipo; la palabra memoryMegabytes entre llaves en él es la memoria de la corrida"
 "host.environment" = "Las variables con que corre una compilación en este equipo"
 "host.reads" = "Dónde está en este equipo una carpeta que lee una comprobación, como <carpeta>=<ruta>, cuando no es la misma carpeta de la carpeta personal"
-"host.notes" = "Lo demás que un agente debe saber de este equipo"
 "host.cleanup.*.command" = "Una rutina que libera disco en este equipo"
 "host.cleanup.*.by" = "Quién corre la rutina: el agente, o solo el maestro"
+"host.runs.*.memoryMegabytes" = "La memoria que una corrida pesada de esta clase puede tomar en este equipo; solo baja la mitad de la memoria detectada"
+"host.runs.*.jobs" = "Los trabajos de compilación que puede usar; solo baja los núcleos detectados"
+"host.runs.*.parallel" = "Cuántas de su clase corren a la vez; solo baja las que caben en la mitad de la memoria detectada"
+"host.runs.*.minutes" = "Su límite de tiempo, en minutos"
+"host.runs.*.testSeconds" = "El límite de tiempo de cada prueba que corre, en segundos"
+"host.runs.*.buildSeconds" = "El límite de tiempo de cada compilación que hace, en segundos"
+"host.runs.*.processMegabytes" = "La memoria que cada uno de sus procesos puede mapear; solo baja la memoria de la corrida"
 "globals.*.kind" = "El tipo de la extensión global"
 "globals.*.source" = "De dónde viene la extensión global"
 "globals.*.version" = "La versión que aprobó un maestro"
@@ -903,6 +908,14 @@ next = "Vuelve a poner el archivo como lo escribió Fabrewk, desde Git, o quita 
 reason = "Una extensión global declara, por su nombre, una variable de entorno que este equipo no define o un programa que no tiene en PATH."
 next = "Define la variable en el almacén propio de la herramienta o en el entorno de este equipo, o instala el programa; nada de eso va en el proyecto. Fabrewk solo dice si está."
 
+[code.MACHINE_KEY_RETIRED]
+reason = "El machine.toml de la carpeta privada tiene una clave que ya no vale, como host.notes; no cuenta para nada."
+next = "El integrador propone en qué se convierte cada uno de sus valores, y Fabrewk vuelve a escribir el archivo cuando un maestro lo confirma en el chat; nadie edita la carpeta privada a mano."
+
+[code.MACHINE_UNCONFIRMED]
+reason = "Ningún maestro confirmó el machine.toml de la carpeta privada, cambió desde entonces, o su confirmación no la firma ningún maestro de la política vigente."
+next = "El integrador propone los datos del equipo, y Fabrewk los escribe cuando un maestro los confirma en el chat; nadie edita la carpeta privada a mano."
+
 [code.SUBAGENT_OUTSIDE]
 reason = "Un subagente de la carpeta de la herramienta nombra un campo que el adaptador no conoce, una extensión o un modo que el marco nunca permite, o herramientas, un modelo o un modo que el marco deja fuera, o no hay marco adoptado para su herramienta; o un subagente del corte anterior sigue ahí cuando se abre el siguiente."
 next = "Cambia o retira la definición para que quede dentro del marco, o propón a un maestro un marco más amplio; no se escribió nada."
@@ -958,6 +971,11 @@ arg = "El corte, por el identificador que da su título en FORMULA.md (como 1a).
 summary = "Un maestro acepta el corte que el integrador reportó terminado, lo rechaza o pide cambios, diciendo por qué; un corte se abre solo cuando el anterior está aceptado."
 arg = "El corte, por el identificador que da su título en FORMULA.md (como 1a)."
 words = "Dicen por qué aceptas el corte, lo rechazas o pides cambios y, si pides cambios, qué cambiar. El registro las guarda tal cual, firmadas con tu llave, con tu veredicto; el integrador trabaja a partir de ellas."
+
+[command.machine]
+summary = "Muestra lo que Fabrewk escribiría en la carpeta privada de este equipo a partir del archivo dado; con las palabras de un maestro, lo escribe con su confirmación firmada."
+arg = "El archivo del equipo que propone el integrador, fuera del repositorio."
+words = "Dicen que confirmas los datos de este equipo como se muestran. La carpeta privada las guarda tal cual, firmadas con tu llave, junto al archivo; nada va al registro del proyecto."
 
 [import]
 done = "Se importó la primera aprobación de la fórmula: el commit {commit}, firmado por el maestro {alias}; la fórmula aprobada es {digest}."
@@ -1381,3 +1399,57 @@ run = "fabrewk onboard"
 [guide.never]
 text = "5. Nunca aplicas el plan, nunca corres la entrevista por ella y nunca escribes ni sugieres sus palabras: la instalación es su movimiento, hecho en su propia terminal con su propia llave. Una vez aplicado, empieza por el registro:"
 run = "fabrewk status"
+
+[host]
+heading = "Lo que Fabrewk detecta de este equipo ({at}):"
+value = "{name}: {value} ({how})"
+absent = "{name}: no se detectó, {why} ({how})"
+megabytes = "{n} MB"
+yes = "sí"
+no = "no"
+config = "la configuración {name}"
+limits = "Límites de cada corrida pesada, derivados de lo detectado; lo que declara la carpeta privada solo los baja:"
+kind = "{run}: {limits}"
+
+[detected]
+"memory.totalMegabytes" = "memoria total"
+"memory.availableMegabytes" = "memoria disponible"
+cores = "núcleos"
+"disk.repositoryFreeMegabytes" = "espacio libre donde está el repositorio"
+"disk.temporaryFreeMegabytes" = "espacio libre donde está la carpeta temporal"
+"temporary.inMemory" = "la carpeta temporal está en memoria"
+"snapshots.repository" = "configuración de snapshots que cubre el subvolumen del repositorio"
+"btrfs.unallocatedMegabytes" = "espacio sin asignar de btrfs"
+"btrfs.dataFreeMegabytes" = "espacio libre dentro de los datos de btrfs"
+"btrfs.metadataFreeMegabytes" = "espacio libre dentro de los metadatos de btrfs"
+
+[host-limit]
+memoryMegabytes = "memoria {n} MB"
+jobs = "{n} trabajos"
+parallel = "{n} a la vez"
+minutes = "{n} minutos"
+testSeconds = "{n} s por prueba"
+buildSeconds = "{n} s por compilación"
+processMegabytes = "{n} MB por proceso"
+
+[limit-source]
+detected = "detectado"
+declared = "declarado"
+lowered = "declarado {declared}, bajado a lo detectado"
+none = "ninguno"
+
+[heavy-run]
+suite = "suite"
+build = "compilación"
+mutation = "mutación"
+review = "revisión"
+
+[machine]
+heading = "Lo que Fabrewk escribe en la carpeta privada de este equipo (digest {digest}):"
+same = "Nada cambia: el archivo es el que ya está."
+added = "{key} = {value} (nuevo)"
+changed = "{key}: {value}"
+removed = "{key} = {value} (se quita)"
+retired = "{key} = {value} (retirada, se descarta)"
+unwritten = "No se escribió nada: un maestro lo confirma con sus palabras."
+written = "Escrito en la carpeta privada, con la confirmación firmada por {alias}."

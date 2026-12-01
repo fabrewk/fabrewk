@@ -200,3 +200,42 @@ pub fn fingerprint(public: &str) -> Option<String> {
     }
     Some(out)
 }
+
+/// The machine's file as the maestro last confirmed it (formula 1h point 3): `machine.confirmation`, the canonical
+/// payload of their move (the file's digest, the one it replaced, the actor, their words, when, and the policy in
+/// force), and `machine.confirmation.sig`, its signature by the maestro's key. Fabrewk writes the three; no one else
+/// writes in the folder.
+pub const CONFIRMATION: &str = "machine.confirmation";
+
+/// Writes `text` as `machine.toml`, with the confirmation's `payload` and its `signature`, in the private folder,
+/// made for its owner only when absent, under its lock.
+pub fn write_confirmed(folder: &Path, text: &[u8], payload: &[u8], signature: &[u8]) -> Result<(), Error> {
+    fs::DirBuilder::new().mode(0o700).recursive(true).create(folder).map_err(io_at(folder))?;
+    check_permissions(folder)?;
+    let path = folder.join("lock");
+    let lock = fs::File::options().create(true).truncate(false).write(true).open(&path).map_err(io_at(&path))?;
+    lock.lock().map_err(io_at(&path))?;
+    let put = |name: &str, bytes: &[u8]| -> Result<(), Error> {
+        let path = folder.join(name);
+        crate::record::write_atomic(&path, bytes)?;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).map_err(io_at(&path))
+    };
+    // The confirmation first: a write stopped after it leaves a file the check reports as not confirmed.
+    put(&format!("{CONFIRMATION}.sig"), signature)?;
+    put(CONFIRMATION, payload)?;
+    put("machine.toml", text)
+}
+
+/// Whether the machine's file is the one a maestro of `keys` (their public keys) last confirmed: `Ok` when there is no
+/// file, else why not (never confirmed, changed since, or not signed by one of them). Writes nothing.
+pub fn confirmed(folder: &Path, keys: &[String]) -> Result<(), String> {
+    let Ok(text) = fs::read(folder.join("machine.toml")) else { return Ok(()) };
+    let payload = fs::read(folder.join(CONFIRMATION)).map_err(|_| "no maestro has confirmed it".to_owned())?;
+    let doc: serde_json::Value = serde_json::from_slice(&payload).map_err(|_| "its confirmation does not read")?;
+    if doc["digest"].as_str() != Some(crate::record::sha256_hex(&text).as_str()) {
+        return Err("it changed since a maestro confirmed it".into());
+    }
+    let sig = folder.join(format!("{CONFIRMATION}.sig"));
+    let by = keys.iter().filter_map(|k| key_blob(k)).any(|k| crate::record::check(&k, &payload, &sig).is_ok());
+    if by { Ok(()) } else { Err("its confirmation is signed by no maestro of the policy in force".into()) }
+}
