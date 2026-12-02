@@ -347,7 +347,6 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
             // A note's text is not shown: it may hold anything, a credential too (F1H-5).
             let notes = match value {
                 settings::Val::List(l) => format!("{} values, not shown", l.len()),
-                settings::Val::Int(n) => n.to_string(),
                 _ => "its value not shown".to_owned(),
             };
             let why = format!("{key} no longer holds ({notes}); {}", retired_becomes(key));

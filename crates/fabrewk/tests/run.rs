@@ -1148,19 +1148,26 @@ fn formula_1h_1_a_check_reads_its_folders_read_only() {
         let e = refused(&fx, &["run", &ids[0], "--say", SAY], "SETTINGS_INVALID", 1, "es");
         assert!(e["detail"].as_str().unwrap().contains("holds or lies in"), "{}: {e}", at.display());
     }
-    // Nor a Git directory that lives apart from the working tree (F1H-9).
-    let apart = root.join("git-apart");
+    // Nor a Git directory that lives apart from the working tree (F1H-9), a newline in its name too (F1H-18).
+    let apart = root.join("git\napart");
     fs::rename(fx.root.join(".git"), &apart).unwrap();
     fs::write(fx.root.join(".git"), format!("gitdir: {}\n", apart.display())).unwrap();
     fs::write(
         fx.folder().join("machine.toml"),
-        format!("[host]\nreads = [\".store={}\"]\n", apart.join("objects").display()),
+        format!("[host]\nreads = [\".store={}\"]\n", apart.join("objects").display().to_string().replace('\n', "\\n")),
     )
     .unwrap();
     let e = refused(&fx, &["run", &ids[0], "--say", SAY], "SETTINGS_INVALID", 1, "es");
     assert!(e["detail"].as_str().unwrap().contains("holds or lies in"), "{e}");
     fs::remove_file(fx.root.join(".git")).unwrap();
     fs::rename(&apart, fx.root.join(".git")).unwrap();
+    // Nor the product's Git directory when Git's discovery from the domain stops at the product (F1H-17).
+    let objects = fx.root.join(".git/objects");
+    fs::write(fx.folder().join("machine.toml"), format!("[host]\nreads = [\".store={}\"]\n", objects.display()))
+        .unwrap();
+    let ceiling = [("GIT_CEILING_DIRECTORIES", fx.root.to_str().unwrap())];
+    let e = refused_env(&fx, &["run", &ids[0], "--say", SAY], &ceiling, "SETTINGS_INVALID", 1, "es");
+    assert!(e["detail"].as_str().unwrap().contains("holds or lies in"), "{e}");
     fs::remove_file(fx.folder().join("machine.toml")).unwrap();
     // A folder that is no plain path of the home.
     for bad in ["\"../store\"", "\"/store\"", "\"\""] {
@@ -1225,13 +1232,13 @@ fn formula_1h_1_this_workspace_passes_as_a_confined_check() {
     // Each reason counts every host test the workspace marks with it, outside the suites that need a feature the cell's
     // build does not enable (F1H-13).
     let mut marked = std::collections::BTreeMap::<&str, usize>::new();
-    let mut paths = vec![workspace.join("crates"), workspace.join("tools")];
-    while let Some(p) = paths.pop() {
-        let name = p.file_name().unwrap().to_string_lossy().into_owned();
-        if p.is_dir() {
-            paths.extend(fs::read_dir(&p).unwrap().map(|e| e.unwrap().path()));
-        } else if name.ends_with(".rs") && !["crash.rs", "faults.rs"].contains(&name.as_str()) {
-            let text = fs::read_to_string(&p).unwrap();
+    // The files Git holds, as the fixture copies them, never one left untracked (F1H-20).
+    let tracked =
+        std::process::Command::new("git").arg("-C").arg(&workspace).args(["ls-files", "-z"]).output().unwrap();
+    for path in String::from_utf8(tracked.stdout).unwrap().split('\0').filter(|p| p.ends_with(".rs")) {
+        let name = std::path::Path::new(path).file_name().unwrap().to_string_lossy().into_owned();
+        if !["crash.rs", "faults.rs"].contains(&name.as_str()) {
+            let text = fs::read_to_string(workspace.join(path)).unwrap();
             for reason in reasons {
                 *marked.entry(reason).or_default() += text.matches(&format!("ignore = \"host: {reason}\"")).count();
             }

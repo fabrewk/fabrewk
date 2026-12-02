@@ -182,19 +182,18 @@ pub fn space(fs: &Path, size: Result<u64, String>) -> Result<[Result<u64, String
         text.trim().parse().map_err(|_| format!("{p}: not a count"))
     };
     let alloc = |kind: &str, field: &str| read(&format!("allocation/{kind}/{field}"));
-    // A profile that cannot be listed leaves the unallocated space none, and the free space as read (F1H-16).
-    let profiles = std::fs::read_dir(fs.join("allocation/data")).map(|d| d.flatten().map(|e| e.file_name()).collect());
-    let copies: Vec<u64> = profiles
-        .unwrap_or_else(|_| Vec::new())
-        .iter()
-        .filter_map(|f| COPIES.iter().find(|(p, _)| f == p).map(|c| c.1))
-        .collect();
+    // A profile that cannot be listed leaves the unallocated space none, saying so, and the free space as read
+    // (F1H-16, F1H-19).
+    let profiles = std::fs::read_dir(fs.join("allocation/data"))
+        .map(|d| d.flatten().map(|e| e.file_name()).collect::<Vec<_>>())
+        .map_err(|e| format!("allocation/data: {}", e.kind()));
+    let copies = profiles.map(|p| p.iter().filter_map(|f| COPIES.iter().find(|(c, _)| f == c).map(|c| c.1)).collect());
     let taken =
         ["data", "metadata", "system"].iter().try_fold(0u64, |sum, k| Ok::<_, String>(sum + alloc(k, "disk_total")?));
-    let unallocated = match copies[..] {
+    let unallocated = copies.and_then(|copies: Vec<u64>| match copies[..] {
         [n] => size.and_then(|s| Ok(s.saturating_mul(n).saturating_sub(taken?))),
         _ => Err("its data is kept in more than one profile, or in none".to_owned()),
-    };
+    });
     let free = |kind| Ok::<_, String>(alloc(kind, "total_bytes")?.saturating_sub(alloc(kind, "bytes_used")?) / MB);
     Ok([unallocated.map(|b| b / MB), free("data"), free("metadata")])
 }
@@ -297,7 +296,8 @@ mod tests {
         mode(0o311);
         let read = space(&fs, size.clone()).unwrap();
         mode(0o755);
-        assert!(read[0].is_err() && read[1] == Ok(29807) && read[2] == Ok(2138), "{read:?}");
+        assert!(read[0] == Err("allocation/data: permission denied".into()) && read[1] == Ok(29807), "{read:?}");
+        assert_eq!(read[2], Ok(2138));
         std::fs::remove_file(fs.join("allocation/metadata/bytes_used")).unwrap();
         let read = space(&fs, size.clone()).unwrap();
         assert_eq!(read[2], Err("allocation/metadata/bytes_used: entity not found".into()));

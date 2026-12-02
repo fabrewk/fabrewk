@@ -63,7 +63,6 @@ fn change(cx: &Cx, file: &str) -> Result<Change, Failed> {
     for (k, v) in old.iter().flat_map(|o| &o.retired) {
         let v = match v {
             Val::List(l) => format!("[{}]", vec!["…"; l.len()].join(", ")),
-            Val::Int(_) => shown(v),
             _ => "…".to_owned(),
         };
         lines.push(("retired", k.clone(), v));

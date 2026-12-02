@@ -269,6 +269,11 @@ fn a_retired_text_is_never_shown_and_no_unsafe_private_file_is_opened() {
     let text = fx.run(&["machine", proposed.to_str().unwrap()]).stdout;
     assert!(text.contains("host.notes = … (retirada") && !text.contains("ghp_"), "{text}");
     assert!(!fx.run(&["machine", proposed.to_str().unwrap(), "--json"]).stdout.contains("ghp_"));
+    // Nor a number: no retired value is shown, whatever its type.
+    machine_file(&fx, "[host]\nnotes = 987654\n");
+    assert!(!fx.run(&["check", "--json"]).stdout.contains("987654"));
+    let text = fx.run(&["machine", proposed.to_str().unwrap()]).stdout;
+    assert!(text.contains("host.notes = … (retirada") && !text.contains("987654"), "{text}");
     // A folder open to others: its permissions are reported, and the file is not read for its confirmation.
     fs::set_permissions(fx.folder(), fs::Permissions::from_mode(0o755)).unwrap();
     let found = codes(&fx);
