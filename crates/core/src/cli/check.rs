@@ -348,7 +348,7 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
             let notes = match value {
                 settings::Val::List(l) => format!("{} values, not shown", l.len()),
                 settings::Val::Int(n) => n.to_string(),
-                other => format!("{other:?}"),
+                _ => "its value not shown".to_owned(),
             };
             let why = format!("{key} no longer holds ({notes}); {}", retired_becomes(key));
             found.push(("C16", refuse(MachineKeyRetired, Some(&file), why)));

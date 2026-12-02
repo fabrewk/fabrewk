@@ -1148,6 +1148,19 @@ fn formula_1h_1_a_check_reads_its_folders_read_only() {
         let e = refused(&fx, &["run", &ids[0], "--say", SAY], "SETTINGS_INVALID", 1, "es");
         assert!(e["detail"].as_str().unwrap().contains("holds or lies in"), "{}: {e}", at.display());
     }
+    // Nor a Git directory that lives apart from the working tree (F1H-9).
+    let apart = root.join("git-apart");
+    fs::rename(fx.root.join(".git"), &apart).unwrap();
+    fs::write(fx.root.join(".git"), format!("gitdir: {}\n", apart.display())).unwrap();
+    fs::write(
+        fx.folder().join("machine.toml"),
+        format!("[host]\nreads = [\".store={}\"]\n", apart.join("objects").display()),
+    )
+    .unwrap();
+    let e = refused(&fx, &["run", &ids[0], "--say", SAY], "SETTINGS_INVALID", 1, "es");
+    assert!(e["detail"].as_str().unwrap().contains("holds or lies in"), "{e}");
+    fs::remove_file(fx.root.join(".git")).unwrap();
+    fs::rename(&apart, fx.root.join(".git")).unwrap();
     fs::remove_file(fx.folder().join("machine.toml")).unwrap();
     // A folder that is no plain path of the home.
     for bad in ["\"../store\"", "\"/store\"", "\"\""] {
@@ -1209,9 +1222,24 @@ fn formula_1h_1_this_workspace_passes_as_a_confined_check() {
     let counted = out.split("Host tests ignored in the cell, by reason:\n").nth(1).unwrap_or_else(|| panic!("{out}"));
     let reasons =
         ["nested confinement", "the network", "the release toolchain", "this repository's domain", "a terminal"];
+    // Each reason counts every host test the workspace marks with it, outside the suites that need a feature the cell's
+    // build does not enable (F1H-13).
+    let mut marked = std::collections::BTreeMap::<&str, usize>::new();
+    let mut paths = vec![workspace.join("crates"), workspace.join("tools")];
+    while let Some(p) = paths.pop() {
+        let name = p.file_name().unwrap().to_string_lossy().into_owned();
+        if p.is_dir() {
+            paths.extend(fs::read_dir(&p).unwrap().map(|e| e.unwrap().path()));
+        } else if name.ends_with(".rs") && !["crash.rs", "faults.rs"].contains(&name.as_str()) {
+            let text = fs::read_to_string(&p).unwrap();
+            for reason in reasons {
+                *marked.entry(reason).or_default() += text.matches(&format!("ignore = \"host: {reason}\"")).count();
+            }
+        }
+    }
     for reason in reasons {
-        let n = counted.lines().find_map(|l| l.trim().strip_suffix(reason)?.trim().parse::<u32>().ok());
-        assert!(n.is_some_and(|n| n > 0), "{reason}: {counted}");
+        let n = counted.lines().find_map(|l| l.trim().strip_suffix(reason)?.trim().parse::<usize>().ok());
+        assert_eq!(n, marked.get(reason).copied().filter(|m| *m > 0), "{reason}: {counted}");
     }
 }
 

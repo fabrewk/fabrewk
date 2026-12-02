@@ -446,7 +446,8 @@ fn ask(cx: &Cx, command: &Command, arg: Option<&str>, options: &mut Options) {
             options.seen = Some(digest);
         }
     }
-    if options.say.is_some() {
+    // A machine's file is confirmed only as it was shown: with nothing shown, no words are asked (F1H-4).
+    if options.say.is_some() || command.name == "machine" && options.seen.is_none() {
         return;
     }
     let subject = [command.name, arg.unwrap_or_default()].join(" ");

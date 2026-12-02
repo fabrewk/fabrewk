@@ -229,13 +229,21 @@ pub fn write_confirmed(folder: &Path, text: &[u8], payload: &[u8], signature: &[
 /// Whether the machine's file is the one a maestro of `keys` (their public keys) last confirmed: `Ok` when there is no
 /// file, else why not (never confirmed, changed since, or not signed by one of them). Writes nothing.
 pub fn confirmed(folder: &Path, keys: &[String]) -> Result<(), String> {
+    // Only a private folder's regular files are opened (REQ-SEC-4; F1H-14): a folder or a file that is not one is
+    // another check's to report.
+    let regular = |name: &str| fs::symlink_metadata(folder.join(name)).is_ok_and(|m| m.is_file());
+    if check_permissions(folder).is_err() || !regular("machine.toml") {
+        return Ok(());
+    }
     let Ok(text) = fs::read(folder.join("machine.toml")) else { return Ok(()) };
-    let payload = fs::read(folder.join(CONFIRMATION)).map_err(|_| "no maestro has confirmed it".to_owned())?;
+    let payload = regular(CONFIRMATION).then(|| fs::read(folder.join(CONFIRMATION)).ok()).flatten();
+    let payload = payload.ok_or_else(|| "no maestro has confirmed it".to_owned())?;
     let doc: serde_json::Value = serde_json::from_slice(&payload).map_err(|_| "its confirmation does not read")?;
     if doc["digest"].as_str() != Some(crate::record::sha256_hex(&text).as_str()) {
         return Err("it changed since a maestro confirmed it".into());
     }
     let sig = folder.join(format!("{CONFIRMATION}.sig"));
-    let by = keys.iter().filter_map(|k| key_blob(k)).any(|k| crate::record::check(&k, &payload, &sig).is_ok());
+    let by = regular(&format!("{CONFIRMATION}.sig"))
+        && keys.iter().filter_map(|k| key_blob(k)).any(|k| crate::record::check(&k, &payload, &sig).is_ok());
     if by { Ok(()) } else { Err("its confirmation is signed by no maestro of the policy in force".into()) }
 }

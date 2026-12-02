@@ -254,3 +254,41 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
     let ran = fx.run(&["machine", file, "--say", "Confirmo los datos de este equipo.", "--json"]);
     assert!(ran.status != 0 && ran.stdout.contains("ROLE_FORBIDDEN"), "{ran:?}");
 }
+
+/// F1H-5: a retired key's value is never shown, a single text included; F1H-14: what is not the private folder's
+/// regular file is never opened to tell whether a maestro confirmed it.
+#[test]
+fn a_retired_text_is_never_shown_and_no_unsafe_private_file_is_opened() {
+    let fx = Fx::new("machine-unsafe", "published");
+    machine_file(&fx, "[host]\nnotes = \"ghp_scalar0123456789abcdef\"\n");
+    let found = codes(&fx);
+    let notes = found.iter().find(|(c, d)| c == "MACHINE_KEY_RETIRED" && d.starts_with("host.notes")).unwrap();
+    assert!(notes.1.contains("its value not shown") && !notes.1.contains("ghp_"), "{notes:?}");
+    let proposed = fx.home.join("machine.proposed.toml");
+    fs::write(&proposed, "[host.runs.suite]\njobs = 1\n").unwrap();
+    let text = fx.run(&["machine", proposed.to_str().unwrap()]).stdout;
+    assert!(text.contains("host.notes = … (retirada") && !text.contains("ghp_"), "{text}");
+    assert!(!fx.run(&["machine", proposed.to_str().unwrap(), "--json"]).stdout.contains("ghp_"));
+    // A folder open to others: its permissions are reported, and the file is not read for its confirmation.
+    fs::set_permissions(fx.folder(), fs::Permissions::from_mode(0o755)).unwrap();
+    let found = codes(&fx);
+    assert!(found.iter().any(|(c, _)| c == "PRIVATE_FOLDER_PERMISSIONS"), "{found:?}");
+    assert!(!found.iter().any(|(c, _)| c == "MACHINE_UNCONFIRMED"), "{found:?}");
+    // A machine.toml that is a FIFO is reported as no regular file, at once, never waited on.
+    fs::set_permissions(fx.folder(), fs::Permissions::from_mode(0o700)).unwrap();
+    fs::remove_file(fx.folder().join("machine.toml")).unwrap();
+    let fifo = fx.folder().join("machine.toml");
+    assert!(std::process::Command::new("mkfifo").arg(&fifo).status().unwrap().success());
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (root, home, path) = (fx.root.clone(), fx.home.clone(), fx.path.clone());
+    std::thread::spawn(move || tx.send(run_in(&root, &home, &["check", "--json"], path.as_deref()).doc()).unwrap());
+    let doc = rx.recv_timeout(std::time::Duration::from_secs(60)).expect("check waited on a FIFO");
+    let found: Vec<(String, String)> = doc["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| (f["code"].as_str().unwrap().to_owned(), f["detail"].as_str().unwrap_or_default().to_owned()))
+        .collect();
+    assert!(found.iter().any(|(c, d)| c == "SETTINGS_INVALID" && d.contains("not a regular file")), "{found:?}");
+    assert!(!found.iter().any(|(c, _)| c == "MACHINE_UNCONFIRMED"), "{found:?}");
+}

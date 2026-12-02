@@ -399,12 +399,20 @@ fn formula_1h_3_the_machines_data_is_shown_before_the_words_are_asked() {
 import os, pty, sys
 pid, fd = pty.fork()
 if pid == 0:
-    os.execv(sys.argv[3], sys.argv[3:])
+    os.execv(sys.argv[4], sys.argv[4:])
 out = b""
-while b"(nuevo)" not in out:
-    out += os.read(fd, 65536)
-open(sys.argv[1], "w").write(sys.argv[2])
-os.write(fd, b"Confirmo los datos.\n\x04")
+marker = sys.argv[3].encode()
+while marker not in out:
+    try:
+        chunk = os.read(fd, 65536)
+    except OSError:
+        break
+    if not chunk:
+        break
+    out += chunk
+if marker in out:
+    open(sys.argv[1], "w").write(sys.argv[2])
+    os.write(fd, b"Confirmo los datos.\n\x04")
 while True:
     try:
         chunk = os.read(fd, 65536)
@@ -421,10 +429,21 @@ sys.exit(os.waitstatus_to_exitcode(status))
     let mut c = std::process::Command::new("python3");
     isolate(&mut c, &fx.home, fx.path.as_deref());
     let path = file.to_str().unwrap();
-    c.current_dir(&fx.root).args(["-I", "-c", CHANGE, path, "[host.runs.build]\njobs = 3\n"]);
-    let out = c.args([env!("CARGO_BIN_EXE_fabrewk"), "machine", path]).output().unwrap();
-    let shown = String::from_utf8_lossy(&out.stdout);
-    assert!(out.status.code() == Some(1) && shown.contains("MACHINE_CHANGED"), "{shown}");
+    let typed = |marker: &str| {
+        let mut c = std::process::Command::new("python3");
+        isolate(&mut c, &fx.home, fx.path.as_deref());
+        c.current_dir(&fx.root).args(["-I", "-c", CHANGE, path, "[host.runs.build]\njobs = 3\n", marker]);
+        let out = c.args([env!("CARGO_BIN_EXE_fabrewk"), "machine", path]).output().unwrap();
+        (out.status.code(), String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let (status, shown) = typed("(nuevo)");
+    assert!(status == Some(1) && shown.contains("MACHINE_CHANGED"), "{shown}");
+    assert_eq!(fs::read_to_string(fx.folder().join("machine.toml")).unwrap(), "[host.runs.suite]\njobs = 2\n");
+    // Nor are words asked when nothing could be shown: a file that appears while they would be typed is never signed
+    // (F1H-4).
+    fs::remove_file(&file).unwrap();
+    let (status, shown) = typed(asked.trim_end());
+    assert!(status != Some(0) && !shown.contains(asked.trim_end()), "{shown}");
     assert_eq!(fs::read_to_string(fx.folder().join("machine.toml")).unwrap(), "[host.runs.suite]\njobs = 2\n");
 }
 

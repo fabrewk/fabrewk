@@ -76,13 +76,15 @@ pub fn figures(repository: &Result<Mount, String>, sys: &Path, size: Result<u64,
     let space = btrfs(mount, sys, size);
     let names = ["btrfs.unallocatedMegabytes", "btrfs.dataFreeMegabytes", "btrfs.metadataFreeMegabytes"];
     let at = |i: usize| space.clone().and_then(|s| s[i].clone()).map(|v| json!(v));
-    names.into_iter().enumerate().map(|(i, name)| Detected { name, value: at(i), how: "/sys/fs/btrfs" }).collect()
+    // The unallocated space is read from the file system's size too (F1H-15).
+    let how = ["/sys/fs/btrfs and df -Pk", "/sys/fs/btrfs", "/sys/fs/btrfs"];
+    names.into_iter().enumerate().map(|(i, name)| Detected { name, value: at(i), how: how[i] }).collect()
 }
 
 /// The space of the btrfs file system on `mount`, from its folder under `sys` (`/sys/fs/btrfs`): the one that lists
 /// the mount's device.
 pub fn btrfs(mount: &Mount, sys: &Path, size: Result<u64, String>) -> Result<[Result<u64, String>; 3], String> {
-    let device = Path::new(&mount.source).canonicalize().map_err(|e| format!("{}: {}", mount.source, e.kind()))?;
+    let device = Path::new(&mount.source).canonicalize().map_err(|e| format!("its device: {}", e.kind()))?;
     let name = device.file_name().and_then(OsStr::to_str).ok_or("its device has no name")?.to_owned();
     let fs = std::fs::read_dir(sys).map_err(|e| format!("{}: {}", sys.display(), e.kind()))?;
     let fs = fs.flatten().map(|e| e.path()).find(|p| p.join("devices").join(&name).exists());
@@ -174,15 +176,19 @@ const COPIES: [(&str, u64); 9] = [
 /// `statfs` gives it, times the copies its data's profile keeps, less what its chunks take: never its devices' size,
 /// which a resized file system does not fill, F1H-2), free inside its data, and free inside its metadata.
 pub fn space(fs: &Path, size: Result<u64, String>) -> Result<[Result<u64, String>; 3], String> {
-    let read = |p: PathBuf| -> Result<u64, String> {
-        let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {}", p.display(), e.kind()))?;
-        text.trim().parse().map_err(|_| format!("{}: not a count", p.display()))
+    // Each counter named under its file system's folder, which names no more of the machine (F1H-3).
+    let read = |p: &str| -> Result<u64, String> {
+        let text = std::fs::read_to_string(fs.join(p)).map_err(|e| format!("{p}: {}", e.kind()))?;
+        text.trim().parse().map_err(|_| format!("{p}: not a count"))
     };
-    let alloc = |kind: &str, field: &str| read(fs.join("allocation").join(kind).join(field));
-    let profiles =
-        std::fs::read_dir(fs.join("allocation/data")).map_err(|e| format!("{}: {}", fs.display(), e.kind()))?;
-    let copies: Vec<u64> =
-        profiles.flatten().filter_map(|e| COPIES.iter().find(|(p, _)| e.file_name() == *p).map(|c| c.1)).collect();
+    let alloc = |kind: &str, field: &str| read(&format!("allocation/{kind}/{field}"));
+    // A profile that cannot be listed leaves the unallocated space none, and the free space as read (F1H-16).
+    let profiles = std::fs::read_dir(fs.join("allocation/data")).map(|d| d.flatten().map(|e| e.file_name()).collect());
+    let copies: Vec<u64> = profiles
+        .unwrap_or_else(|_| Vec::new())
+        .iter()
+        .filter_map(|f| COPIES.iter().find(|(p, _)| f == p).map(|c| c.1))
+        .collect();
     let taken =
         ["data", "metadata", "system"].iter().try_fold(0u64, |sum, k| Ok::<_, String>(sum + alloc(k, "disk_total")?));
     let unallocated = match copies[..] {
@@ -196,6 +202,7 @@ pub fn space(fs: &Path, size: Result<u64, String>) -> Result<[Result<u64, String
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn meminfo_and_mounts_read_as_the_kernel_writes_them() {
@@ -283,6 +290,18 @@ mod tests {
         std::fs::remove_dir(fs.join("allocation/data/raid1")).unwrap();
         assert_eq!(space(&fs, Err("df failed".into())).unwrap(), [Err("df failed".into()), Ok(29807), Ok(2138)]);
         std::fs::rename(fs.join("allocation/data/dup"), fs.join("allocation/data/single")).unwrap();
+        // A profile folder that cannot be listed leaves only the unallocated space none (F1H-16); a counter that cannot
+        // be read is named by its place in the file system's folder only (F1H-3).
+        let mode =
+            |m| std::fs::set_permissions(fs.join("allocation/data"), std::fs::Permissions::from_mode(m)).unwrap();
+        mode(0o311);
+        let read = space(&fs, size.clone()).unwrap();
+        mode(0o755);
+        assert!(read[0].is_err() && read[1] == Ok(29807) && read[2] == Ok(2138), "{read:?}");
+        std::fs::remove_file(fs.join("allocation/metadata/bytes_used")).unwrap();
+        let read = space(&fs, size.clone()).unwrap();
+        assert_eq!(read[2], Err("allocation/metadata/bytes_used: entity not found".into()));
+        put("allocation/metadata/bytes_used", "1247035392");
         // The file system whose folder lists the mount's device; none for another file system or device.
         let device = fs.join("nvme0n1p6");
         std::fs::write(&device, "").unwrap();
@@ -307,6 +326,9 @@ mod tests {
                 ("btrfs.metadataFreeMegabytes", Ok(json!(2138)))
             ]
         );
+        // The unallocated space names both its sources (F1H-15).
+        let how: Vec<&str> = figures(&Ok(mount("btrfs", &device)), &sys, size.clone()).iter().map(|d| d.how).collect();
+        assert_eq!(how, ["/sys/fs/btrfs and df -Pk", "/sys/fs/btrfs", "/sys/fs/btrfs"]);
         assert!(shown(Ok(mount("ext4", &device))).is_empty() && shown(Err("no mount".into())).is_empty());
         let unread = shown(Ok(mount("btrfs", &fs.join("none"))));
         assert!(unread.len() == 3 && unread.iter().all(|(_, v)| v.is_err()), "{unread:?}");
@@ -314,6 +336,6 @@ mod tests {
         assert!(btrfs(&mount("btrfs", &fs.join("sda1")), &sys, size).is_err_and(|e| e.contains("holds its device")));
         std::fs::remove_dir_all(&sys).unwrap();
         std::fs::remove_dir_all(&fs).unwrap();
-        assert!(space(&fs, Ok(1)).is_err());
+        assert!(space(&fs, Ok(1)).unwrap().iter().all(Result::is_err));
     }
 }

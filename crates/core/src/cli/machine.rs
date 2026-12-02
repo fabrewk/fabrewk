@@ -61,7 +61,11 @@ fn change(cx: &Cx, file: &str) -> Result<Change, Failed> {
     }
     // A retired list's values are not shown: a note may hold anything, a credential too (F1H-5).
     for (k, v) in old.iter().flat_map(|o| &o.retired) {
-        let v = if let Val::List(l) = v { format!("[{}]", vec!["…"; l.len()].join(", ")) } else { shown(v) };
+        let v = match v {
+            Val::List(l) => format!("[{}]", vec!["…"; l.len()].join(", ")),
+            Val::Int(_) => shown(v),
+            _ => "…".to_owned(),
+        };
         lines.push(("retired", k.clone(), v));
     }
     let text = text.into_bytes();

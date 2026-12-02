@@ -76,9 +76,19 @@ fn reads(eff: &Effective, name: &str, definition: &Value, domain: &Path) -> Resu
     };
     let home = std::env::var_os("HOME").map(PathBuf::from).and_then(|h| h.canonicalize().ok());
     let domain = domain.canonicalize().unwrap_or_else(|_| domain.to_path_buf());
-    let repository = domain.parent().unwrap_or(&domain).to_path_buf();
     let private = crate::machine::private_folder(|k| std::env::var_os(k)).ok();
     let private = private.map(|p| p.canonicalize().unwrap_or(p));
+    // The repository as Git finds it from the domain: its working tree and its Git directories, wherever they live,
+    // a separate one or a worktree's common one too (F1H-9); asked only when a check reads a folder.
+    let guarded = || -> Vec<PathBuf> {
+        let repo = crate::record::git::Repo { root: domain.clone(), prefix: PathBuf::new() };
+        let args = ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir"];
+        let out = crate::record::git::command(&repo, &args.map(std::ffi::OsStr::new)).output();
+        let text = out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+        let dirs = text.iter().flat_map(|t| t.lines().map(PathBuf::from)).collect::<Vec<_>>();
+        dirs.into_iter().map(|p| p.canonicalize().unwrap_or(p)).chain([domain.clone()]).chain(private.clone()).collect()
+    };
+    let guarded = (!texts(&definition["reads"]).collect::<Vec<_>>().is_empty()).then(guarded).unwrap_or_default();
     let mut out = serde_json::Map::new();
     for rel in texts(&definition["reads"]) {
         let plain = !rel.is_empty() && Path::new(&rel).components().all(|c| matches!(c, Component::Normal(_)));
@@ -96,11 +106,9 @@ fn reads(eff: &Effective, name: &str, definition: &Value, domain: &Path) -> Resu
         if own && !home.as_ref().is_some_and(|h| at.starts_with(h)) {
             return Err(invalid("leads out of the home; host.reads may say where it is"));
         }
-        // Never the repository, its .git or its domain, the home itself or the private folder (T-01; F1H-9).
-        let inside = [Some(&repository), private.as_ref()].into_iter().flatten().any(|g| at.starts_with(g));
-        if inside
-            || [Some(&repository), home.as_ref(), private.as_ref()].into_iter().flatten().any(|g| g.starts_with(&at))
-        {
+        // Never the repository, its Git directories or its domain, the home itself or the private folder (T-01; F1H-9).
+        let near = |g: &PathBuf| at.starts_with(g) || g.starts_with(&at);
+        if guarded.iter().any(near) || home.as_ref().is_some_and(|h| h.starts_with(&at)) {
             return Err(invalid("holds or lies in the repository, the home or the private folder"));
         }
         out.insert(rel, at.to_string_lossy().into());
