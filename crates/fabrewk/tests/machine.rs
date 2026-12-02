@@ -109,6 +109,9 @@ fn formula_1h_3_each_value_is_detected_with_how_and_when_and_a_declared_limit_on
     // A count of megabytes says so, another count does not; each run's line holds its own limits only.
     assert!(text.contains(&format!("  memoria total: {total} MB (/proc/meminfo)\n")), "{text}");
     assert!(text.contains(&format!("  núcleos: {cores} (")), "{text}");
+    // A file system is named as it is, never as a snapshot configuration.
+    let fs = format!("  sistema de archivos que tiene el repositorio: {} (", fs.as_str().unwrap());
+    assert!(text.contains(&fs), "{text}");
     let line = |run: &str| text.lines().find(|l| l.starts_with(&format!("  {run}: "))).unwrap().to_owned();
     assert!(line("mutación").contains("400 s por prueba") && !line("suite").contains("s por prueba"), "{text}");
     assert!(!line("revisión").contains("minutos"), "{text}");

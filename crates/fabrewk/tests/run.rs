@@ -1169,10 +1169,14 @@ fn formula_1h_1_a_check_reads_its_folders_read_only() {
     let e = refused_env(&fx, &["run", &ids[0], "--say", SAY], &ceiling, "SETTINGS_INVALID", 1, "es");
     assert!(e["detail"].as_str().unwrap().contains("holds or lies in"), "{e}");
     fs::remove_file(fx.folder().join("machine.toml")).unwrap();
-    // A folder that is no plain path of the home.
+    // A folder that is no plain path of the home is refused when the policy is adopted (F1H-26).
+    let text = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+    let start = text.find("\n[checks.reading]").unwrap();
     for bad in ["\"../store\"", "\"/store\"", "\"\""] {
-        set(bad);
-        refused(&fx, &["run", &ids[1], "--say", SAY], "SETTINGS_INVALID", 1, "es");
+        fx.edit_policy(&format!("{}{}", &text[..start], reading(bad)));
+        let adopt = ["adopt", "--say", "La ajusto.", "--widen", "checks.reading.reads"];
+        let e = refused(&fx, &adopt, "SETTINGS_INVALID", 1, "es");
+        assert!(e["detail"].as_str().unwrap().contains("checks.reading.reads"), "{bad}: {e}");
     }
 }
 

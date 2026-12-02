@@ -254,3 +254,19 @@ fn req_set_4_in_each_mode() {
         }
     });
 }
+
+/// A check's read folders are plain folders of the home, refused when the policy is read as they would be when the
+/// check runs (F1H-26).
+#[test]
+fn f1h_26_a_check_s_read_folders_are_in_their_form() {
+    let parse = |reads: &str| {
+        let text = format!("[project]\nname = \"x\"\n\n[checks.c]\ncommand = [\"true\"]\nreads = {reads}\n");
+        settings::parse(std::path::Path::new("settings.toml"), &text, settings::Level::Project).map(|_| ())
+    };
+    let ok = parse("[\".cargo/registry\"]");
+    assert!(ok.is_ok(), "{ok:?}");
+    for bad in ["[\"../escape\"]", "[\"/srv/registry\"]", "[\"\"]", "[\".\"]", "[\".cargo/../.ssh\"]"] {
+        let errors = parse(bad).unwrap_err();
+        assert!(errors.iter().any(|e| format!("{e:?}").contains("not in the key's form")), "{bad}: {errors:?}");
+    }
+}

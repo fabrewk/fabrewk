@@ -89,7 +89,8 @@ pub(super) fn host(cx: &Cx, eff: Option<&Effective>) -> (Value, String) {
                     Value::Number(n) if d.name.ends_with("Megabytes") => {
                         cx.t("host.megabytes", &[("n", &n.to_string())])
                     }
-                    Value::String(s) => cx.t("host.config", &[("name", s)]),
+                    Value::String(s) if d.name == "snapshots.repository" => cx.t("host.config", &[("name", s)]),
+                    Value::String(s) => s.clone(),
                     v => v.to_string(),
                 };
                 format!("  {}\n", cx.t("host.value", &[("name", &name), ("value", &shown), ("how", d.how)]))

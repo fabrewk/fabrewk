@@ -87,7 +87,7 @@ impl Machine {
 /// What can be read cheaply, which every limit needs: the memory and the cores.
 pub fn detect_core() -> Machine {
     let [total, available] = system::memory().map(|r| r.map(|mb| json!(mb)));
-    let cores = std::thread::available_parallelism().map(|n| json!(n.get())).map_err(|e| e.to_string());
+    let cores = count(std::thread::available_parallelism());
     Machine {
         at: crate::record::now_utc(),
         values: vec![
@@ -123,6 +123,11 @@ pub fn detect(root: &Path, tmp: &Path, df: Option<&Path>, path: Option<&OsStr>) 
     // The repository's file system's size, as statfs gives it: btrfs's unallocated space is read from it (F1H-2).
     system::read(&mut m, root, tmp, path, bytes(&repository, 3));
     m
+}
+
+/// The cores `available_parallelism` counts, or why none, said by the error's kind, never the system's raw text.
+fn count(cores: std::io::Result<std::num::NonZeroUsize>) -> Result<Value, String> {
+    cores.map(|n| json!(n.get())).map_err(|e| format!("available_parallelism: {}", e.kind()))
 }
 
 /// A figure of `df -Pk`'s output `out`, in bytes: its free space with `back` 1, its size with 3.
@@ -188,6 +193,14 @@ pub fn limit(limits: &[Limit], run: &str, name: &str) -> Option<u64> {
 mod tests {
     /// df's figures are read in kilobytes and given in bytes: the size btrfs's unallocated space is read from among
     /// them (F1H-2).
+    #[test]
+    fn why_the_cores_are_none_is_the_error_s_kind() {
+        let n = std::num::NonZeroUsize::new(4).unwrap();
+        assert_eq!(super::count(Ok(n)), Ok(serde_json::json!(4)));
+        let why = super::count(Err(std::io::Error::from_raw_os_error(1))).unwrap_err();
+        assert!(why.starts_with("available_parallelism: ") && !why.contains("os error"), "{why}");
+    }
+
     #[test]
     fn df_figures_are_given_in_bytes() {
         let out =

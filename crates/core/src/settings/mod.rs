@@ -388,7 +388,7 @@ fn portable(path: &str, value: &Val) -> bool {
 
 /// The machine's keys' own forms (formula 1h point 3; F1H-6): a heavy run's limit is 1 or more; each of
 /// `host.environment`'s values is `NAME=value`, and each of `host.reads`' `<folder>=<path>`, a plain folder of the home
-/// and an absolute path.
+/// and an absolute path; each of a check's `reads`, a plain folder of the home.
 fn form(path: &str, value: &Val) -> bool {
     let pairs = |ok: &dyn Fn(&str, &str) -> bool| matches!(value, Val::List(l) if l.iter().all(|s| s.split_once('=').is_some_and(|(a, b)| ok(a, b))));
     let plain =
@@ -400,6 +400,10 @@ fn form(path: &str, value: &Val) -> bool {
                 && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
         }),
         "host.reads" => pairs(&|f, p| plain(f) && Path::new(p).is_absolute()),
+        // A check's read folders are plain folders of the home, refused here as they would be when it runs (F1H-26).
+        _ if path.starts_with("checks.") && path.ends_with(".reads") => {
+            matches!(value, Val::List(l) if l.iter().all(|f| plain(f)))
+        }
         _ => !(path.starts_with("host.runs.") && *value == Val::Int(0)),
     }
 }

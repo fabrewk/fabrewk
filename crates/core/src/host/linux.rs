@@ -84,7 +84,7 @@ pub fn figures(repository: &Result<Mount, String>, sys: &Path, size: Result<u64,
 /// The space of the btrfs file system on `mount`, from its folder under `sys` (`/sys/fs/btrfs`): the one that lists
 /// the mount's device.
 pub fn btrfs(mount: &Mount, sys: &Path, size: Result<u64, String>) -> Result<[Result<u64, String>; 3], String> {
-    let device = Path::new(&mount.source).canonicalize().map_err(|e| format!("its device: {}", e.kind()))?;
+    let device = mount.source.canonicalize().map_err(|e| format!("its device: {}", e.kind()))?;
     let name = device.file_name().and_then(OsStr::to_str).ok_or("its device has no name")?.to_owned();
     let fs = std::fs::read_dir(sys).map_err(|e| format!("{}: {}", sys.display(), e.kind()))?;
     let fs = fs.flatten().map(|e| e.path()).find(|p| p.join("devices").join(&name).exists());
@@ -102,13 +102,13 @@ pub fn kilobytes(meminfo: &str, field: &str) -> Option<u64> {
 /// A mount, as `/proc/self/mounts` lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mount {
-    pub source: String,
+    pub source: PathBuf,
     pub point: PathBuf,
     pub fstype: String,
 }
 
 /// The mount that holds `path` (canonical): the last listed whose point is its longest prefix, as the kernel stacks
-/// them. The points' escapes (`\040` for a space) are undone.
+/// them. The points' and devices' escapes (`\040` for a space) are undone.
 pub fn mount_of(mounts: &str, path: &Path) -> Option<Mount> {
     let unescape = |s: &str| {
         let mut out = Vec::new();
@@ -138,7 +138,7 @@ pub fn mount_of(mounts: &str, path: &Path) -> Option<Mount> {
         let point = unescape(f[1]);
         let longer = best.as_ref().is_none_or(|b| point.as_os_str().len() >= b.point.as_os_str().len());
         if path.starts_with(&point) && longer {
-            best = Some(Mount { source: f[0].to_owned(), point, fstype: f[2].to_owned() });
+            best = Some(Mount { source: unescape(f[0]), point, fstype: f[2].to_owned() });
         }
     }
     best
@@ -210,8 +210,11 @@ mod tests {
         assert_eq!(kilobytes(meminfo, "MemAvailable"), Some(1042560));
         assert_eq!(kilobytes(meminfo, "Mem"), None);
         let mounts = "/dev/sda1 / btrfs rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n/dev/sda1 /home btrfs rw 0 0\n\
-                      /dev/sdb /home/a\\040b ext4 rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n";
+                      /dev/disk/by-label/My\\040Disk /home/a\\040b ext4 rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n";
         let at = |p: &str| mount_of(mounts, Path::new(p)).map(|m| (m.point, m.fstype));
+        // A device's path is unescaped as its point is (F1H-25).
+        let device = |p: &str| mount_of(mounts, Path::new(p)).map(|m| m.source);
+        assert_eq!(device("/home/a b/c"), Some("/dev/disk/by-label/My Disk".into()));
         assert_eq!(at("/tmp/x"), Some(("/tmp".into(), "tmpfs".into())));
         assert_eq!(at("/home/xel"), Some(("/home".into(), "btrfs".into())));
         assert_eq!(at("/home/a b/c"), Some(("/home/a b".into(), "ext4".into())));
@@ -309,7 +312,7 @@ mod tests {
         std::fs::create_dir_all(&sys).unwrap();
         std::os::unix::fs::symlink(&fs, sys.join("d981e36c")).unwrap();
         let mount = |fstype: &str, source: &Path| Mount {
-            source: source.display().to_string(),
+            source: source.to_path_buf(),
             point: "/".into(),
             fstype: fstype.into(),
         };
