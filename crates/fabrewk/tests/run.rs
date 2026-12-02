@@ -1232,10 +1232,11 @@ fn formula_1h_1_this_workspace_passes_as_a_confined_check() {
     // Each reason counts every host test the workspace marks with it, outside the suites that need a feature the cell's
     // build does not enable (F1H-13).
     let mut marked = std::collections::BTreeMap::<&str, usize>::new();
-    // The files Git holds, as the fixture copies them, never one left untracked (F1H-20).
+    // The files Git holds that the fixture copies, never one left untracked (F1H-20) or skipped (F1H-21).
     let tracked =
         std::process::Command::new("git").arg("-C").arg(&workspace).args(["ls-files", "-z"]).output().unwrap();
-    for path in String::from_utf8(tracked.stdout).unwrap().split('\0').filter(|p| p.ends_with(".rs")) {
+    let copied = |p: &&str| p.ends_with(".rs") && !skipped.iter().any(|s| p.starts_with(s));
+    for path in String::from_utf8(tracked.stdout).unwrap().split('\0').filter(copied) {
         let name = std::path::Path::new(path).file_name().unwrap().to_string_lossy().into_owned();
         if !["crash.rs", "faults.rs"].contains(&name.as_str()) {
             let text = fs::read_to_string(workspace.join(path)).unwrap();
