@@ -216,6 +216,16 @@ impl Adoption {
     }
 }
 
+/// The forms a policy about to be signed is held to, which one already in the record is not, as every adoption is
+/// read again when the record is replayed (F1H-27): a check's read folders are plain folders of the home, refused when
+/// adopted, approved or applied as they would be when it runs (F1H-26, F1H-30). `path` is the file it is read from.
+pub fn new_forms(path: &Path, settings: &Settings) -> Vec<Error> {
+    let reads = settings.values.iter().filter(|(k, _)| k.starts_with("checks.") && k.ends_with(".reads"));
+    let bad = reads.filter(|(_, e)| !matches!(&e.value, Val::List(l) if l.iter().all(|f| super::plain(f))));
+    let why = |(key, e): (&String, &super::Entry)| format!("{key} (line {}): not in the key's form", e.line);
+    bad.map(|b| refuse(Code::SettingsInvalid, Some(path), why(b))).collect()
+}
+
 /// Checks the project file under `domain` for adoption (REQ-SET-4, REQ-SET-5, REQ-ID-3): valid, listing no
 /// supervisor (`ROLE_NOT_ENFORCED`), committed at the record branch's head when the mode commits (`repo`;
 /// `POLICY_UNCOMMITTED`), and every widening against `in_force` named in `widen` (`WIDENING_UNNAMED`). With no policy
@@ -228,20 +238,12 @@ pub fn adopt(
 ) -> Result<Adoption, Vec<Error>> {
     let path = domain.join("settings.toml");
     let (content, settings) = super::read_text(&path, Level::Project)?;
-    let mut errors = Vec::new();
+    let mut errors = new_forms(&path, &settings);
     for (key, e) in settings.values.iter().filter(|(k, e)| {
         k.starts_with("maintainers.") && k.ends_with(".role") && e.value == Val::Str("supervisor".into())
     }) {
         let why = format!("{key} (line {}): the supervisor's role is not enforced yet", e.line);
         errors.push(refuse(Code::RoleNotEnforced, Some(&path), why));
-    }
-    // A check's read folders are plain folders of the home, refused when adopted as they would be when it runs
-    // (F1H-26); an adoption already in the record still reads (F1H-27).
-    for (key, e) in settings.values.iter().filter(|(k, _)| k.starts_with("checks.") && k.ends_with(".reads")) {
-        if !matches!(&e.value, Val::List(l) if l.iter().all(|f| super::plain(f))) {
-            let why = format!("{key} (line {}): not in the key's form", e.line);
-            errors.push(refuse(Code::SettingsInvalid, Some(&path), why));
-        }
     }
     if let Some(repo) = repo {
         let committed = crate::record::committed(repo, Path::new("settings.toml")).map_err(|e| vec![e])?;

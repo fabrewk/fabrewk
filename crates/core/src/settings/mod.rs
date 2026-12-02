@@ -10,7 +10,8 @@ mod policy;
 pub use keys::{KEYS, RETIRED};
 pub use lang::{fallbacks, is_tag};
 pub use policy::{
-    Adoption, Change, Effect, Effective, Policy, Source, adopt, changes, effective, in_force, lookup, pending, require,
+    Adoption, Change, Effect, Effective, Policy, Source, adopt, changes, effective, in_force, lookup, new_forms,
+    pending, require,
 };
 
 use crate::code::{Code, Error, io_at, refuse};
@@ -389,14 +390,15 @@ fn portable(path: &str, value: &Val) -> bool {
 /// The machine's keys' own forms (formula 1h point 3; F1H-6): a heavy run's limit is 1 or more; each of
 /// `host.environment`'s values is `NAME=value`, and each of `host.reads`' `<folder>=<path>`, a plain folder of the home
 /// and an absolute path. A key of the policy gets no new form here: every adoption is read again when the record is
-/// replayed, and one adopted before it must still read (F1H-27); `adopt` holds a new adoption to it.
+/// replayed, and one adopted before it must still read (F1H-27); `new_forms` holds every new policy to it.
 fn form(path: &str, value: &Val) -> bool {
     let pairs = |ok: &dyn Fn(&str, &str) -> bool| matches!(value, Val::List(l) if l.iter().all(|s| s.split_once('=').is_some_and(|(a, b)| ok(a, b))));
     match path {
-        "host.environment" => pairs(&|n, _| {
+        "host.environment" => pairs(&|n, v| {
             !n.starts_with(|c: char| c.is_ascii_digit())
                 && plain(n)
                 && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                && !v.contains('\0')
         }),
         "host.reads" => pairs(&|f, p| plain(f) && Path::new(p).is_absolute() && !p.contains('\0')),
         _ => !(path.starts_with("host.runs.") && *value == Val::Int(0)),

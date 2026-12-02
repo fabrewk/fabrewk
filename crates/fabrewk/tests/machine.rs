@@ -200,6 +200,7 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
         "[host]\nenvironment = [\"missing-equals\"]\n",
         "[host]\nenvironment = [\"1X=a\"]\n",
         "[host]\nenvironment = [\"A-B=a\"]\n",
+        "[host]\nenvironment = [\"RUST_LOG=debug\\u0000trace\"]\n",
         "[host.runs.suite]\njobs = 0\n",
     ] {
         fs::write(&notes, bad).unwrap();

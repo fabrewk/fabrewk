@@ -824,6 +824,10 @@ pub fn approval(domain: &Path, policy: &Policy, p: &Proposal) -> Result<Approval
     let table = table(u);
     let new = declare(&text, &policy.settings, &table, u["text"].as_str());
     let parsed = settings::parse(&path, &new, Level::Project)?;
+    let unformed = settings::new_forms(&path, &parsed);
+    if !unformed.is_empty() {
+        return Err(unformed);
+    }
     let other = settings::changes(&policy.settings, &parsed)
         .into_iter()
         .find(|c| c.key != table && !c.key.starts_with(&format!("{table}.")));

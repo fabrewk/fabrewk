@@ -55,6 +55,9 @@ pub(super) fn run(cx: &Cx, command: &'static Command, digest: &str, options: &Op
     // The policy, the signer and the mode come from the plan, not from the record (P10O-4).
     let text = crate::identity::planned_policy(&plan).ok_or_else(|| changed("the plan creates no project file"))?;
     let settings = settings::parse(&cx.domain.join("settings.toml"), text, Level::Project)?;
+    if let Some(e) = settings::new_forms(&cx.domain.join("settings.toml"), &settings).into_iter().next() {
+        return Err(e.into());
+    }
     // The first policy brings no global extension: each enters through its proposal (F1G-29).
     if crate::globals::globals_changed("", text) {
         let why = "the project file declares a global extension, which enters through its proposal once installed";

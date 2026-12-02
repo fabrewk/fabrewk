@@ -1726,3 +1726,25 @@ fn formula_1h_2_profiles_and_checks_are_declared_by_a_signed_approval_and_config
         assert_ne!(ran.status, 0, "{n}: {ran:?}");
     }
 }
+
+/// A declared check's read folders are held to a new policy's forms when its approval would sign the policy, as when a
+/// maestro adopts one: a folder out of the home, or one with a NUL byte, is refused and nothing is written (F1H-30).
+#[test]
+fn f1h_30_a_declared_check_s_read_folder_out_of_its_form_is_refused_when_approved() {
+    let fx = Fx::new_with("declared-reads", "published", CATALOGUE);
+    let before = fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+    let adoptions = || fx.events("project").into_iter().filter(|e| e["kind"] == "policy-adopted").count();
+    let adopted = adoptions();
+    for (n, folder) in ["../store", "cache\\u0000registry"].into_iter().enumerate() {
+        let table = format!("[checks.c{n}]\ncommand = [\"true\"]\nminutes = 1\nreads = [\"{folder}\"]\n");
+        let edit = table_edit(&fx, Some("checks"), &format!("c{n}"), Some(&table));
+        let ran = fx.run(&["propose", &chat(&fx, &format!("c{n}.json"), edit), "--json"]);
+        assert_eq!(ran.status, 0, "{ran:?}");
+        let id = ran.doc()["id"].as_str().unwrap().to_owned();
+        let ran = fx.run(&["approve", &id, "--say", SAY, "--json"]);
+        let found = format!("checks.c{n}.reads (line");
+        assert!(ran.status != 0 && ran.stdout.contains("SETTINGS_INVALID") && ran.stdout.contains(&found), "{ran:?}");
+    }
+    assert_eq!(fs::read_to_string(fx.domain.join("settings.toml")).unwrap(), before);
+    assert_eq!(adoptions(), adopted);
+}

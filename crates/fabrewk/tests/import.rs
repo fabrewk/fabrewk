@@ -253,6 +253,13 @@ fn req_ins_9_each_of_point_2_s_reasons_blocks_the_import() {
         std::fs::write(fx.domain.join("settings.toml"), "[project]\nname = 1\n").unwrap();
         fx.commit("invalid");
     });
+    // A check's read folder out of its form, which the first adoption would sign (F1H-30).
+    blocks("project-reads", "import-project-invalid", &[], &|fx| {
+        let text = std::fs::read_to_string(fx.domain.join("settings.toml")).unwrap();
+        let check = "\n[checks.c]\ncommand = [\"true\"]\nminutes = 1\nreads = [\"../store\"]\n";
+        std::fs::write(fx.domain.join("settings.toml"), format!("{text}{check}")).unwrap();
+        fx.commit("reads");
+    });
     // P11A-1: bytes that are not UTF-8 are no project file, never another text adopted in its place.
     blocks("project-not-utf8", "import-project-invalid", &[], &|fx| {
         let mut bytes = std::fs::read(fx.domain.join("settings.toml")).unwrap();

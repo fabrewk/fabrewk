@@ -169,7 +169,11 @@ pub(super) fn read(
     // The project file's one maestro, whose directory is no other maintainer's when no alias is given (P11A-8).
     let mut sole = None;
     if let Some(text) = &project {
-        match settings::parse(&root.join(file), text, Level::Project) {
+        let read = settings::parse(&root.join(file), text, Level::Project);
+        // The first policy apply signs is held to a new policy's forms (F1H-30).
+        let read = read
+            .and_then(|s| Some(settings::new_forms(&root.join(file), &s)).filter(|e| !e.is_empty()).map_or(Ok(s), Err));
+        match read {
             Err(e) => say("import-project-invalid", true, Some(file), e.first().map(Error::detail).as_deref()),
             Ok(s) => {
                 let one = match &identity::maintainers(&s)[..] {
