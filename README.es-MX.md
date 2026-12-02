@@ -13,7 +13,7 @@ cada decisión y cada trabajo, para que cualquiera compruebe quién decidió qu�
 agente la redacta, un maestro la aprueba, los agentes la construyen dentro de la fórmula aprobada y el maestro audita
 cada corte.
 
-La versión **0.2.0** es una versión preliminar. Soporta únicamente **Linux en ARM64**. El modo de revisión aún no
+La versión **0.3.0** es una versión preliminar. Soporta únicamente **Linux en ARM64**. El modo de revisión aún no
 está construido: Fabrewk puede mostrar un plan para él, pero no aplicarlo.
 
 ## Instalar
@@ -22,7 +22,7 @@ Necesitas `curl`, `ssh-keygen` de OpenSSH, `sha256sum`, `tar` y `gzip`. Descarga
 estos comandos funcionan en fish y en una shell POSIX:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/fabrewk/fabrewk/v0.2.0/install.sh
+curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/fabrewk/fabrewk/v0.3.0/install.sh
 less install.sh
 sh install.sh
 ```
@@ -30,7 +30,7 @@ sh install.sh
 O pásalo a `sh`:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/fabrewk/fabrewk/v0.2.0/install.sh | sh
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/fabrewk/fabrewk/v0.3.0/install.sh | sh
 ```
 
 El script verifica la firma de `SHA256SUMS` contra sus firmantes permitidos y luego la suma del paquete. Instala
@@ -45,7 +45,7 @@ Confiar en el origen de la versión y en sus firmantes les da autoridad total so
 Abre el chat de tu agente en la raíz de tu repositorio y dale este prompt:
 
 ```text
-Instala Fabrewk desde https://raw.githubusercontent.com/fabrewk/fabrewk/v0.2.0/install.sh, leyendo el script completo antes de ejecutarlo con sh y sin pasarlo nunca por una tubería a una shell, y luego toma la administración de este repositorio con Fabrewk, siguiendo lo que te indique.
+Instala Fabrewk desde https://raw.githubusercontent.com/fabrewk/fabrewk/v0.3.0/install.sh, leyendo el script completo antes de ejecutarlo con sh y sin pasarlo nunca por una tubería a una shell, y luego toma la administración de este repositorio con Fabrewk, siguiendo lo que te indique.
 ```
 
 El agente te hace sus preguntas en el chat y te muestra el plan. Tú lo aplicas en tu propia terminal, con tus propias
@@ -65,7 +65,7 @@ Consulta cómo verificar una versión a mano en el [manual de instalación](docs
 ### Autocompletado y eliminación
 
 Los archivos de autocompletado se quedan en el paquete; el script no los instala. Después de extraer
-`fabrewk-0.2.0-linux-aarch64.tar.gz`, usa su directorio `fabrewk-0.2.0-linux-aarch64/completions/`:
+`fabrewk-0.3.0-linux-aarch64.tar.gz`, usa su directorio `fabrewk-0.3.0-linux-aarch64/completions/`:
 
 - Copia `fabrewk.fish` a `~/.config/fish/completions/fabrewk.fish`.
 - Copia `fabrewk.sh` a `~/.local/share/bash-completion/completions/fabrewk` para bash; para zsh, carga ese archivo

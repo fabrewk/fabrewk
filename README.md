@@ -12,7 +12,7 @@ only maestros approve either, each decision signed with their SSH key. The **rec
 piece of work, so anyone can check who decided what. The cycle: you write or say an idea, an agent drafts it, a maestro
 approves it, the agents build it inside the approved formula, and the maestro audits each cut.
 
-Version **0.2.0** is a pre-release. It supports **Linux on ARM64** only. Review mode is not built yet: Fabrewk can
+Version **0.3.0** is a pre-release. It supports **Linux on ARM64** only. Review mode is not built yet: Fabrewk can
 show a plan for it, but cannot apply it.
 
 ## Install
@@ -21,7 +21,7 @@ You need `curl`, OpenSSH's `ssh-keygen`, `sha256sum`, `tar` and `gzip`. Download
 these commands work in fish and in a POSIX shell:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/fabrewk/fabrewk/v0.2.0/install.sh
+curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/fabrewk/fabrewk/v0.3.0/install.sh
 less install.sh
 sh install.sh
 ```
@@ -29,7 +29,7 @@ sh install.sh
 Or pipe it into `sh`:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/fabrewk/fabrewk/v0.2.0/install.sh | sh
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/fabrewk/fabrewk/v0.3.0/install.sh | sh
 ```
 
 The script verifies the signature of `SHA256SUMS` against its allowed signers, then the archive's checksum. It
@@ -44,7 +44,7 @@ Trusting the release's source and its signers grants them full authority over wh
 Open your agent's chat at the root of your repository and give it this prompt:
 
 ```text
-Install Fabrewk from https://raw.githubusercontent.com/fabrewk/fabrewk/v0.2.0/install.sh, reading the script in full before you run it with sh and never piping it into a shell, then take over this repository with Fabrewk, following what it prints for you.
+Install Fabrewk from https://raw.githubusercontent.com/fabrewk/fabrewk/v0.3.0/install.sh, reading the script in full before you run it with sh and never piping it into a shell, then take over this repository with Fabrewk, following what it prints for you.
 ```
 
 The agent asks you its questions in the chat and shows you the plan. You apply it yourself, in your own terminal, with
@@ -64,7 +64,7 @@ See the [installation manual](docs/en/installation.md#install-the-program) for c
 ### Completions and removal
 
 Completion files stay in the archive; the script does not install them. After extracting
-`fabrewk-0.2.0-linux-aarch64.tar.gz`, use its `fabrewk-0.2.0-linux-aarch64/completions/` directory:
+`fabrewk-0.3.0-linux-aarch64.tar.gz`, use its `fabrewk-0.3.0-linux-aarch64/completions/` directory:
 
 - Copy `fabrewk.fish` to `~/.config/fish/completions/fabrewk.fish`.
 - Copy `fabrewk.sh` to `~/.local/share/bash-completion/completions/fabrewk` for bash; for zsh, source that file

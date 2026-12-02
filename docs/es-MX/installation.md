@@ -7,7 +7,7 @@ apply`, que un maestro ejecuta en su propia terminal, con sus propias palabras, 
 
 ## Qué necesitas
 
-- La versión **0.2.0** es una versión preliminar solo para Linux en ARM64 (`aarch64`). El script rechaza cualquier
+- La versión **0.3.0** es una versión preliminar solo para Linux en ARM64 (`aarch64`). El script rechaza cualquier
   otra plataforma con `PLATFORM_UNSUPPORTED` y la lista de plataformas soportadas.
 - Para el script: `curl`, `ssh-keygen` (OpenSSH), `sha256sum`, `tar` y `gzip`. Si falta alguno, el script dice
   `TOOL_MISSING`, lo nombra y se detiene; nunca instala una herramienta por su cuenta.
@@ -27,13 +27,13 @@ Confiar en el origen de la versión y en sus firmantes les da autoridad total so
 
 Léelo primero y luego ejecútalo (funciona en fish y en cualquier shell POSIX):
 
-    curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/fabrewk/fabrewk/v0.2.0/install.sh
+    curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/fabrewk/fabrewk/v0.3.0/install.sh
     less install.sh
     sh install.sh
 
 O pásalo directo a `sh`:
 
-    curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/fabrewk/fabrewk/v0.2.0/install.sh | sh
+    curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/fabrewk/fabrewk/v0.3.0/install.sh | sh
 
 Los firmantes de la versión, como el script los escribe, en el formato de firmantes permitidos de OpenSSH:
 
@@ -54,8 +54,8 @@ actualizaciones por su cuenta y no envía telemetría.
 ### Autocompletado
 
 El paquete trae los archivos de autocompletado en el `completions/` de su carpeta; el script no los instala. Para
-usarlos, extrae el paquete (`tar -xzf fabrewk-0.2.0-linux-aarch64.tar.gz`) y copia, desde
-`fabrewk-0.2.0-linux-aarch64/completions/`:
+usarlos, extrae el paquete (`tar -xzf fabrewk-0.3.0-linux-aarch64.tar.gz`) y copia, desde
+`fabrewk-0.3.0-linux-aarch64/completions/`:
 
 - fish: `fabrewk.fish` a `~/.config/fish/completions/fabrewk.fish`;
 - bash: `fabrewk.sh` a `~/.local/share/bash-completion/completions/fabrewk`;
