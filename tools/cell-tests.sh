@@ -6,10 +6,12 @@
 # tests included.
 set -u
 out="${TMPDIR:-/tmp}/cell-tests.out"
-cargo test --locked --offline --no-fail-fast ${FABREWK_JOBS:+-j "$FABREWK_JOBS"} \
-    --config 'build.rustflags = ["--cfg", "fabrewk_cell"]' "$@" >"$out" 2>&1
+set -- --locked --offline --no-fail-fast ${FABREWK_JOBS:+-j "$FABREWK_JOBS"} \
+    --config 'build.rustflags = ["--cfg", "fabrewk_cell"]' "$@"
+# What cargo is given, as it is given: the jobs a test reads here are the ones the build used.
+echo "cargo test $*"
+cargo test "$@" >"$out" 2>&1
 status=$?
-echo "Build jobs: ${FABREWK_JOBS:-cargo's default}"
 cat "$out"
 echo
 echo "Host tests ignored in the cell, by reason:"

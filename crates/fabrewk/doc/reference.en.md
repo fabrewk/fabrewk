@@ -896,7 +896,7 @@ Refusals
 - `TOOL_FAILED`: An external tool failed; what it printed is kept as evidence, never shown here.
 - `TOOL_MISSING`: A tool this needs is not on this machine.
 
-## `fabrewk machine <file> --say <words> [--say-lang <tag>] [--json]`
+## `fabrewk machine <file> [--say <words>] [--say-lang <tag>] [--json]`
 
 Shows what Fabrewk would write in this machine's private folder from the file given; with a maestro's words, writes it with their signed confirmation.
 
@@ -922,6 +922,7 @@ Refusals
 - `WORDS_MISSING`: A person's move needs your own words, given with --say: not empty, and valid UTF-8 text.
 - `WORDS_COPIED`: The words given are the example that help prints, not your own.
 - `SIGNATURE_UNCONFIRMED`: The move an agent carries is signed by the SSH agent alone, and it gave no signature: no SSH agent is reachable (SSH_AUTH_SOCK), it does not hold the key Git signs with, or the use of the key was not confirmed.
+- `MACHINE_CHANGED`: The file given is not the one shown before the maestro's words: confirming it would sign what they did not see.
 - `TOOL_FAILED`: An external tool failed; what it printed is kept as evidence, never shown here.
 - `TOOL_MISSING`: A tool this needs is not on this machine.
 

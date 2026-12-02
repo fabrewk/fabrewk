@@ -394,6 +394,38 @@ fn formula_1h_3_the_machines_data_is_shown_before_the_words_are_asked() {
     let confirmation: Value =
         serde_json::from_slice(&fs::read(fx.folder().join("machine.confirmation")).unwrap()).unwrap();
     assert_eq!(confirmation["say"]["text"], "Confirmo los datos.");
+    // A file changed after it was shown is not what the words confirm: refused, nothing written (F1H-4).
+    const CHANGE: &str = r#"
+import os, pty, sys
+pid, fd = pty.fork()
+if pid == 0:
+    os.execv(sys.argv[3], sys.argv[3:])
+out = b""
+while b"(nuevo)" not in out:
+    out += os.read(fd, 65536)
+open(sys.argv[1], "w").write(sys.argv[2])
+os.write(fd, b"Confirmo los datos.\n\x04")
+while True:
+    try:
+        chunk = os.read(fd, 65536)
+    except OSError:
+        break
+    if not chunk:
+        break
+    out += chunk
+_, status = os.waitpid(pid, 0)
+sys.stdout.buffer.write(out)
+sys.exit(os.waitstatus_to_exitcode(status))
+"#;
+    fs::write(&file, "[host.runs.build]\njobs = 1\n").unwrap();
+    let mut c = std::process::Command::new("python3");
+    isolate(&mut c, &fx.home, fx.path.as_deref());
+    let path = file.to_str().unwrap();
+    c.current_dir(&fx.root).args(["-I", "-c", CHANGE, path, "[host.runs.build]\njobs = 3\n"]);
+    let out = c.args([env!("CARGO_BIN_EXE_fabrewk"), "machine", path]).output().unwrap();
+    let shown = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.code() == Some(1) && shown.contains("MACHINE_CHANGED"), "{shown}");
+    assert_eq!(fs::read_to_string(fx.folder().join("machine.toml")).unwrap(), "[host.runs.suite]\njobs = 2\n");
 }
 
 /// Point 5: a person's move given without its words, on a terminal, asks for them; an authorization without

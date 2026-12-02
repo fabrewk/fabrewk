@@ -42,6 +42,11 @@ pub fn free_space(dir: &Path, megabytes: u64, df: Option<&Path>) -> Result<u64, 
 /// reading and a name or a mount point that looks like them too makes the line one that cannot be read (P9B-3,
 /// P9B-10); so is a space available that is not a count of kibibytes.
 pub(crate) fn available(out: &[u8]) -> Option<u64> {
+    column(out, 1)
+}
+
+/// The kibibytes of `df -Pk`'s column `back` places before the capacity: 1 is what is available, 3 the size.
+pub(crate) fn column(out: &[u8], back: usize) -> Option<u64> {
     let mut lines = std::str::from_utf8(out).ok()?.lines().skip(1);
     let row: Vec<&str> = lines.next()?.split_whitespace().collect();
     if lines.next().is_some() {
@@ -55,7 +60,7 @@ pub(crate) fn available(out: &[u8]) -> Option<u64> {
     if readings.next().is_some() {
         return None;
     }
-    row[i - 1].parse().ok()
+    row[i - back].parse().ok()
 }
 
 /// How a tree holds an entry.

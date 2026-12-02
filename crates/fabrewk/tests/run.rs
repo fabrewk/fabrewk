@@ -1136,6 +1136,19 @@ fn formula_1h_1_a_check_reads_its_folders_read_only() {
     fs::remove_dir_all(fx.home.join(".store")).unwrap();
     let e = refused(&fx, &["run", &ids[0], "--say", SAY], "TOOL_MISSING", 1, "es");
     assert!(e["detail"].as_str().unwrap().contains(".store"), "{e}");
+    // A link does not lead the home's own folder out of the home: only host.reads names a place there (F1H-8).
+    std::os::unix::fs::symlink(&declared, fx.home.join(".store")).unwrap();
+    let e = refused(&fx, &["run", &ids[0], "--say", SAY], "SETTINGS_INVALID", 1, "es");
+    assert!(e["detail"].as_str().unwrap().contains("out of the home"), "{e}");
+    fs::remove_file(fx.home.join(".store")).unwrap();
+    // Nor does host.reads reach the repository's .git, the home itself or the private folder (T-01; F1H-9).
+    for at in [fx.root.join(".git"), fx.home.clone(), fx.folder()] {
+        fs::write(fx.folder().join("machine.toml"), format!("[host]\nreads = [\".store={}\"]\n", at.display()))
+            .unwrap();
+        let e = refused(&fx, &["run", &ids[0], "--say", SAY], "SETTINGS_INVALID", 1, "es");
+        assert!(e["detail"].as_str().unwrap().contains("holds or lies in"), "{}: {e}", at.display());
+    }
+    fs::remove_file(fx.folder().join("machine.toml")).unwrap();
     // A folder that is no plain path of the home.
     for bad in ["\"../store\"", "\"/store\"", "\"\""] {
         set(bad);
@@ -1179,9 +1192,20 @@ fn formula_1h_1_this_workspace_passes_as_a_confined_check() {
     let dir = fx.domain.join(format!("local/evidence/check-{id}-{}", e["seq"]));
     let out = fs::read_to_string(dir.join("stdout")).unwrap();
     assert_eq!(e["payload"]["outcome"], "passed", "{e}\n{out}");
-    // Built with the suite's jobs, every test passed, and each host test counted by its reason.
-    assert!(out.starts_with("Build jobs: 2\n"), "{out}");
+    // Built with the suite's jobs, as cargo was given them; every package's tests ran and passed, no fewer than the
+    // workspace holds; and each host test counted by its reason (F1H-13).
+    let given = out.lines().next().unwrap_or_default();
+    assert!(given.starts_with("cargo test --locked --offline --no-fail-fast -j 2 --config "), "{out}");
     assert!(!out.contains("test result: FAILED") && out.contains("test result: ok."), "{out}");
+    for package in ["fabrewk-core", "fabrewk-adapter-claude", "fabrewk-adapter-codex", "fabrewk-confine-bwrap"]
+        .into_iter()
+        .chain(["fabrewk-install", "fabrewk", "budget"])
+    {
+        assert!(out.contains(&format!(" (target/debug/build/{package}/")), "{package}: {out}");
+    }
+    let ran = |l: &str| l.strip_prefix("test result: ok. ")?.split(' ').next()?.parse::<u32>().ok();
+    let passed: u32 = out.lines().filter_map(ran).sum();
+    assert!(passed >= 700, "{passed} passed: {out}");
     let counted = out.split("Host tests ignored in the cell, by reason:\n").nth(1).unwrap_or_else(|| panic!("{out}"));
     let reasons =
         ["nested confinement", "the network", "the release toolchain", "this repository's domain", "a terminal"];

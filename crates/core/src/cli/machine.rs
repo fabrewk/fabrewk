@@ -59,8 +59,10 @@ fn change(cx: &Cx, file: &str) -> Result<Change, Failed> {
     for (k, v) in before.iter().filter(|(k, _)| !after.contains_key(*k)) {
         lines.push(("removed", k.clone(), shown(v)));
     }
+    // A retired list's values are not shown: a note may hold anything, a credential too (F1H-5).
     for (k, v) in old.iter().flat_map(|o| &o.retired) {
-        lines.push(("retired", k.clone(), shown(v)));
+        let v = if let Val::List(l) = v { format!("[{}]", vec!["…"; l.len()].join(", ")) } else { shown(v) };
+        lines.push(("retired", k.clone(), v));
     }
     let text = text.into_bytes();
     Ok(Change { digest: sha256_hex(&text), text, replaces, lines })
@@ -89,6 +91,10 @@ pub(super) fn run(cx: &Cx, file: &str, options: &Options) -> Result<Out, Failed>
     let policy =
         cx.policy.as_ref().ok_or_else(|| refuse(Code::PolicyAbsent, Some(&cx.domain), "no policy is adopted"))?;
     let c = change(cx, file)?;
+    // What the terminal showed before the words is what is signed (F1B-10; F1H-4).
+    if options.seen.as_ref().is_some_and(|seen| *seen != c.digest) {
+        return Err(refuse(Code::MachineChanged, Some(Path::new(file)), "it changed after it was shown").into());
+    }
     let lines: Vec<Value> =
         c.lines.iter().map(|(how, key, value)| json!({"change": how, "key": key, "value": value})).collect();
     let mut doc = json!({"schema": "fabrewk.machine/1", "digest": c.digest, "replaces": c.replaces, "changes": lines, "written": false});

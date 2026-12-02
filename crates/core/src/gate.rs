@@ -66,15 +66,19 @@ pub fn required(eff: &Effective, task: &Value, stage: &Value, domain: &Path) -> 
 
 /// The folders a check reads, read-only (formula 1h point 1), each a folder of the cell's home, as this machine has it:
 /// where `host.reads` declares it (`<folder>=<path>`), else the same folder of the person's home. `SETTINGS_INVALID`
-/// for a folder that is not a plain relative path, or one that holds the repository or lies in its domain (T-01);
+/// for a folder that is not a plain relative path, one that holds or lies in the repository or the private folder, or
+/// holds the home (T-01), or the home's own one when a link leads it out of the home;
 /// `TOOL_MISSING` for one this machine does not have.
 fn reads(eff: &Effective, name: &str, definition: &Value, domain: &Path) -> Result<Value, Error> {
     let declared = match eff.values.get("host.reads") {
         Some((Val::List(l), _)) => l.clone(),
         _ => vec![],
     };
-    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let home = std::env::var_os("HOME").map(PathBuf::from).and_then(|h| h.canonicalize().ok());
     let domain = domain.canonicalize().unwrap_or_else(|_| domain.to_path_buf());
+    let repository = domain.parent().unwrap_or(&domain).to_path_buf();
+    let private = crate::machine::private_folder(|k| std::env::var_os(k)).ok();
+    let private = private.map(|p| p.canonicalize().unwrap_or(p));
     let mut out = serde_json::Map::new();
     for rel in texts(&definition["reads"]) {
         let plain = !rel.is_empty() && Path::new(&rel).components().all(|c| matches!(c, Component::Normal(_)));
@@ -83,11 +87,21 @@ fn reads(eff: &Effective, name: &str, definition: &Value, domain: &Path) -> Resu
             return Err(invalid("is not a folder of the home"));
         }
         let host = declared.iter().find_map(|d| d.strip_prefix(&format!("{rel}="))).map(PathBuf::from);
+        let own = host.is_none();
         let at = host.or_else(|| home.as_ref().map(|h| h.join(&rel))).and_then(|p| p.canonicalize().ok());
         let why = format!("checks.{name}.reads: this machine has no folder {rel}; host.reads may say where it is");
         let at = at.filter(|p| p.is_dir()).ok_or_else(|| refuse(Code::ToolMissing, None, why))?;
-        if domain.starts_with(&at) || at.starts_with(&domain) {
-            return Err(invalid("holds the repository or lies in its domain"));
+        // The home's own folder is read only inside the home: a link out of it is followed only where host.reads
+        // declares the place (F1H-8).
+        if own && !home.as_ref().is_some_and(|h| at.starts_with(h)) {
+            return Err(invalid("leads out of the home; host.reads may say where it is"));
+        }
+        // Never the repository, its .git or its domain, the home itself or the private folder (T-01; F1H-9).
+        let inside = [Some(&repository), private.as_ref()].into_iter().flatten().any(|g| at.starts_with(g));
+        if inside
+            || [Some(&repository), home.as_ref(), private.as_ref()].into_iter().flatten().any(|g| g.starts_with(&at))
+        {
+            return Err(invalid("holds or lies in the repository, the home or the private folder"));
         }
         out.insert(rel, at.to_string_lossy().into());
     }

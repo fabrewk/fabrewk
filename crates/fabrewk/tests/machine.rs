@@ -69,6 +69,12 @@ fn formula_1h_3_each_value_is_detected_with_how_and_when_and_a_declared_limit_on
         // Why one is none is said in words, never as the system's raw error.
         assert!(!v["why"].as_str().unwrap_or_default().contains("os error"), "{v}");
     }
+    // Nor with a path of the machine: a temporary folder that is not there is named as such (F1H-3).
+    let gone = fx.home.join("no-such-tmp");
+    let doc = fx.run_env(&["check", "--json"], &[("TMPDIR", gone.to_str().unwrap())]).doc();
+    let all = doc["host"]["values"].as_array().unwrap();
+    let v = all.iter().find(|v| v["name"] == "temporary.inMemory").unwrap();
+    assert!(v["why"].as_str().is_some_and(|w| w.contains("the temporary folder") && !w.contains("no-such-tmp")), "{v}");
     let value = |name: &str| values.iter().find(|v| v["name"] == name).unwrap()["value"].clone();
     // This machine's memory and cores are read where Linux keeps them.
     let total = value("memory.totalMegabytes").as_u64().unwrap();
@@ -120,17 +126,21 @@ fn formula_1h_3_each_value_is_detected_with_how_and_when_and_a_declared_limit_on
 #[test]
 fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_maestros_signed_confirmation() {
     let fx = Fx::new("machine-confirmed", "published");
-    let old = "[host]\nmemoryMegabytes = 2048\njobs = 2\nnotes = [\"One heavy job at a time.\"]\n";
+    let old = "[host]\nmemoryMegabytes = 2048\njobs = 2\nnotes = [\"One heavy job at a time.\", \"ghp_0123456789abcdefABCDEF\"]\n";
     machine_file(&fx, old);
     // The retired keys count for nothing, and check says what each becomes; config still reads.
     let found = codes(&fx);
     let retired: Vec<&(String, String)> = found.iter().filter(|(c, _)| c == "MACHINE_KEY_RETIRED").collect();
     assert_eq!(retired.len(), 3, "{found:?}");
     let notes = retired.iter().find(|(_, d)| d.starts_with("host.notes")).unwrap();
+    // A note's text is never shown: it may hold anything, a credential too (F1H-5).
     assert!(
-        notes.1.contains("One heavy job at a time.")
+        notes.1.contains("2 values, not shown")
+            && !notes.1.contains("One heavy")
+            && !notes.1.contains("ghp_")
             && notes.1.contains("host.runs.")
-            && notes.1.contains("verify-part")
+            && notes.1.contains("verify-part"),
+        "{notes:?}"
     );
     assert!(found.iter().any(|(c, d)| c == "MACHINE_UNCONFIRMED" && d == "no maestro has confirmed it"), "{found:?}");
     let doc = fx.run(&["check", "--json"]).doc();
@@ -167,14 +177,30 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
     assert_eq!(fs::read(fx.folder().join("machine.toml")).unwrap(), before);
     assert!(!fx.folder().join("machine.confirmation").exists());
     let text = fx.run(&["machine", file]).stdout;
-    assert!(text.contains("host.notes = [\"One heavy job at a time.\"] (retirada, se descarta)"), "{text}");
+    assert!(text.contains("host.notes = […, …] (retirada, se descarta)") && !text.contains("ghp_"), "{text}");
     assert!(text.contains("No se escribió nada") && text.contains("Una clave que ya no vale"), "{text}");
+    // Without words it only shows: the synopsis says the words may be left out (F1H-12).
+    let help = fx.run(&["machine", "--help"]).stdout;
+    assert!(help.contains("fabrewk machine <file> [--say <words>]"), "{help}");
     assert!(!text.contains(&fabrewk_core::cli::say("es", "internal.missing", &[])), "{text}");
     // A proposal that still holds a retired key is refused, with nothing written.
     let notes = fx.home.join("machine.notes.toml");
     fs::write(&notes, "[host]\nnotes = [\"x\"]\n").unwrap();
     let ran = fx.run(&["machine", notes.to_str().unwrap(), "--say", "Confirmo los datos.", "--json"]);
     assert!(ran.status != 0 && ran.stdout.contains("SETTINGS_INVALID") && ran.stdout.contains("host.notes"), "{ran:?}");
+    // A key not in its own form is refused, as its consumers could not use it (F1H-6).
+    for bad in [
+        "[host]\nreads = [\"missing-equals\"]\n",
+        "[host]\nreads = [\".cargo/registry=relative/path\"]\n",
+        "[host]\nreads = [\"../up=/srv/registry\"]\n",
+        "[host]\nenvironment = [\"missing-equals\"]\n",
+        "[host]\nenvironment = [\"1X=a\"]\n",
+        "[host.runs.suite]\njobs = 0\n",
+    ] {
+        fs::write(&notes, bad).unwrap();
+        let ran = fx.run(&["machine", notes.to_str().unwrap(), "--json"]);
+        assert!(ran.status != 0 && ran.stdout.contains("not in the key's form"), "{bad}: {ran:?}");
+    }
     // The maestro's words: the file written with its confirmation, signed by their key.
     let ran =
         fx.run(&["machine", file, "--say", "Confirmo los datos de este equipo.", "--say-lang", "es-MX", "--json"]);
@@ -212,6 +238,11 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
     // A file changed by hand, or a confirmation signed by a key that is no maestro's, is reported.
     fs::write(fx.folder().join("machine.toml"), format!("{new}\n[host.runs.build]\njobs = 1\n")).unwrap();
     assert!(codes(&fx).iter().any(|(c, d)| c == "MACHINE_UNCONFIRMED" && d.contains("changed since")));
+    // Changed so that it no longer reads, it is still told apart from what was confirmed (F1H-7).
+    fs::write(fx.folder().join("machine.toml"), format!("{new}\n[host.runs.build]\njobs = \"x\"\n")).unwrap();
+    let found = codes(&fx);
+    assert!(found.iter().any(|(c, d)| c == "MACHINE_UNCONFIRMED" && d.contains("changed since")), "{found:?}");
+    assert!(found.iter().any(|(c, _)| c == "SETTINGS_INVALID"), "{found:?}");
     fs::write(fx.folder().join("machine.toml"), new).unwrap();
     assert!(codes(&fx).is_empty());
     let payload = fs::read(fx.folder().join("machine.confirmation")).unwrap();

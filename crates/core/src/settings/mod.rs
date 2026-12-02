@@ -327,6 +327,7 @@ impl Cx<'_> {
             Ok(value) if (path.starts_with("globals.") || path == "host.environment") && !portable(path, &value) => {
                 self.err(Code::SettingsInvalid, path, line, "a machine's data, a credential, or a need that is no name")
             }
+            Ok(value) if !form(path, &value) => self.err(Code::SettingsInvalid, path, line, "not in the key's form"),
             Ok(value) => {
                 self.out.values.insert(path.to_owned(), Entry { value, line });
             }
@@ -382,6 +383,24 @@ fn portable(path: &str, value: &Val) -> bool {
         // Nor a value that looks like a credential (F1G-12).
         "host.environment" => !texts.iter().any(|t| secret(t) || suspect(t, 0)),
         _ => texts.iter().all(|t| !suspect(t, 2) && (!path.ends_with(".needs") || name(t))),
+    }
+}
+
+/// The machine's keys' own forms (formula 1h point 3; F1H-6): a heavy run's limit is 1 or more; each of
+/// `host.environment`'s values is `NAME=value`, and each of `host.reads`' `<folder>=<path>`, a plain folder of the home
+/// and an absolute path.
+fn form(path: &str, value: &Val) -> bool {
+    let pairs = |ok: &dyn Fn(&str, &str) -> bool| matches!(value, Val::List(l) if l.iter().all(|s| s.split_once('=').is_some_and(|(a, b)| ok(a, b))));
+    let plain =
+        |f: &str| !f.is_empty() && Path::new(f).components().all(|c| matches!(c, std::path::Component::Normal(_)));
+    match path {
+        "host.environment" => pairs(&|n, _| {
+            !n.starts_with(|c: char| c.is_ascii_digit())
+                && plain(n)
+                && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        }),
+        "host.reads" => pairs(&|f, p| plain(f) && Path::new(p).is_absolute()),
+        _ => !(path.starts_with("host.runs.") && *value == Val::Int(0)),
     }
 }
 

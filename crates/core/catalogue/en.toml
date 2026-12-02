@@ -1038,6 +1038,11 @@ about = "What a global extension needs on this machine that it lacks (formula 1g
 reason = "A global extension declares, by name, an environment variable this machine does not set or a program it does not have in PATH."
 next = "Set the variable in the tool's own store or this machine's environment, or install the program; nothing of it goes in the project. Fabrewk only tells whether it is there."
 
+[code.MACHINE_CHANGED]
+about = "A machine's file that changed after it was shown for confirmation (formula 1h point 3)"
+reason = "The file given is not the one shown before the maestro's words: confirming it would sign what they did not see."
+next = "Show it again, read it, and confirm what it shows."
+
 [code.MACHINE_KEY_RETIRED]
 about = "A key of the machine's file that no longer holds (formula 1h point 3)"
 reason = "The private folder's machine.toml holds a key that no longer holds, such as host.notes; it counts for nothing."

@@ -896,7 +896,7 @@ Rechazos
 - `TOOL_FAILED`: Una herramienta externa falló; lo que imprimió se guarda como evidencia y nunca se muestra aquí.
 - `TOOL_MISSING`: Una herramienta que esto necesita no está en este equipo.
 
-## `fabrewk machine <file> --say <words> [--say-lang <tag>] [--json]`
+## `fabrewk machine <file> [--say <words>] [--say-lang <tag>] [--json]`
 
 Muestra lo que Fabrewk escribiría en la carpeta privada de este equipo a partir del archivo dado; con las palabras de un maestro, lo escribe con su confirmación firmada.
 
@@ -922,6 +922,7 @@ Rechazos
 - `WORDS_MISSING`: Un movimiento de persona necesita tus propias palabras, dadas con --say: no vacías y en texto UTF-8 válido.
 - `WORDS_COPIED`: Las palabras dadas son el ejemplo que imprime la ayuda, no las tuyas.
 - `SIGNATURE_UNCONFIRMED`: El movimiento que lleva un agente lo firma solo el agente SSH, y no dio ninguna firma: no se alcanza ningún agente SSH (SSH_AUTH_SOCK), no tiene la llave con que firma Git, o no se confirmó el uso de la llave.
+- `MACHINE_CHANGED`: El archivo dado no es el que se mostró antes de las palabras del maestro: confirmarlo firmaría lo que no vio.
 - `TOOL_FAILED`: Una herramienta externa falló; lo que imprimió se guarda como evidencia y nunca se muestra aquí.
 - `TOOL_MISSING`: Una herramienta que esto necesita no está en este equipo.
 

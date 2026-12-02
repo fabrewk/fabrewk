@@ -339,13 +339,14 @@ pub(super) fn run(cx: &Cx) -> Result<Out, Failed> {
         }
     }
     // C16: the machine's file, written by Fabrewk alone from what a maestro confirmed, with no retired key.
-    if let (Ok(f), Some(policy)) = (&folder, &cx.policy)
-        && let Ok(Some(machine)) = crate::machine::machine_file(f)
-    {
+    if let (Ok(f), Some(policy)) = (&folder, &cx.policy) {
         let file = f.join("machine.toml");
-        for (key, value) in &machine.retired {
+        // A file that does not validate is C1's; whether it is the one a maestro confirmed is still told (F1H-7).
+        let machine = crate::machine::machine_file(f).ok().flatten();
+        for (key, value) in machine.iter().flat_map(|m| &m.retired) {
+            // A note's text is not shown: it may hold anything, a credential too (F1H-5).
             let notes = match value {
-                settings::Val::List(l) => l.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join("; "),
+                settings::Val::List(l) => format!("{} values, not shown", l.len()),
                 settings::Val::Int(n) => n.to_string(),
                 other => format!("{other:?}"),
             };

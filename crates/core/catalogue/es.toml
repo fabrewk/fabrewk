@@ -912,6 +912,10 @@ next = "Define la variable en el almacén propio de la herramienta o en el entor
 reason = "El machine.toml de la carpeta privada tiene una clave que ya no vale, como host.notes; no cuenta para nada."
 next = "El integrador propone en qué se convierte cada uno de sus valores, y Fabrewk vuelve a escribir el archivo cuando un maestro lo confirma en el chat; nadie edita la carpeta privada a mano."
 
+[code.MACHINE_CHANGED]
+reason = "El archivo dado no es el que se mostró antes de las palabras del maestro: confirmarlo firmaría lo que no vio."
+next = "Muéstralo de nuevo, léelo y confirma lo que muestra."
+
 [code.MACHINE_UNCONFIRMED]
 reason = "Ningún maestro confirmó el machine.toml de la carpeta privada, cambió desde entonces, o su confirmación no la firma ningún maestro de la política vigente."
 next = "El integrador propone los datos del equipo, y Fabrewk los escribe cuando un maestro los confirma en el chat; nadie edita la carpeta privada a mano."

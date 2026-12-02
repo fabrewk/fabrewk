@@ -35,7 +35,7 @@ mod system {
         [Err(UNREAD.into()), Err(UNREAD.into())]
     }
 
-    pub fn read(m: &mut Machine, _: &Path, _: &Path, _: Option<&OsStr>) {
+    pub fn read(m: &mut Machine, _: &Path, _: &Path, _: Option<&OsStr>, _: Result<u64, String>) {
         for name in ["disk.repositoryFileSystem", "temporary.inMemory", "snapshots.repository"] {
             m.values.push(Detected { name, value: Err(UNREAD.into()), how: MEMORY });
         }
@@ -102,7 +102,7 @@ pub fn detect_core() -> Machine {
 /// found it and `path` to look for `snapper` in.
 pub fn detect(root: &Path, tmp: &Path, df: Option<&Path>, path: Option<&OsStr>) -> Machine {
     let mut m = detect_core();
-    let free = |dir: &Path| -> Result<Value, String> {
+    let df = |dir: &Path| -> Result<Vec<u8>, String> {
         let df = df.ok_or("df is not present")?;
         let out = Command::new(df)
             .arg("-Pk")
@@ -114,12 +114,18 @@ pub fn detect(root: &Path, tmp: &Path, df: Option<&Path>, path: Option<&OsStr>) 
             .stderr(Stdio::null())
             .output()
             .map_err(|e| format!("df: {}", e.kind()))?;
-        let kb = crate::candidate::available(&out.stdout).filter(|_| out.status.success());
-        kb.map(|kb| json!(kb / 1024)).ok_or_else(|| "df could not say how much space is free".to_owned())
+        out.status.success().then_some(out.stdout).ok_or_else(|| "df could not say how much space is free".to_owned())
     };
-    m.values.push(Detected { name: "disk.repositoryFreeMegabytes", value: free(root), how: "df -Pk" });
-    m.values.push(Detected { name: "disk.temporaryFreeMegabytes", value: free(tmp), how: "df -Pk" });
-    system::read(&mut m, root, tmp, path);
+    let column = |out: &Result<Vec<u8>, String>, back| {
+        let kb = out.clone().map(|o| crate::candidate::column(&o, back));
+        kb.and_then(|kb| kb.ok_or_else(|| "df could not say how much space is free".to_owned()))
+    };
+    let repository = df(root);
+    let free = |out| column(out, 1).map(|kb| json!(kb / 1024));
+    m.values.push(Detected { name: "disk.repositoryFreeMegabytes", value: free(&repository), how: "df -Pk" });
+    m.values.push(Detected { name: "disk.temporaryFreeMegabytes", value: free(&df(tmp)), how: "df -Pk" });
+    // The repository's file system's size, as statfs gives it: btrfs's unallocated space is read from it (F1H-2).
+    system::read(&mut m, root, tmp, path, column(&repository, 3).map(|kb| kb * 1024));
     m
 }
 

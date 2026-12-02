@@ -440,6 +440,7 @@ pub const COMMANDS: &[Command] = &[
             WordsMissing,
             WordsCopied,
             SignatureUnconfirmed,
+            MachineChanged,
             ToolFailed,
             ToolMissing,
         ],
@@ -732,7 +733,8 @@ pub fn synopsis(c: &Command) -> String {
     let mut out = format!("fabrewk {}{arg}", c.name);
     for f in c.flags.iter().filter(|f| **f != "help") {
         out += &match VALUES.iter().find(|v| v.0 == *f) {
-            Some((f, word)) if *f == "say" || needed(c, f) => format!(" --{f} <{word}>"),
+            // `machine` without words shows what it would write (F1H-12).
+            Some((f, word)) if (*f == "say" && c.name != "machine") || needed(c, f) => format!(" --{f} <{word}>"),
             Some((f @ ("widen" | "tool"), word)) => format!(" [--{f} <{word}>]…"),
             Some((f, word)) => format!(" [--{f} <{word}>]"),
             None => format!(" [--{f}]"),
