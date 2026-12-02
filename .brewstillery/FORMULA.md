@@ -274,6 +274,14 @@ Fabrewk dispatches its own work under this formula (alambique 6.48, 6.53; `boots
    proposed (the import's entry block in the canonical documentation language; a clear refusal for a signing key
    protected by a passphrase; the evidence `ssh-keygen` never keeps), the import's remaining frictions, and
    `run <stage>` as section 5 of the specification states it (D-111 point 5).
+   Among the import's frictions, the install line: the normal way to install Fabrewk becomes one short line that pipes
+   the installer into `sh` and leads to the onboarding questions, `curl -fsSL https://<address>/install.sh | sh`,
+   served from a stable address with no version in it and without curl's `--proto` and `--tlsv1.2` options. The
+   README, the installation guides and the release notes give it first; reading the script before running it stays
+   as the other way. The address is the maestro's decision before the task starts: a domain of the project's own, or,
+   without one, the organization's GitHub Pages. Criterion: on a machine without Fabrewk, the documented line installs
+   the release's binary after verifying its signature and checksum, and inside a Git repository with a terminal asks
+   the onboarding questions.
 3. Accepted as above; the external oracles hold for every accepted task: tests in a clean clone, the past-defect
    cases, Codex launched outside Fabrewk on the integrated commit, and the maestro's audit at each cut.
 4. The pilot's report compares both arms by the same measures and names what is not comparable.
