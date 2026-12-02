@@ -218,10 +218,14 @@ impl Adoption {
 
 /// The forms a policy about to be signed is held to, which one already in the record is not, as every adoption is
 /// read again when the record is replayed (F1H-27): a check's read folders are plain folders of the home, refused when
-/// adopted, approved or applied as they would be when it runs (F1H-26, F1H-30). `path` is the file it is read from.
+/// adopted or approved as they would be when it runs (F1H-26, F1H-30), and an import's first is blocked when assessed. `path` is the file it is read from.
 pub fn new_forms(path: &Path, settings: &Settings) -> Vec<Error> {
-    let reads = settings.values.iter().filter(|(k, _)| k.starts_with("checks.") && k.ends_with(".reads"));
-    let bad = reads.filter(|(_, e)| !matches!(&e.value, Val::List(l) if l.iter().all(|f| super::plain(f))));
+    let reads = |k: &str| k.starts_with("checks.") && k.ends_with(".reads");
+    // No value holds a NUL byte, which no path, argument or variable holds (F1H-29, F1H-34).
+    let bad = settings
+        .values
+        .iter()
+        .filter(|(k, e)| super::texts(&e.value).iter().any(|t| t.contains('\0') || reads(k) && !super::plain(t)));
     let why = |(key, e): (&String, &super::Entry)| format!("{key} (line {}): not in the key's form", e.line);
     bad.map(|b| refuse(Code::SettingsInvalid, Some(path), why(b))).collect()
 }

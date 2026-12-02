@@ -21,11 +21,14 @@ mod linux;
 #[cfg(target_os = "linux")]
 use linux as system;
 
-/// The readers of a system Fabrewk has none for yet: each value they read is none, with why.
-#[cfg(not(target_os = "linux"))]
-mod system {
+/// The readers of a system Fabrewk has no readers of its own for yet: the file system that holds the repository from
+/// `mount`'s listing (formula projected point 7), each other value none, with why. Built on Linux for its tests.
+#[cfg(any(test, not(target_os = "linux")))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+mod other {
     use super::{Detected, Machine};
-    use std::{ffi::OsStr, path::Path};
+    use serde_json::json;
+    use std::{ffi::OsStr, path::Path, process::Command, process::Stdio};
 
     const UNREAD: &str = "not yet detected on this system";
     pub const MEMORY: &str = "no reader on this system";
@@ -35,12 +38,35 @@ mod system {
         [Err(UNREAD.into()), Err(UNREAD.into())]
     }
 
-    pub fn read(m: &mut Machine, _: &Path, _: &Path, _: Option<&OsStr>, _: Result<u64, String>) {
-        for name in ["disk.repositoryFileSystem", "temporary.inMemory", "snapshots.repository"] {
+    pub fn read(m: &mut Machine, root: &Path, _: &Path, path: Option<&OsStr>, _: Result<u64, String>) {
+        let fstype = root.canonicalize().map_err(|e| format!("the repository: {}", e.kind())).and_then(|at| {
+            let mount = crate::detect::search(path, "mount").ok_or("mount is not in PATH")?;
+            let mut run = Command::new(mount);
+            run.env_clear().env("LC_ALL", "C").stdin(Stdio::null()).stderr(Stdio::null());
+            let out = run.output().map_err(|e| format!("mount: {}", e.kind()))?;
+            mounted(&String::from_utf8_lossy(&out.stdout), &at).ok_or_else(|| "no mount holds the repository".into())
+        });
+        m.values.push(Detected { name: "disk.repositoryFileSystem", value: fstype.map(|t| json!(t)), how: "mount" });
+        for name in ["temporary.inMemory", "snapshots.repository"] {
             m.values.push(Detected { name, value: Err(UNREAD.into()), how: MEMORY });
         }
     }
+
+    /// The type of the mount that holds `at` in a listing as macOS and the BSDs print it, `<source> on <point>
+    /// (<type>, <options>)`: the last listed whose point is its longest prefix.
+    pub fn mounted(listing: &str, at: &Path) -> Option<String> {
+        let mut best: Option<(usize, String)> = None;
+        for (point, kind) in listing.lines().filter_map(|l| l.split_once(" on ")?.1.rsplit_once(" (")) {
+            let kind = kind.split([',', ')']).next().unwrap_or_default().trim();
+            if !kind.is_empty() && at.starts_with(point) && best.as_ref().is_none_or(|(n, _)| point.len() >= *n) {
+                best = Some((point.len(), kind.to_owned()));
+            }
+        }
+        best.map(|(_, kind)| kind)
+    }
 }
+#[cfg(not(target_os = "linux"))]
+use other as system;
 /// The kinds of heavy run, each with its limits in the private folder (`host.runs.<kind>.*`).
 pub const RUNS: [&str; 4] = ["suite", "build", "mutation", "review"];
 
@@ -204,6 +230,42 @@ pub fn limit(limits: &[Limit], run: &str, name: &str) -> Option<u64> {
 mod tests {
     /// df's figures are read in kilobytes and given in bytes: the size btrfs's unallocated space is read from among
     /// them (F1H-2).
+    /// Another system's reader gives the file system that holds the repository from `mount`'s listing, each other value
+    /// none with why (formula projected point 7; F1H-35).
+    #[test]
+    fn another_system_s_file_system_is_read_from_its_mount_listing() {
+        use super::other::{mounted, read};
+        use std::path::Path;
+        let listing = "/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)\n\
+                       /dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled, nobrowse)\n\
+                       /dev/disk4s1 on /Volumes/My Disk (msdos, local, nodev, nosuid)\nnot a mount line\n";
+        assert_eq!(mounted(listing, Path::new("/Users/x")), Some("apfs".into()));
+        assert_eq!(mounted(listing, Path::new("/Volumes/My Disk/r")), Some("msdos".into()));
+        assert_eq!(mounted(listing, Path::new("/Volumes/My")), Some("apfs".into()));
+        assert_eq!(mounted("", Path::new("/")), None);
+        let bin = std::env::temp_dir().join(format!("fabrewk-mount-{}", std::process::id()));
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join("mount"), format!("#!/bin/sh\nprintf '%s' '{listing}'\n")).unwrap();
+        std::fs::set_permissions(bin.join("mount"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let shown = |path: Option<&std::ffi::OsStr>| {
+            let mut m = Machine { at: String::new(), values: Vec::new() };
+            read(&mut m, Path::new("/"), Path::new("/"), path, Ok(0));
+            m.values.into_iter().map(|d| (d.name, d.value)).collect::<Vec<_>>()
+        };
+        let none = Err("not yet detected on this system".to_owned());
+        let found = shown(Some(bin.as_os_str()));
+        std::fs::remove_dir_all(&bin).unwrap();
+        assert_eq!(
+            found,
+            [
+                ("disk.repositoryFileSystem", Ok(json!("apfs"))),
+                ("temporary.inMemory", none.clone()),
+                ("snapshots.repository", none.clone())
+            ]
+        );
+        assert_eq!(shown(Some(std::ffi::OsStr::new(""))).remove(0).1, Err("mount is not in PATH".to_owned()));
+    }
+
     #[test]
     fn why_the_cores_are_none_is_the_error_s_kind() {
         let n = std::num::NonZeroUsize::new(4).unwrap();

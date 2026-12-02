@@ -26,7 +26,8 @@ pub fn memory() -> [Result<u64, String>; 2] {
 /// `path`), and btrfs's space when the repository is on btrfs, its file system's `size` given. Why a value is none names
 /// no path of the machine (F1H-3).
 pub fn read(m: &mut Machine, root: &Path, tmp: &Path, path: Option<&OsStr>, size: Result<u64, String>) {
-    let mounts = std::fs::read_to_string("/proc/self/mounts").map_err(|e| format!("/proc/self/mounts: {}", e.kind()));
+    // Read as bytes: a mount's point need not be UTF-8 (F1H-36).
+    let mounts = std::fs::read("/proc/self/mounts").map_err(|e| format!("/proc/self/mounts: {}", e.kind()));
     let of = |p: &Path, what: &str| -> Result<Mount, String> {
         let at = p.canonicalize().map_err(|e| format!("{what}: {}", e.kind()))?;
         mount_of(mounts.as_deref().map_err(Clone::clone)?, &at).ok_or_else(|| format!("no mount holds {what}"))
@@ -108,11 +109,10 @@ pub struct Mount {
 }
 
 /// The mount that holds `path` (canonical): the last listed whose point is its longest prefix, as the kernel stacks
-/// them. The points' and devices' escapes (`\040` for a space) are undone.
-pub fn mount_of(mounts: &str, path: &Path) -> Option<Mount> {
-    let unescape = |s: &str| {
+/// them. The points' and devices' escapes (`\040` for a space) are undone; their bytes need not be UTF-8.
+pub fn mount_of(mounts: &[u8], path: &Path) -> Option<Mount> {
+    let unescape = |b: &[u8]| {
         let mut out = Vec::new();
-        let b = s.as_bytes();
         let mut i = 0;
         while i < b.len() {
             let octal = b.get(i + 1..i + 4).filter(|d| b[i] == b'\\' && d.iter().all(|c| (b'0'..=b'7').contains(c)));
@@ -130,15 +130,15 @@ pub fn mount_of(mounts: &str, path: &Path) -> Option<Mount> {
         PathBuf::from(<std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(out))
     };
     let mut best: Option<Mount> = None;
-    for line in mounts.lines() {
-        let f: Vec<&str> = line.split(' ').collect();
+    for line in mounts.split(|b| *b == b'\n') {
+        let f: Vec<&[u8]> = line.split(|b| *b == b' ').collect();
         if f.len() < 3 {
             continue;
         }
         let point = unescape(f[1]);
         let longer = best.as_ref().is_none_or(|b| point.as_os_str().len() >= b.point.as_os_str().len());
         if path.starts_with(&point) && longer {
-            best = Some(Mount { source: unescape(f[0]), point, fstype: f[2].to_owned() });
+            best = Some(Mount { source: unescape(f[0]), point, fstype: String::from_utf8_lossy(f[2]).into_owned() });
         }
     }
     best
@@ -211,9 +211,9 @@ mod tests {
         assert_eq!(kilobytes(meminfo, "Mem"), None);
         let mounts = "/dev/sda1 / btrfs rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n/dev/sda1 /home btrfs rw 0 0\n\
                       /dev/disk/by-label/My\\040Disk /home/a\\040b ext4 rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n";
-        let at = |p: &str| mount_of(mounts, Path::new(p)).map(|m| (m.point, m.fstype));
+        let at = |p: &str| mount_of(mounts.as_bytes(), Path::new(p)).map(|m| (m.point, m.fstype));
         // A device's path is unescaped as its point is (F1H-25).
-        let device = |p: &str| mount_of(mounts, Path::new(p)).map(|m| m.source);
+        let device = |p: &str| mount_of(mounts.as_bytes(), Path::new(p)).map(|m| m.source);
         assert_eq!(device("/home/a b/c"), Some("/dev/disk/by-label/My Disk".into()));
         assert_eq!(at("/tmp/x"), Some(("/tmp".into(), "tmpfs".into())));
         assert_eq!(at("/home/xel"), Some(("/home".into(), "btrfs".into())));
@@ -222,9 +222,16 @@ mod tests {
         assert_eq!(at("/usr"), Some(("/".into(), "btrfs".into())));
         // A line with fewer than three fields is skipped; one with three is read; digits are an escape only after `\`.
         let mounts = "tmpfs /x tmpfs\nbroken /y\n/dev/sdc /data/v123x ext4 rw 0 0\n";
+        let mounts = mounts.as_bytes();
         assert_eq!(mount_of(mounts, Path::new("/x/a")).map(|m| m.fstype), Some("tmpfs".into()));
         assert_eq!(mount_of(mounts, Path::new("/y/a")), None);
         assert_eq!(mount_of(mounts, Path::new("/data/v123x/a")).map(|m| m.point), Some("/data/v123x".into()));
+        // A mount whose point is no UTF-8 hides none of the others, and is found by its own bytes (F1H-36).
+        let mounts = b"/dev/sda1 / ext4 rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n/dev/sdb /mnt/\xff ext4 rw 0 0\n";
+        assert_eq!(mount_of(mounts, Path::new("/tmp/x")).map(|m| m.fstype), Some("tmpfs".into()));
+        let odd =
+            PathBuf::from(<std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(b"/mnt/\xff/r".to_vec()));
+        assert_eq!(mount_of(mounts, &odd).map(|m| m.source), Some("/dev/sdb".into()));
     }
 
     #[test]

@@ -201,6 +201,8 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
         "[host]\nenvironment = [\"1X=a\"]\n",
         "[host]\nenvironment = [\"A-B=a\"]\n",
         "[host]\nenvironment = [\"RUST_LOG=debug\\u0000trace\"]\n",
+        "[host]\nscope = [\"true\", \"x\\u0000y\"]\n",
+        "[host.cleanup.c]\ncommand = [\"true\", \"x\\u0000y\"]\nby = \"agent\"\n",
         "[host.runs.suite]\njobs = 0\n",
     ] {
         fs::write(&notes, bad).unwrap();
@@ -211,6 +213,12 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
     fs::write(&notes, "[host]\nenvironment = [\"RUST_LOG_STYLE2=never\"]\n").unwrap();
     let ran = fx.run(&["machine", notes.to_str().unwrap(), "--json"]);
     assert_eq!(ran.status, 0, "{ran:?}");
+    // A machine's file that no longer reads, as a later binary's form makes it, is replaced by one that does (F1H-33).
+    let kept = fs::read(fx.folder().join("machine.toml")).unwrap();
+    fs::write(fx.folder().join("machine.toml"), "[host]\nenvironment = [\"RUST_LOG=debug\\u0000trace\"]\n").unwrap();
+    let ran = fx.run(&["machine", notes.to_str().unwrap(), "--json"]);
+    assert_eq!((ran.status, ran.doc()["written"].clone()), (0, json!(false)), "{ran:?}");
+    fs::write(fx.folder().join("machine.toml"), kept).unwrap();
     // The maestro's words: the file written with its confirmation, signed by their key.
     let ran =
         fx.run(&["machine", file, "--say", "Confirmo los datos de este equipo.", "--say-lang", "es-MX", "--json"]);

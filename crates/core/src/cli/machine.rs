@@ -32,6 +32,11 @@ struct Change {
     lines: Vec<(&'static str, String, String)>,
 }
 
+/// Whether the folder's machine file is a regular file, never followed.
+fn regular(folder: &Path) -> bool {
+    std::fs::symlink_metadata(folder.join("machine.toml")).is_ok_and(|m| m.is_file())
+}
+
 fn change(cx: &Cx, file: &str) -> Result<Change, Failed> {
     let path = Path::new(file);
     let (text, new) = settings::read_text(path, Level::Machine).map_err(Failed::Refused)?;
@@ -42,7 +47,12 @@ fn change(cx: &Cx, file: &str) -> Result<Change, Failed> {
         return Err(refuse(Code::SettingsInvalid, Some(path), why).into());
     }
     let folder = cx.folder()?;
-    let old = crate::machine::machine_file(&folder).map_err(Failed::Refused)?;
+    let old = match crate::machine::machine_file(&folder) {
+        // A regular file that no longer reads, a later binary's form among why, is replaced whole: nothing of it is
+        // shown (F1H-33). What the folder's checks refuse stays refused, as does what is no regular file.
+        Err(e) if e.iter().all(|e| e.code() == Some(Code::SettingsInvalid)) && regular(&folder) => None,
+        old => old.map_err(Failed::Refused)?,
+    };
     let replaces = std::fs::read(folder.join("machine.toml")).ok().map(|b| sha256_hex(&b));
     let values = |s: Option<&settings::Settings>| -> BTreeMap<String, Val> {
         s.map(|s| s.values.iter().map(|(k, e)| (k.clone(), e.value.clone())).collect()).unwrap_or_default()

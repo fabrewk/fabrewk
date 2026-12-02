@@ -368,11 +368,7 @@ impl Cx<'_> {
 /// Whether a global extension's value is the same on every machine: no path of a home or a user, nothing shaped as a
 /// key or a token, and each need a plain name (formula 1g point 1). A suspicion, never a proof that none is there.
 fn portable(path: &str, value: &Val) -> bool {
-    let texts = match value {
-        Val::Str(s) => vec![s.as_str()],
-        Val::List(l) => l.iter().map(String::as_str).collect(),
-        _ => vec![],
-    };
+    let texts = texts(value);
     let name = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-@".contains(&b));
     // This machine's environment names no secret, which `config` would show (F1G-12).
     let secret = |t: &str| {
@@ -394,14 +390,24 @@ fn portable(path: &str, value: &Val) -> bool {
 fn form(path: &str, value: &Val) -> bool {
     let pairs = |ok: &dyn Fn(&str, &str) -> bool| matches!(value, Val::List(l) if l.iter().all(|s| s.split_once('=').is_some_and(|(a, b)| ok(a, b))));
     match path {
-        "host.environment" => pairs(&|n, v| {
+        // A machine's key holds no NUL byte, which no path, argument or variable holds (F1H-29, F1H-31, F1H-34).
+        _ if path.starts_with("host.") && texts(value).iter().any(|t| t.contains('\0')) => false,
+        "host.environment" => pairs(&|n, _| {
             !n.starts_with(|c: char| c.is_ascii_digit())
                 && plain(n)
                 && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-                && !v.contains('\0')
         }),
-        "host.reads" => pairs(&|f, p| plain(f) && Path::new(p).is_absolute() && !p.contains('\0')),
+        "host.reads" => pairs(&|f, p| plain(f) && Path::new(p).is_absolute()),
         _ => !(path.starts_with("host.runs.") && *value == Val::Int(0)),
+    }
+}
+
+/// A value's texts: a text's own, or a list's items.
+pub(crate) fn texts(value: &Val) -> Vec<&str> {
+    match value {
+        Val::Str(s) => vec![s.as_str()],
+        Val::List(l) => l.iter().map(String::as_str).collect(),
+        _ => vec![],
     }
 }
 

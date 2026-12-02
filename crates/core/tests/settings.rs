@@ -272,6 +272,10 @@ fn f1h_26_f1h_29_a_check_s_read_folders_are_in_their_form_when_adopted() {
         let form = |e: &fabrewk_core::Error| format!("{e:?}").contains("checks.c.reads (line");
         assert!(errors.iter().any(|e| e.code() == Some(Code::SettingsInvalid) && form(e)), "{bad}: {errors:?}");
     }
+    // Nor does any of a new policy's values hold a NUL byte, a check's command among them (F1H-34).
+    write_settings(&f, &project_file(&f, "\n[checks.c]\ncommand = [\"true\", \"x\\u0000y\"]\n"));
+    let errors = settings::adopt(&f.domain, None, &[], None).unwrap_err();
+    assert!(errors.iter().any(|e| format!("{e:?}").contains("checks.c.command (line")), "{errors:?}");
 }
 
 /// A policy adopted before a check's read folders were held to their form still reads when the record is replayed;
