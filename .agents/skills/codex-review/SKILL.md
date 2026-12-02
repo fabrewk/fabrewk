@@ -3,7 +3,8 @@ name: codex-review
 description: Launches and records Codex's independent review of a part or a cut of Fabrewk - a disposable clone under target/, a copy of the Cargo registry, codex exec in the scope the machine declares with no network, a prompt scoped to correctness and coverage of the change, and each pass recorded with its confirmed blocking findings. Use when a part's or a cut's code or documents are ready for Codex's review, or for a re-check after corrections.
 ---
 
-> **Fabrewk skill (part 7s, D-060; split by formula 1g point 6; its keys by formula 1h point 3).** Its method only:
+> **Fabrewk skill (part 7s, D-060; split by formula 1g point 6; its keys by formula 1h point 3; the platforms by the
+> projected point 7).** Its method only:
 > this machine's figures (the review's scope and limits, the toolchain's environment, where the Cargo registry is)
 > are what Fabrewk detects of it and what its private folder declares, which no agent reads; `fabrewk config --json`
 > shows both: `host.values`, `host.limits` and the keys `host.*` (source `declared`). `RULES.md` and the maestro's
@@ -52,6 +53,11 @@ to the decisions that fix it. It says:
 - That an interpretation written in the specification or the formula, or approved by the maestro, may be challenged
   only if it contradicts a requirement, a past-defect case or an acceptance criterion, citing which.
 - What to look for, in order of importance, specific to the part.
+- That what the change ties to one system is kept apart (alambique 6.46; the formula's projected platforms, point 7):
+  each piece that depends on the platform says which system it is for and lives in that system's module, apart from
+  what every system shares, and on a system it does not reach yet the feature says so instead of guessing. A piece
+  that mixes them, or that assumes this machine's system, file system or architecture, is a finding; the ports
+  themselves are not in the part unless the formula puts them there.
 - The form of each finding: an identifier continuing the part's numbering (`F1G-n` for subphase 1g), blocking or not,
   file and line, a concrete failing input or scenario (a command to reproduce it is best), and what it violates; no
   style findings; a last line `accept` if no blocking finding is confirmed, `reject` otherwise; the report written to
