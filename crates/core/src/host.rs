@@ -44,6 +44,8 @@ mod other {
             let mut run = Command::new(mount);
             run.env_clear().env("LC_ALL", "C").stdin(Stdio::null()).stderr(Stdio::null());
             let out = run.output().map_err(|e| format!("mount: {}", e.kind()))?;
+            // A listing cut short by a failure is no listing (F1H-40).
+            out.status.success().then_some(()).ok_or("mount could not list the mounts")?;
             mounted(&String::from_utf8_lossy(&out.stdout), &at).ok_or_else(|| "no mount holds the repository".into())
         });
         m.values.push(Detected { name: "disk.repositoryFileSystem", value: fstype.map(|t| json!(t)), how: "mount" });
@@ -53,10 +55,13 @@ mod other {
     }
 
     /// The type of the mount that holds `at` in a listing as macOS and the BSDs print it, `<source> on <point>
-    /// (<type>, <options>)`: the last listed whose point is its longest prefix.
+    /// (<type>, <options>)`: the last listed whose point is its longest prefix. A source may hold ` on ` too: each place
+    /// the point may start is tried (F1H-38).
     pub fn mounted(listing: &str, at: &Path) -> Option<String> {
         let mut best: Option<(usize, String)> = None;
-        for (point, kind) in listing.lines().filter_map(|l| l.split_once(" on ")?.1.rsplit_once(" (")) {
+        let rows = listing.lines().filter_map(|l| Some((l, l.rsplit_once(" (")?)));
+        let points = rows.flat_map(|(l, (_, kind))| l.match_indices(" on ").map(move |(i, _)| (&l[i + 4..], kind)));
+        for (point, kind) in points.map(|(p, kind)| (p.rsplit_once(" (").map_or(p, |(p, _)| p), kind)) {
             let kind = kind.split([',', ')']).next().unwrap_or_default().trim();
             if !kind.is_empty() && at.starts_with(point) && best.as_ref().is_none_or(|(n, _)| point.len() >= *n) {
                 best = Some((point.len(), kind.to_owned()));
@@ -238,10 +243,12 @@ mod tests {
         use std::path::Path;
         let listing = "/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)\n\
                        /dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled, nobrowse)\n\
-                       /dev/disk4s1 on /Volumes/My Disk (msdos, local, nodev, nosuid)\nnot a mount line\n";
+                       /dev/disk4s1 on /Volumes/My Disk (msdos, local, nodev, nosuid)\nnot a mount line\n\
+                       /srv/Build on Disk on /mnt/checkout (nullfs, local)\n";
         assert_eq!(mounted(listing, Path::new("/Users/x")), Some("apfs".into()));
         assert_eq!(mounted(listing, Path::new("/Volumes/My Disk/r")), Some("msdos".into()));
         assert_eq!(mounted(listing, Path::new("/Volumes/My")), Some("apfs".into()));
+        assert_eq!(mounted(listing, Path::new("/mnt/checkout/project")), Some("nullfs".into()));
         assert_eq!(mounted("", Path::new("/")), None);
         let bin = std::env::temp_dir().join(format!("fabrewk-mount-{}", std::process::id()));
         std::fs::create_dir_all(&bin).unwrap();
@@ -254,7 +261,6 @@ mod tests {
         };
         let none = Err("not yet detected on this system".to_owned());
         let found = shown(Some(bin.as_os_str()));
-        std::fs::remove_dir_all(&bin).unwrap();
         assert_eq!(
             found,
             [
@@ -264,6 +270,11 @@ mod tests {
             ]
         );
         assert_eq!(shown(Some(std::ffi::OsStr::new(""))).remove(0).1, Err("mount is not in PATH".to_owned()));
+        // A listing a failed mount printed is none, with why (F1H-40).
+        std::fs::write(bin.join("mount"), format!("#!/bin/sh\nprintf '%s' '{listing}'\nexit 1\n")).unwrap();
+        let failed = shown(Some(bin.as_os_str())).remove(0).1;
+        std::fs::remove_dir_all(&bin).unwrap();
+        assert_eq!(failed, Err("mount could not list the mounts".to_owned()));
     }
 
     #[test]

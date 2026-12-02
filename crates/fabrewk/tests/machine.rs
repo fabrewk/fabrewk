@@ -218,6 +218,11 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
     fs::write(fx.folder().join("machine.toml"), "[host]\nenvironment = [\"RUST_LOG=debug\\u0000trace\"]\n").unwrap();
     let ran = fx.run(&["machine", notes.to_str().unwrap(), "--json"]);
     assert_eq!((ran.status, ran.doc()["written"].clone()), (0, json!(false)), "{ran:?}");
+    assert_eq!(ran.doc()["changes"][0], json!({"change": "unread", "key": "machine.toml", "value": ""}), "{ran:?}");
+    // An empty proposal still says the file there is replaced, never that nothing changes (F1H-39).
+    fs::write(&notes, "[host]\n").unwrap();
+    let text = fx.run(&["machine", notes.to_str().unwrap()]).stdout;
+    assert!(text.contains("machine.toml ya no se lee: se reemplaza entero") && !text.contains("Nada cambia"), "{text}");
     fs::write(fx.folder().join("machine.toml"), kept).unwrap();
     // The maestro's words: the file written with its confirmation, signed by their key.
     let ran =

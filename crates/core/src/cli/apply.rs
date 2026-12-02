@@ -23,11 +23,14 @@ fn changed(why: &str) -> Error {
     refuse(Code::PlanChanged, None, why.to_owned())
 }
 
-/// The first policy, from the plan's project file. Held to no new policy's form: an import's is when assessed, and a
-/// recorded plan's adoption may be in the record already, which a later binary finishes (F1H-32).
-fn planned(domain: &Path, plan: &Value) -> Result<Policy, Failed> {
+/// The first policy, from the plan's project file: held to a new policy's forms unless the record holds its adoption
+/// already, which an earlier binary may have signed and a later one finishes (F1H-32, F1H-37).
+fn planned(domain: &Path, plan: &Value, adopted: bool) -> Result<Policy, Failed> {
     let text = crate::identity::planned_policy(plan).ok_or_else(|| changed("the plan creates no project file"))?;
     let settings = settings::parse(&domain.join("settings.toml"), text, Level::Project)?;
+    if let Some(e) = settings::new_forms(&domain.join("settings.toml"), &settings).into_iter().find(|_| !adopted) {
+        return Err(e.into());
+    }
     // The first policy brings no global extension: each enters through its proposal (F1G-29).
     if crate::globals::globals_changed("", text) {
         let why = "the project file declares a global extension, which enters through its proposal once installed";
@@ -66,7 +69,8 @@ pub(super) fn run(cx: &Cx, command: &'static Command, digest: &str, options: &Op
         }
     };
     // The policy, the signer and the mode come from the plan, not from the record (P10O-4).
-    let policy = planned(&cx.domain, &plan)?;
+    let adopted = record.iter().flat_map(|r| r.streams.get("project")).flatten().any(|e| e.kind == "policy-adopted");
+    let policy = planned(&cx.domain, &plan, adopted)?;
     let (alias, actor, signer) = write::person(cx, &policy, "assessed")?;
     // The words' tag is `--say-lang`, else the first maestro's language: the plan's project file gives it as the
     // canonical language, which `languages.agentInteraction` defaults to, and their own file as that key.
@@ -402,13 +406,18 @@ fn out(cx: &Cx, digest: &str, applied: Option<(&Written, &[String], Publication)
 
 #[cfg(test)]
 mod tests {
-    /// A recorded plan's first policy reads whatever form a later binary holds a new one to: its adoption may be in
-    /// the record already, and `apply` finishes it (F1H-32).
+    /// A recorded plan's first policy, once the record holds its adoption, reads whatever form a later binary holds a
+    /// new one to, and `apply` finishes it (F1H-32); before, it is held to them (F1H-37).
     #[test]
-    fn a_recorded_plan_s_policy_reads_whatever_form_a_later_binary_holds_new_ones_to() {
+    fn a_recorded_plan_s_policy_is_held_to_a_new_one_s_forms_until_it_is_adopted() {
         let text = "[project]\nname = \"x\"\n\n[checks.c]\ncommand = [\"true\"]\nreads = [\"../store\"]\n";
         let file = serde_json::json!({"path": ".brewstillery/settings.toml", "action": "create", "content": text});
-        let policy = super::planned(std::path::Path::new("/nonexistent"), &serde_json::json!({"files": [file]}));
-        assert_eq!(policy.ok().map(|p| p.text), Some(text.to_owned()));
+        let plan = serde_json::json!({"files": [file]});
+        let planned = |adopted| super::planned(std::path::Path::new("/nonexistent"), &plan, adopted);
+        assert_eq!(planned(true).ok().map(|p| p.text), Some(text.to_owned()));
+        match planned(false) {
+            Err(super::Failed::Refused(e)) => assert_eq!(e[0].code(), Some(crate::code::Code::SettingsInvalid)),
+            other => panic!("{:?}", other.ok().map(|p| p.text)),
+        }
     }
 }

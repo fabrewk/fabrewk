@@ -47,18 +47,22 @@ fn change(cx: &Cx, file: &str) -> Result<Change, Failed> {
         return Err(refuse(Code::SettingsInvalid, Some(path), why).into());
     }
     let folder = cx.folder()?;
-    let old = match crate::machine::machine_file(&folder) {
-        // A regular file that no longer reads, a later binary's form among why, is replaced whole: nothing of it is
-        // shown (F1H-33). What the folder's checks refuse stays refused, as does what is no regular file.
-        Err(e) if e.iter().all(|e| e.code() == Some(Code::SettingsInvalid)) && regular(&folder) => None,
-        old => old.map_err(Failed::Refused)?,
-    };
+    // A regular file that no longer reads, a later binary's form among why, is replaced whole, which the preview says;
+    // nothing of it is shown (F1H-33, F1H-39). What the folder's checks refuse stays refused, as does what is no
+    // regular file.
+    let read = crate::machine::machine_file(&folder);
+    let unread =
+        matches!(&read, Err(e) if e.iter().all(|e| e.code() == Some(Code::SettingsInvalid)) && regular(&folder));
+    let old = if unread { None } else { read.map_err(Failed::Refused)? };
     let replaces = std::fs::read(folder.join("machine.toml")).ok().map(|b| sha256_hex(&b));
     let values = |s: Option<&settings::Settings>| -> BTreeMap<String, Val> {
         s.map(|s| s.values.iter().map(|(k, e)| (k.clone(), e.value.clone())).collect()).unwrap_or_default()
     };
     let (before, after) = (values(old.as_ref()), values(Some(&new)));
     let mut lines = Vec::new();
+    if unread {
+        lines.push(("unread", "machine.toml".to_owned(), String::new()));
+    }
     for (k, v) in &after {
         match before.get(k) {
             None => lines.push(("added", k.clone(), shown(v))),
@@ -94,7 +98,10 @@ fn render(cx: &Cx, c: &Change) -> String {
     }
     for (how, key, value) in &c.lines {
         // A retired key has no words of its own any more (formula 1h point 3).
-        let about = if *how == "retired" { cx.t("machine.retired-about", &[]) } else { super::config::about(cx, key) };
+        let about = match *how {
+            "retired" | "unread" => cx.t(&format!("machine.{how}-about"), &[]),
+            _ => super::config::about(cx, key),
+        };
         text += &format!("  {}\n      {about}\n", cx.t(&format!("machine.{how}"), &[("key", key), ("value", value)]));
     }
     text
