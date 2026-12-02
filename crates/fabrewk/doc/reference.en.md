@@ -28,7 +28,7 @@ Compact form (--compact), each line's tag and fields; a field written as a dot i
 - `fabrewk.status/7` `local`: evidence tmp
 - `fabrewk.status/7` `skills`: tool listed names/* shadows/*
 - `fabrewk.status/7` `detected`: name value how at why
-- `fabrewk.status/7` `limit`: run name value source detected declared
+- `fabrewk.status/7` `limit`: kind name value source detected declared
 - `fabrewk.status/7` `next`: .
 - `fabrewk.subject/4` `subject`: id subject state stage lang allowed/*
 - `fabrewk.subject/4` `goal`: goal
@@ -62,7 +62,7 @@ Compact form (--compact), each line's tag and fields; a field written as a dot i
 - `fabrewk.config/6` `control`: subject at guard control
 - `fabrewk.config/6` `residual`: from risk
 - `fabrewk.config/6` `detected`: name value how at why
-- `fabrewk.config/6` `limit`: run name value source detected declared
+- `fabrewk.config/6` `limit`: kind name value source detected declared
 - `fabrewk.value/1` `value`: key source from value
 
 Refusals
@@ -92,7 +92,7 @@ Compact form (--compact), each line's tag and fields; a field written as a dot i
 - `fabrewk.check/4` `finding`: check severity code path detail run
 - `fabrewk.check/4` `skills`: tool listed names/* shadows/*
 - `fabrewk.check/4` `detected`: name value how at why
-- `fabrewk.check/4` `limit`: run name value source detected declared
+- `fabrewk.check/4` `limit`: kind name value source detected declared
 
 | | Verifies | Codes | Control |
 | --- | --- | --- | --- |

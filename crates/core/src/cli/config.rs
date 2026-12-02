@@ -117,7 +117,7 @@ pub(super) fn host(cx: &Cx, eff: Option<&Effective>) -> (Value, String) {
     }
     let limits: Vec<Value> = limits
         .iter()
-        .map(|l| json!({"run": l.run, "name": l.name, "value": l.value, "source": l.source, "detected": l.detected, "declared": l.declared}))
+        .map(|l| json!({"kind": l.run, "name": l.name, "value": l.value, "source": l.source, "detected": l.detected, "declared": l.declared}))
         .collect();
     (json!({"at": m.at, "values": m.doc(), "limits": limits}), text)
 }

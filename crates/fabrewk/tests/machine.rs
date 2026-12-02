@@ -33,7 +33,7 @@ fn machine_file(fx: &Fx, text: &str) {
 
 fn limit<'a>(host: &'a Value, run: &str, name: &str) -> &'a Value {
     let all = host["limits"].as_array().unwrap();
-    all.iter().find(|l| l["run"] == run && l["name"] == name).unwrap_or_else(|| panic!("{run}.{name}: {host}"))
+    all.iter().find(|l| l["kind"] == run && l["name"] == name).unwrap_or_else(|| panic!("{run}.{name}: {host}"))
 }
 
 fn codes(fx: &Fx) -> Vec<(String, String)> {
@@ -78,7 +78,7 @@ fn formula_1h_3_each_value_is_detected_with_how_and_when_and_a_declared_limit_on
     // Lowered to what is detected, kept when below it, and only declared when nothing derives it.
     assert_eq!(
         limit(host, "suite", "memoryMegabytes"),
-        &json!({"run": "suite", "name": "memoryMegabytes", "value": total / 2, "source": "lowered", "detected": total / 2, "declared": 100000000})
+        &json!({"kind": "suite", "name": "memoryMegabytes", "value": total / 2, "source": "lowered", "detected": total / 2, "declared": 100000000})
     );
     assert_eq!(limit(host, "suite", "jobs")["value"], json!(cores));
     assert_eq!(limit(host, "suite", "jobs")["source"], "lowered");
