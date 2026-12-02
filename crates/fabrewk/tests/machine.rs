@@ -196,6 +196,7 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
         "[host]\nreads = [\"missing-equals\"]\n",
         "[host]\nreads = [\".cargo/registry=relative/path\"]\n",
         "[host]\nreads = [\"../up=/srv/registry\"]\n",
+        "[host]\nreads = [\".cargo/registry=/srv/a\\u0000b\"]\n",
         "[host]\nenvironment = [\"missing-equals\"]\n",
         "[host]\nenvironment = [\"1X=a\"]\n",
         "[host]\nenvironment = [\"A-B=a\"]\n",

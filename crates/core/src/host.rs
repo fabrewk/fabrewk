@@ -117,11 +117,11 @@ pub fn detect(root: &Path, tmp: &Path, df: Option<&Path>, path: Option<&OsStr>) 
         out.status.success().then_some(out.stdout).ok_or_else(|| "df could not say how much space is free".to_owned())
     };
     let repository = df(root);
-    let free = |out| bytes(out, 1).map(|free| json!(free / (1024 * 1024)));
+    let free = |out| megabytes_free(out).map(|mb| json!(mb));
     m.values.push(Detected { name: "disk.repositoryFreeMegabytes", value: free(&repository), how: "df -Pk" });
     m.values.push(Detected { name: "disk.temporaryFreeMegabytes", value: free(&df(tmp)), how: "df -Pk" });
     // The repository's file system's size, as statfs gives it: btrfs's unallocated space is read from it (F1H-2).
-    system::read(&mut m, root, tmp, path, bytes(&repository, 3));
+    system::read(&mut m, root, tmp, path, size(&repository));
     m
 }
 
@@ -130,10 +130,21 @@ fn count(cores: std::io::Result<std::num::NonZeroUsize>) -> Result<Value, String
     cores.map(|n| json!(n.get())).map_err(|e| format!("available_parallelism: {}", e.kind()))
 }
 
-/// A figure of `df -Pk`'s output `out`, in bytes: its free space with `back` 1, its size with 3.
-fn bytes(out: &Result<Vec<u8>, String>, back: usize) -> Result<u64, String> {
+/// A figure of `df -Pk`'s output `out`, in kilobytes: its free space with `back` 1, its size with 3.
+fn kilobytes(out: &Result<Vec<u8>, String>, back: usize) -> Result<u64, String> {
     let kb = crate::candidate::column(out.as_ref().map_err(String::clone)?, back);
-    kb.map(|kb| kb * 1024).ok_or_else(|| "df could not say how much space is free".to_owned())
+    kb.ok_or_else(|| "df could not say how much space is free".to_owned())
+}
+
+/// The free space `df -Pk`'s output `out` gives, in megabytes: read from kilobytes, never through bytes (F1H-28).
+fn megabytes_free(out: &Result<Vec<u8>, String>) -> Result<u64, String> {
+    kilobytes(out, 1).map(|kb| kb / 1024)
+}
+
+/// The file system's size in bytes, as `df -Pk`'s output `out` gives it; none when it is beyond a count of bytes
+/// (F1H-28).
+fn size(out: &Result<Vec<u8>, String>) -> Result<u64, String> {
+    kilobytes(out, 3)?.checked_mul(1024).ok_or_else(|| "df gave a size beyond a count of bytes".to_owned())
 }
 
 /// One limit of a heavy run: its value, where it comes from (`detected`, `declared`, `lowered` when a declared value
@@ -205,10 +216,16 @@ mod tests {
     fn df_figures_are_given_in_bytes() {
         let out =
             Ok(b"Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 3000 1000 2000 34% /\n".to_vec());
-        assert_eq!((super::bytes(&out, 1), super::bytes(&out, 3)), (Ok(2000 * 1024), Ok(3000 * 1024)));
+        assert_eq!((super::kilobytes(&out, 1), super::size(&out)), (Ok(2000), Ok(3000 * 1024)));
         let none = Err("df could not say how much space is free".to_owned());
-        assert_eq!(super::bytes(&Ok(b"Filesystem\n".to_vec()), 3), none);
-        assert_eq!(super::bytes(&Err("df: not found".to_owned()), 3), Err("df: not found".to_owned()));
+        assert_eq!(super::size(&Ok(b"Filesystem\n".to_vec())), none);
+        assert_eq!(super::size(&Err("df: not found".to_owned())), Err("df: not found".to_owned()));
+        // A figure beyond a count of bytes is none, never wrapped; free space is read in kilobytes, whole (F1H-28).
+        let huge = b"Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 18014398509481984 0 18014398509481984 0% /\n";
+        let huge = Ok(huge.to_vec());
+        assert_eq!(super::size(&huge), Err("df gave a size beyond a count of bytes".to_owned()));
+        assert_eq!(super::megabytes_free(&huge), Ok(17592186044416));
+        assert_eq!(super::megabytes_free(&out), Ok(1));
     }
 
     use super::*;

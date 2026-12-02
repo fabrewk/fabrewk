@@ -235,6 +235,14 @@ pub fn adopt(
         let why = format!("{key} (line {}): the supervisor's role is not enforced yet", e.line);
         errors.push(refuse(Code::RoleNotEnforced, Some(&path), why));
     }
+    // A check's read folders are plain folders of the home, refused when adopted as they would be when it runs
+    // (F1H-26); an adoption already in the record still reads (F1H-27).
+    for (key, e) in settings.values.iter().filter(|(k, _)| k.starts_with("checks.") && k.ends_with(".reads")) {
+        if !matches!(&e.value, Val::List(l) if l.iter().all(|f| super::plain(f))) {
+            let why = format!("{key} (line {}): not in the key's form", e.line);
+            errors.push(refuse(Code::SettingsInvalid, Some(&path), why));
+        }
+    }
     if let Some(repo) = repo {
         let committed = crate::record::committed(repo, Path::new("settings.toml")).map_err(|e| vec![e])?;
         if committed.as_deref() != Some(content.as_bytes()) {

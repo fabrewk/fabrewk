@@ -255,18 +255,40 @@ fn req_set_4_in_each_mode() {
     });
 }
 
-/// A check's read folders are plain folders of the home, refused when the policy is read as they would be when the
-/// check runs (F1H-26).
+/// A check's read folders are plain folders of the home, refused when the policy is adopted as they would be when the
+/// check runs (F1H-26), a NUL byte among them (F1H-29).
 #[test]
-fn f1h_26_a_check_s_read_folders_are_in_their_form() {
-    let parse = |reads: &str| {
-        let text = format!("[project]\nname = \"x\"\n\n[checks.c]\ncommand = [\"true\"]\nreads = {reads}\n");
-        settings::parse(std::path::Path::new("settings.toml"), &text, settings::Level::Project).map(|_| ())
+fn f1h_26_f1h_29_a_check_s_read_folders_are_in_their_form_when_adopted() {
+    let f = Fixture::new("reads-form", false);
+    let adopt = |reads: &str| {
+        write_settings(&f, &project_file(&f, &format!("\n[checks.c]\ncommand = [\"true\"]\nreads = {reads}\n")));
+        settings::adopt(&f.domain, None, &[], None).map(|_| ())
     };
-    let ok = parse("[\".cargo/registry\"]");
+    let ok = adopt("[\".cargo/registry\"]");
     assert!(ok.is_ok(), "{ok:?}");
-    for bad in ["[\"../escape\"]", "[\"/srv/registry\"]", "[\"\"]", "[\".\"]", "[\".cargo/../.ssh\"]"] {
-        let errors = parse(bad).unwrap_err();
-        assert!(errors.iter().any(|e| format!("{e:?}").contains("not in the key's form")), "{bad}: {errors:?}");
+    let bad = ["../escape", "/srv/registry", "", ".", ".cargo/../.ssh", "cache\\u0000registry"];
+    for bad in bad {
+        let errors = adopt(&format!("[\"{bad}\"]")).unwrap_err();
+        let form = |e: &fabrewk_core::Error| format!("{e:?}").contains("checks.c.reads (line");
+        assert!(errors.iter().any(|e| e.code() == Some(Code::SettingsInvalid) && form(e)), "{bad}: {errors:?}");
     }
+}
+
+/// A policy adopted before a check's read folders were held to their form still reads when the record is replayed;
+/// a new adoption of it is refused (F1H-27).
+#[test]
+fn f1h_27_an_adoption_in_the_record_reads_whatever_form_a_later_binary_holds_new_ones_to() {
+    let f = Fixture::new("reads-history", false);
+    let text = project_file(&f, "\n[checks.c]\ncommand = [\"true\"]\nreads = [\"../store\"]\n");
+    let mut s = begin(&f, None);
+    let payload = json!({"content": text, "digest": fabrewk_core::record::sha256_hex(text.as_bytes()), "heads": {}, "widened": []});
+    let head = s.head("project").unwrap();
+    s.append("project", head.as_ref(), &person("policy-adopted", "Adopto.", payload), Some(&f.signer())).unwrap();
+    drop(s);
+    let record = replay(&f.domain, &f.verifier()).unwrap();
+    let policy = settings::in_force(&record).unwrap().unwrap();
+    assert_eq!(policy.settings.values["checks.c.reads"].value, Val::List(vec!["../store".into()]));
+    write_settings(&f, &text);
+    let r = settings::adopt(&f.domain, Some(&policy), &[], None);
+    assert_eq!(codes(r.map(|_| ())), [Code::SettingsInvalid]);
 }
