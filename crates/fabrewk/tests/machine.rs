@@ -195,12 +195,17 @@ fn formula_1h_3_a_folder_with_notes_is_reported_and_fabrewk_writes_it_on_the_mae
         "[host]\nreads = [\"../up=/srv/registry\"]\n",
         "[host]\nenvironment = [\"missing-equals\"]\n",
         "[host]\nenvironment = [\"1X=a\"]\n",
+        "[host]\nenvironment = [\"A-B=a\"]\n",
         "[host.runs.suite]\njobs = 0\n",
     ] {
         fs::write(&notes, bad).unwrap();
         let ran = fx.run(&["machine", notes.to_str().unwrap(), "--json"]);
         assert!(ran.status != 0 && ran.stdout.contains("not in the key's form"), "{bad}: {ran:?}");
     }
+    // A name of letters, digits and underscores is in the form.
+    fs::write(&notes, "[host]\nenvironment = [\"RUST_LOG_STYLE2=never\"]\n").unwrap();
+    let ran = fx.run(&["machine", notes.to_str().unwrap(), "--json"]);
+    assert_eq!(ran.status, 0, "{ran:?}");
     // The maestro's words: the file written with its confirmation, signed by their key.
     let ran =
         fx.run(&["machine", file, "--say", "Confirmo los datos de este equipo.", "--say-lang", "es-MX", "--json"]);

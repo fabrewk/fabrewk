@@ -116,17 +116,19 @@ pub fn detect(root: &Path, tmp: &Path, df: Option<&Path>, path: Option<&OsStr>) 
             .map_err(|e| format!("df: {}", e.kind()))?;
         out.status.success().then_some(out.stdout).ok_or_else(|| "df could not say how much space is free".to_owned())
     };
-    let column = |out: &Result<Vec<u8>, String>, back| {
-        let kb = out.clone().map(|o| crate::candidate::column(&o, back));
-        kb.and_then(|kb| kb.ok_or_else(|| "df could not say how much space is free".to_owned()))
-    };
     let repository = df(root);
-    let free = |out| column(out, 1).map(|kb| json!(kb / 1024));
+    let free = |out| bytes(out, 1).map(|free| json!(free / (1024 * 1024)));
     m.values.push(Detected { name: "disk.repositoryFreeMegabytes", value: free(&repository), how: "df -Pk" });
     m.values.push(Detected { name: "disk.temporaryFreeMegabytes", value: free(&df(tmp)), how: "df -Pk" });
     // The repository's file system's size, as statfs gives it: btrfs's unallocated space is read from it (F1H-2).
-    system::read(&mut m, root, tmp, path, column(&repository, 3).map(|kb| kb * 1024));
+    system::read(&mut m, root, tmp, path, bytes(&repository, 3));
     m
+}
+
+/// A figure of `df -Pk`'s output `out`, in bytes: its free space with `back` 1, its size with 3.
+fn bytes(out: &Result<Vec<u8>, String>, back: usize) -> Result<u64, String> {
+    let kb = crate::candidate::column(out.as_ref().map_err(String::clone)?, back);
+    kb.map(|kb| kb * 1024).ok_or_else(|| "df could not say how much space is free".to_owned())
 }
 
 /// One limit of a heavy run: its value, where it comes from (`detected`, `declared`, `lowered` when a declared value
@@ -184,6 +186,18 @@ pub fn limit(limits: &[Limit], run: &str, name: &str) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
+    /// df's figures are read in kilobytes and given in bytes: the size btrfs's unallocated space is read from among
+    /// them (F1H-2).
+    #[test]
+    fn df_figures_are_given_in_bytes() {
+        let out =
+            Ok(b"Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 3000 1000 2000 34% /\n".to_vec());
+        assert_eq!((super::bytes(&out, 1), super::bytes(&out, 3)), (Ok(2000 * 1024), Ok(3000 * 1024)));
+        let none = Err("df could not say how much space is free".to_owned());
+        assert_eq!(super::bytes(&Ok(b"Filesystem\n".to_vec()), 3), none);
+        assert_eq!(super::bytes(&Err("df: not found".to_owned()), 3), Err("df: not found".to_owned()));
+    }
+
     use super::*;
 
     #[test]
